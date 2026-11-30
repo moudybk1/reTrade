@@ -1,0 +1,53 @@
+import { parseAbi } from 'viem';
+
+// Event signatures here are the cross-chain contract (docs/08-api.md). Do not change after deploy.
+
+export const registryAbi = parseAbi([
+  'function setLimit(bytes32 market, uint256 maxLong)',
+  'function limits(address trader, bytes32 market) view returns (uint256 maxLong, uint256 nonce, uint256 updatedAt)',
+  'event LimitSet(address indexed trader, bytes32 indexed market, uint256 maxLong, uint256 nonce, uint256 timestamp)',
+]);
+
+export const venueAbi = parseAbi([
+  'function fill(uint256 orderId, uint256 qty) returns (uint256 filledTotal)',
+  'function venueCancel(uint256 orderId)',
+  'function nextOrderId() view returns (uint256)',
+  'function orders(uint256) view returns (address maker, bytes32 market, uint256 price, uint256 qty, uint256 filled, bool open)',
+  'event OrderPlaced(uint256 indexed orderId, address indexed maker, bytes32 indexed market, uint256 price, uint256 qty, uint256 timestamp)',
+  'event OrderFilled(uint256 indexed orderId, address indexed maker, uint256 fillQty, uint256 filledTotal, uint256 timestamp)',
+  'event OrderCancelled(uint256 indexed orderId, address indexed maker, uint256 filledTotal, uint256 timestamp)',
+]);
+
+export const guardAbi = parseAbi([
+  'function placeBid(bytes32 market, uint8 strategy, uint256 price, uint256 qty) returns (uint256 orderId, uint256 accepted)',
+  'function cancelBid(uint256 orderId)',
+  'function enforce(bytes32 market)',
+  'function coverDebt()',
+  'function books(bytes32 market) view returns (uint256 limit, uint256 limitNonce, uint256 filled, uint256 open)',
+  'function remaining(bytes32 market) view returns (uint256)',
+  'function reservations(uint256 orderId) view returns (bytes32 market, uint8 strategy, uint256 reserved, uint256 filledSeen, bool live)',
+  'event Reserved(bytes32 indexed market, uint8 indexed strategy, uint256 indexed orderId, uint256 requested, uint256 accepted, uint256 remainingAfter, uint256 timestamp)',
+  'event Rejected(bytes32 indexed market, uint8 indexed strategy, uint256 requested, uint256 limit, uint256 filled, uint256 open, uint256 timestamp)',
+  'event LimitApplied(bytes32 indexed market, uint256 maxLong, uint256 nonce, uint256 originTimestamp, uint256 timestamp)',
+  'event FillApplied(uint256 indexed orderId, bytes32 indexed market, uint256 filledTotal, uint256 originTimestamp, uint256 timestamp)',
+  'event Released(uint256 indexed orderId, bytes32 indexed market, uint256 releasedQty, uint8 reason, uint256 timestamp)',
+  'error NotOwner()',
+  'error NotOperator()',
+  'error UnknownOrder()',
+  'error ZeroQty()',
+]);
+
+export const reactiveAbi = parseAbi([
+  'function coverDebt()',
+  'function reactions() view returns (uint256)',
+  'function callbacksRequested() view returns (uint256)',
+  'event Forwarded(uint8 indexed kind, uint256 indexed ref, uint256 value, uint256 originChainId, uint256 originTxHash)',
+]);
+
+/** Local anvil only: contracts/test/mocks/MockSystem.sol. */
+export const mockSystemAbi = parseAbi([
+  'struct LogRecord { uint256 chainId; address contractAddress; uint256 topic0; uint256 topic1; uint256 topic2; uint256 topic3; bytes data; uint256 blockNumber; uint256 opCode; uint256 blockHash; uint256 txHash; uint256 logIndex; }',
+  'function deliver(address reactive, LogRecord log_)',
+  'function deliverCallback(address sender, address recipient, uint64 gasLimit, bytes payload)',
+  'event CallbackRequested(address indexed sender, uint256 chainId, address recipient, uint64 gasLimit, bytes payload)',
+]);

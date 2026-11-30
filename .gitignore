@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+deployments.local.json
+LOOP.local.md
+*.sqlite*
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts

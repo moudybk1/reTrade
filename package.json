@@ -1,0 +1,28 @@
+{
+  "name": "monday-guard",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "build:contracts": "cd contracts && forge build",
+    "test:contracts": "cd contracts && forge test",
+    "deploy": "node --env-file-if-exists=.env contracts/script/deploy.ts",
+    "local": "LOCAL=1 node runner/local.ts",
+    "demo": "node --env-file-if-exists=.env runner/demo.ts",
+    "runner": "node --env-file-if-exists=.env runner/run.ts",
+    "taker": "node --env-file-if-exists=.env runner/taker.ts",
+    "latency": "node --env-file-if-exists=.env runner/latency.ts",
+    "indexer": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning indexer/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "hono": "^4.6.14",
+    "viem": "^2.21.55"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}
