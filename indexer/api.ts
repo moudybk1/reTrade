@@ -3,10 +3,12 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { cors } from 'hono/cors';
-import { CHAINS, STRATEGY, STRATEGY_NAME } from '../shared/config.ts';
+import { CHAINS, MARKETS, STRATEGY, STRATEGY_NAME } from '../shared/config.ts';
 import type { ChainKey, Strategy } from '../shared/config.ts';
 import { d, db, now } from './db.ts';
 import { balances } from './sync.ts';
+
+const ACTIVE_MARKET_IDS = new Set<string>(MARKETS.map((m) => m.id));
 
 type Row = Record<string, string | number | null>;
 const all = (sql: string, ...p: (string | number | null)[]) => db.prepare(sql).all(...p) as Row[];
@@ -182,7 +184,7 @@ app.get('/config', (c) => {
   return c.json({
     chains: all('SELECT chain_id AS chainId, name, explorer_url AS explorerUrl FROM chains'),
     contracts: all('SELECT name, chain_id AS chainId, address, deploy_block AS deployBlock, deploy_tx AS deployTx FROM contracts'),
-    markets: all('SELECT market_id AS id, symbol FROM markets'),
+    markets: all('SELECT market_id AS id, symbol FROM markets').filter((r) => ACTIVE_MARKET_IDS.has(String(r.id))),
     trader: d.trader,
   });
 });
@@ -195,7 +197,7 @@ app.get('/markets', (c) => {
      FROM markets m
      JOIN exposure e ON e.market_id = m.market_id
      ORDER BY m.rowid`,
-  );
+  ).filter((r) => ACTIVE_MARKET_IDS.has(String(r.id)));
   return send(c, {
     items: rows.map((r) => {
       const limit = BigInt(r.limit_value!);
