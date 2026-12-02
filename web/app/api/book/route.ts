@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-const COINS = new Set(['BTC', 'ETH', 'SOL', 'BNB']);
+const COINS = new Set(['BTC', 'ETH', 'SOL']);
 type RawLevel = { px: string; sz: string; n: number };
 
 export async function GET(req: Request) {

@@ -46,7 +46,7 @@ export function MarketProvider({ children }: { children: ReactNode }) {
 
 const BADGE_PX = { xs: 18, sm: 24, md: 32, lg: 36 } as const;
 
-/** Authentic crisp SVG crypto brand logos for BTC, ETH, SOL, and BNB (zero external CDN dependency). */
+/** Authentic crisp SVG crypto brand logos for BTC, ETH, and SOL (zero external CDN dependency). */
 export function AssetBadge({ symbol, size = 'md', className }: { symbol: MarketSymbol; size?: keyof typeof BADGE_PX; className?: string }) {
   const uid = useId();
   const px = BADGE_PX[size];
@@ -79,33 +79,21 @@ export function AssetBadge({ symbol, size = 'md', className }: { symbol: MarketS
     );
   }
 
-  if (symbol === 'SOL-PERP') {
-    const gradId = `sol-${uid}`;
-    return (
-      <svg width={px} height={px} viewBox="0 0 32 32" className={cx('flex-none', className)} aria-hidden>
-        <circle cx="16" cy="16" r="15.5" fill="#0B1018" stroke="rgba(255,255,255,0.14)" />
-        <defs>
-          <linearGradient id={gradId} x1="7" y1="24" x2="25" y2="8" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#9945FF" />
-            <stop offset="50%" stopColor="#45A9FF" />
-            <stop offset="100%" stopColor="#14F195" />
-          </linearGradient>
-        </defs>
-        <path
-          fill={`url(#${gradId})`}
-          d="M10.1 20.6c.2-.2.4-.3.7-.3h13.6c.4 0 .6.5.3.8l-2.3 2.4c-.2.2-.4.3-.7.3H8.1c-.4 0-.6-.5-.3-.8l2.3-2.4zm0-11.5c.2-.2.4-.3.7-.3h13.6c.4 0 .6.5.3.8L22.4 12c-.2.2-.4.3-.7.3H8.1c-.4 0-.6-.5-.3-.8l2.3-2.4zm12.3 5.5c-.2-.2-.4-.3-.7-.3H8.1c-.4 0-.6.5-.3.8l2.3 2.4c.2.2.4.3.7.3h13.6c.4 0 .6-.5.3-.8l-2.3-2.4z"
-        />
-      </svg>
-    );
-  }
-
-  // BNB-PERP
+  // SOL-PERP
+  const gradId = `sol-${uid}`;
   return (
     <svg width={px} height={px} viewBox="0 0 32 32" className={cx('flex-none', className)} aria-hidden>
-      <circle cx="16" cy="16" r="16" fill="#F3BA2F" />
+      <circle cx="16" cy="16" r="15.5" fill="#0B1018" stroke="rgba(255,255,255,0.14)" />
+      <defs>
+        <linearGradient id={gradId} x1="7" y1="24" x2="25" y2="8" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#9945FF" />
+          <stop offset="50%" stopColor="#45A9FF" />
+          <stop offset="100%" stopColor="#14F195" />
+        </linearGradient>
+      </defs>
       <path
-        fill="#FFFFFF"
-        d="M12.1 14.3 16 10.4l3.9 3.9 2.3-2.3L16 5.8 9.8 12l2.3 2.3zm-6.3 1.7 2.3-2.3 2.3 2.3-2.3 2.3L5.8 16zm6.3 1.7L16 21.6l3.9-3.9 2.3 2.3L16 26.2 9.8 20l2.3-2.3zm9.5-1.7 2.3-2.3 2.3 2.3-2.3 2.3-2.3-2.3zM18.3 16 16 13.7 13.7 16 16 18.3 18.3 16z"
+        fill={`url(#${gradId})`}
+        d="M10.1 20.6c.2-.2.4-.3.7-.3h13.6c.4 0 .6.5.3.8l-2.3 2.4c-.2.2-.4.3-.7.3H8.1c-.4 0-.6-.5-.3-.8l2.3-2.4zm0-11.5c.2-.2.4-.3.7-.3h13.6c.4 0 .6.5.3.8L22.4 12c-.2.2-.4.3-.7.3H8.1c-.4 0-.6-.5-.3-.8l2.3-2.4zm12.3 5.5c-.2-.2-.4-.3-.7-.3H8.1c-.4 0-.6.5-.3.8l2.3 2.4c.2.2.4.3.7.3h13.6c.4 0 .6-.5.3-.8l-2.3-2.4z"
       />
     </svg>
   );

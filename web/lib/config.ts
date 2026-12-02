@@ -19,7 +19,6 @@ export const MARKETS = [
   { symbol: 'BTC-PERP', base: 'BTC', name: 'Bitcoin', id: keccak256(toHex('BTC-PERP')), defaultPrice: '59800' },
   { symbol: 'ETH-PERP', base: 'ETH', name: 'Ethereum', id: keccak256(toHex('ETH-PERP')), defaultPrice: '1665' },
   { symbol: 'SOL-PERP', base: 'SOL', name: 'Solana', id: keccak256(toHex('SOL-PERP')), defaultPrice: '72' },
-  { symbol: 'BNB-PERP', base: 'BNB', name: 'BNB', id: keccak256(toHex('BNB-PERP')), defaultPrice: '566' },
 ] as const;
 export type MarketInfo = (typeof MARKETS)[number];
 export type MarketSymbol = MarketInfo['symbol'];

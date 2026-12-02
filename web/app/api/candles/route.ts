@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-const COINS = new Set(['BTC', 'ETH', 'SOL', 'BNB']);
+const COINS = new Set(['BTC', 'ETH', 'SOL']);
 const INTERVAL_MS: Record<string, number> = {
   '1m': 60_000,
   '5m': 5 * 60_000,

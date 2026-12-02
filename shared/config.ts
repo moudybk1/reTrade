@@ -14,7 +14,6 @@ export const MARKETS = [
   { symbol: 'BTC-PERP', id: keccak256(toHex('BTC-PERP')), defaultPrice: 60_000n },
   { symbol: 'ETH-PERP', id: keccak256(toHex('ETH-PERP')), defaultPrice: 3_200n },
   { symbol: 'SOL-PERP', id: keccak256(toHex('SOL-PERP')), defaultPrice: 180n },
-  { symbol: 'BNB-PERP', id: keccak256(toHex('BNB-PERP')), defaultPrice: 620n },
 ] as const;
 
 export const MARKET_SYMBOL = MARKETS[0].symbol;
