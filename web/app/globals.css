@@ -1,85 +1,26 @@
-/* Tokens, base styles and utility classes copied verbatim from moudybk1/monday,
-   apps/web/app/globals.css at commit 525b21b. Only the classes Guard uses are kept. */
+/* Monday Guard — Institutional Dusk Terminal Design System. */
 @import "tailwindcss";
 
-/*
-  Monday design tokens: a trading terminal.
-
-  Grounded in how live terminals are actually built (Hyperliquid, Perpl, Lighter, dYdX measured in
-  the browser, plus Bloomberg's published approach):
-  - Dark first. Long sessions, low light. Near-black, never pure black; four close surface steps. Since 2026-11-15
-    the colours are the brand kit's "Dusk" palette: cool blue-black surfaces, text a step under white, and a periwinkle
-    accent (indigo on light) that marks the brand and Monday's own orders and actions, never profit or loss.
-  - Readable first: 13px is the workhorse size and nothing is set under 12px (2026-10-14, after a readability audit
-    found 74-98% of the analytics text under 12px). Hierarchy comes from text tone and weight more than from scale.
-  - Host Grotesk for text, Public Sans for every figure (.num) with tabular digits, so columns align and live prices do
-    not jitter. Geist Mono only where every character counts: hashes, addresses, transactions.
-  - Colour is rationed: green and coral mean bid and ask, periwinkle means "this is Monday's", everything else is grey.
-  - Panels have hard edges and scroll inside themselves. The page itself does not scroll on desktop.
-
-  Shape rule: panels 6px, controls 4px, nothing rounder.
-*/
-/* Values from the brand kit's monday-tokens.css (Dusk), except --glow, kept a soft wash of the accent. */
 :root,
 [data-theme="dark"] {
-  --void: #090a0e;
-  --canvas: #0e1015;
-  --raised: #151821;
-  --raised-2: #1c2029;
-  --line: #ffffff12;
-  --line-2: #ffffff21;
-  --fg: #e7e9ee;
-  --fg-2: #a4abb9;
-  --fg-3: #848b9b;
-  --accent: #a3b3ee; /* brand and primary action only, never P&L */
-  --accent-fg: #0e1015;
-  --bid: #5dbb9c;
-  --ask: #e3867b;
-  --ask-deep: #b85a50;
-  --bid-fg: #74cbae;
-  --ask-fg: #ec9a90;
-  --warn: #e2c07d;
-  /* Chart indicator lines; further indicators use greys and dash patterns. */
-  --ind-1: #7fa8e0;
-  --ind-2: #d493b0;
-  --glow: color-mix(in oklab, var(--accent) 22%, transparent);
-  --field-glow: 0.35;
-  /* Market series on the analytics charts, in assignment order. Past five, markets fold into a grey "Other". */
-  --cat-1: #7fa8e0;
-  --cat-2: #d493b0;
-  --cat-3: #c9b07a;
-  --cat-4: #a99be0;
-  --cat-5: #6db9c4;
+  --void: #090b10;
+  --canvas: #0e1118;
+  --raised: #141822;
+  --raised-2: #1b202e;
+  --line: rgb(255 255 255 / 0.075);
+  --line-2: rgb(255 255 255 / 0.13);
+  --fg: #eef0f6;
+  --fg-2: #9ea7b8;
+  --fg-3: #6f798d;
+  --accent: #a3b3ee;
+  --accent-fg: #0b0e16;
+  --bid: #3db88f;
+  --ask: #e0786d;
+  --ask-deep: #b34d43;
+  --bid-fg: #66d4ae;
+  --ask-fg: #f0958b;
+  --warn: #e2be71;
   color-scheme: dark;
-}
-[data-theme="light"] {
-  --void: #eceef3;
-  --canvas: #f5f6f9;
-  --raised: #ffffff;
-  --raised-2: #e9ecf2;
-  --line: #171a2114;
-  --line-2: #171a2129;
-  --fg: #171a21;
-  --fg-2: #4a5160;
-  --fg-3: #666d7d;
-  --accent: #4659a8;
-  --accent-fg: #ffffff;
-  --bid: #1a7a5f;
-  --ask: #b5463d;
-  --ask-deep: #96362f;
-  --bid-fg: #146650;
-  --ask-fg: #9e3b33;
-  --warn: #8f6312;
-  --ind-1: #3d6fb8;
-  --ind-2: #b04b78;
-  --glow: color-mix(in oklab, var(--accent) 10%, transparent);
-  --field-glow: 0.15;
-  --cat-1: #3d6fb8;
-  --cat-2: #b04b78;
-  --cat-3: #866a1f;
-  --cat-4: #6a55c2;
-  --cat-5: #1f7f8c;
-  color-scheme: light;
 }
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -109,8 +50,9 @@
 
 @layer base {
   html {
-    background: var(--void);
+    background-color: var(--void);
     color: var(--fg);
+    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -119,6 +61,8 @@
     font-size: 14px;
     line-height: 1.5;
     min-height: 100dvh;
+    background-image: radial-gradient(60rem 26rem at 50% -10%, color-mix(in oklab, var(--accent) 8%, transparent), transparent 70%);
+    background-repeat: no-repeat;
   }
   ::selection {
     background: var(--accent);
@@ -126,7 +70,7 @@
   }
   :focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    outline-offset: 2px;
   }
   button,
   [role="tab"],
@@ -136,19 +80,17 @@
   button:disabled {
     cursor: not-allowed;
   }
-  dialog::backdrop {
-    background: rgb(0 0 0 / 0.65);
+  input[type="range"] {
+    accent-color: var(--accent);
   }
-  :root { interpolate-size: allow-keywords; }
 }
 
 @layer components {
-  .ink,
   .display {
-    background: linear-gradient(105deg, var(--fg) 38%, color-mix(in oklab, var(--fg) 45%, transparent) 96%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    letter-spacing: -0.025em;
+    font-weight: 600;
+    color: var(--fg);
+    text-wrap: balance;
   }
 
   .num {
@@ -159,17 +101,12 @@
 
   .label {
     font-family: var(--font-sans);
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 500;
-    line-height: 1.2;
+    letter-spacing: 0.03em;
+    line-height: 1.25;
+    text-transform: uppercase;
     color: var(--fg-3);
-  }
-
-  .display {
-    background: linear-gradient(105deg, var(--fg) 38%, color-mix(in oklab, var(--fg) 45%, transparent) 96%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
   }
 
   .panel {
@@ -179,8 +116,15 @@
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--canvas);
+  }
+
+  .panel-elevated {
+    border: 1px solid var(--line-2);
+    border-radius: 8px;
+    background: var(--canvas);
+    box-shadow: 0 12px 32px -20px rgb(0 0 0 / 0.85);
   }
 
   .scroll {
@@ -191,21 +135,21 @@
 }
 
 @keyframes flash-row {
-  from { background-color: color-mix(in oklab, var(--accent) 55%, transparent); }
+  from { background-color: color-mix(in oklab, var(--accent) 26%, transparent); }
 }
 @keyframes flash-num {
-  from { background-color: color-mix(in oklab, var(--accent) 28%, transparent); }
+  from { background-color: color-mix(in oklab, var(--accent) 24%, transparent); }
 }
 @keyframes rise {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
 @keyframes pulse-dot {
-  50% { opacity: 0.3; }
+  50% { opacity: 0.35; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flash { animation: flash-row 0.7s var(--ease-out-expo); }
-  .flash-num { animation: flash-num 0.9s var(--ease-out-expo); }
-  .rise { animation: rise 0.6s var(--ease-out-expo) both; animation-delay: calc(var(--i, 0) * 60ms); }
+  .flash { animation: flash-row 0.65s var(--ease-out-expo); }
+  .flash-num { animation: flash-num 0.8s var(--ease-out-expo); }
+  .rise { animation: rise 0.35s var(--ease-out-expo) both; }
   .live-dot { animation: pulse-dot 1.6s ease-in-out infinite; }
 }

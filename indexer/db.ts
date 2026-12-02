@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { CHAINS, LOCAL, MARKET_ID, MARKET_SYMBOL, ROOT, deployments } from '../shared/config.ts';
+import { CHAINS, LOCAL, MARKETS, ROOT, deployments } from '../shared/config.ts';
 import type { ChainKey, ContractName } from '../shared/config.ts';
 
 const PATH = process.env.DATABASE_PATH ?? `${ROOT}indexer/${LOCAL ? 'data.local' : 'data'}.sqlite`;
@@ -50,8 +50,10 @@ for (const name of Object.keys(d.contracts) as ContractName[]) {
   db.prepare('INSERT OR IGNORE INTO sync_cursors VALUES (?, ?, ?)').run(name, c.deployBlock - 1, 0);
 }
 db.prepare("INSERT OR IGNORE INTO meta VALUES ('deployedAt', ?)").run(String(d.deployedAt));
-db.prepare('INSERT OR IGNORE INTO markets VALUES (?, ?)').run(MARKET_ID, MARKET_SYMBOL);
-db.prepare("INSERT OR IGNORE INTO exposure VALUES (?, '0', 0, '0', '0', 0, 0)").run(MARKET_ID);
+for (const m of MARKETS) {
+  db.prepare('INSERT OR IGNORE INTO markets VALUES (?, ?)').run(m.id, m.symbol);
+  db.prepare("INSERT OR IGNORE INTO exposure VALUES (?, '0', 0, '0', '0', 0, 0)").run(m.id);
+}
 
 /** Runs fn inside one SQLite transaction. */
 export function tx<T>(fn: () => T): T {

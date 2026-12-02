@@ -10,8 +10,15 @@ export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 export const DEPLOYMENTS_PATH = ROOT + (LOCAL ? 'deployments.local.json' : 'deployments.json');
 export const LOOP_PATH = ROOT + (LOCAL ? 'LOOP.local.md' : 'LOOP.md');
 
-export const MARKET_SYMBOL = 'BTC-PERP';
-export const MARKET_ID = keccak256(toHex(MARKET_SYMBOL));
+export const MARKETS = [
+  { symbol: 'BTC-PERP', id: keccak256(toHex('BTC-PERP')), defaultPrice: 60_000n },
+  { symbol: 'ETH-PERP', id: keccak256(toHex('ETH-PERP')), defaultPrice: 3_200n },
+  { symbol: 'SOL-PERP', id: keccak256(toHex('SOL-PERP')), defaultPrice: 180n },
+  { symbol: 'BNB-PERP', id: keccak256(toHex('BNB-PERP')), defaultPrice: 620n },
+] as const;
+
+export const MARKET_SYMBOL = MARKETS[0].symbol;
+export const MARKET_ID = MARKETS[0].id;
 export const STRATEGY = { mm: 1, twap: 2, agentic: 3 } as const;
 export type Strategy = keyof typeof STRATEGY;
 export const STRATEGY_NAME: Record<number, Strategy> = { 1: 'mm', 2: 'twap', 3: 'agentic' };

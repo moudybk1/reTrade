@@ -6,6 +6,7 @@ export const LOCAL = process.env.NEXT_PUBLIC_LOCAL === '1';
 export const API = process.env.NEXT_PUBLIC_API_URL!;
 export const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL;
 export const TRADER = process.env.NEXT_PUBLIC_TRADER as Address;
+export const OPERATOR = process.env.NEXT_PUBLIC_OPERATOR as Address;
 export const ADDRESS = {
   registry: process.env.NEXT_PUBLIC_REGISTRY as Address,
   venue: process.env.NEXT_PUBLIC_VENUE as Address,
@@ -14,7 +15,16 @@ export const ADDRESS = {
 };
 export const DEPLOYED = !!ADDRESS.guard;
 
-export const MARKET = { symbol: 'BTC-PERP', id: keccak256(toHex('BTC-PERP')) };
+export const MARKETS = [
+  { symbol: 'BTC-PERP', base: 'BTC', name: 'Bitcoin', id: keccak256(toHex('BTC-PERP')), defaultPrice: '59800' },
+  { symbol: 'ETH-PERP', base: 'ETH', name: 'Ethereum', id: keccak256(toHex('ETH-PERP')), defaultPrice: '1665' },
+  { symbol: 'SOL-PERP', base: 'SOL', name: 'Solana', id: keccak256(toHex('SOL-PERP')), defaultPrice: '72' },
+  { symbol: 'BNB-PERP', base: 'BNB', name: 'BNB', id: keccak256(toHex('BNB-PERP')), defaultPrice: '566' },
+] as const;
+export type MarketInfo = (typeof MARKETS)[number];
+export type MarketSymbol = MarketInfo['symbol'];
+export const MARKET: MarketInfo = MARKETS[0];
+export const STRATEGY_ID = { mm: 1, twap: 2, agentic: 3 } as const;
 
 export const BASE = 84532;
 export const UNICHAIN = 1301;
@@ -33,7 +43,7 @@ const eth = { name: 'Ether', symbol: 'ETH', decimals: 18 };
 const base = defineChain({ id: BASE, name: 'Base Sepolia', nativeCurrency: eth, rpcUrls: { default: { http: [process.env.NEXT_PUBLIC_BASE_RPC!] } } });
 const unichain = defineChain({ id: UNICHAIN, name: 'Unichain Sepolia', nativeCurrency: eth, rpcUrls: { default: { http: [process.env.NEXT_PUBLIC_UNICHAIN_RPC!] } } });
 
-// The only wallet action in this app is setLimit on the registry. No approvals, no message signing.
+// Wallet actions: setLimit on Base Sepolia; demo trade/fill/cancel/pause on Unichain Sepolia.
 export const wagmi = createConfig({
   chains: [base, unichain],
   connectors: [injected()],
@@ -47,4 +57,17 @@ export const registryAbi = parseAbi([
 ]);
 export const guardAbi = parseAbi([
   'function books(bytes32 market) view returns (uint256 limit, uint256 limitNonce, uint256 filled, uint256 open)',
+  'function paused() view returns (bool)',
+  'function placeBid(bytes32 market, uint8 strategy, uint256 price, uint256 qty) returns (uint256 orderId, uint256 accepted)',
+  'function cancelBid(uint256 orderId)',
+  'function enforce(bytes32 market)',
+  'function pause()',
+  'function unpause()',
+  'event Reserved(bytes32 indexed market, uint8 indexed strategy, uint256 indexed orderId, uint256 requested, uint256 accepted, uint256 remainingAfter, uint256 timestamp)',
+  'event Rejected(bytes32 indexed market, uint8 indexed strategy, uint256 requested, uint256 limit, uint256 filled, uint256 open, uint256 timestamp)',
+  'event Released(uint256 indexed orderId, bytes32 indexed market, uint256 releasedQty, uint8 reason, uint256 timestamp)',
+]);
+export const venueAbi = parseAbi([
+  'function fill(uint256 orderId, uint256 qty) returns (uint256 filledTotal)',
+  'function venueCancel(uint256 orderId)',
 ]);

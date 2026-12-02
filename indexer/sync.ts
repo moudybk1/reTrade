@@ -3,13 +3,13 @@
 import { decodeEventLog, pad, toHex } from 'viem';
 import type { Abi } from 'viem';
 import { guardAbi, reactiveAbi, registryAbi, venueAbi } from '../shared/abi.ts';
-import { CHAINS, MARKET_ID, publicClient, sleep } from '../shared/config.ts';
+import { CHAINS, MARKETS, publicClient, sleep } from '../shared/config.ts';
 import type { ChainKey, ContractName } from '../shared/config.ts';
 import { d, db, now, tx } from './db.ts';
 
 const ABI: Record<ContractName, Abi> = { registry: registryAbi, venue: venueAbi, guard: guardAbi, reactive: reactiveAbi };
-// Public RPCs cap eth_getLogs ranges differently; lower LOG_CHUNK if yours rejects the default.
-const CHUNK = BigInt(process.env.LOG_CHUNK ?? 2000);
+// Public and starter RPCs often cap eth_getLogs at 500 blocks; raise LOG_CHUNK if your node allows more.
+const CHUNK = BigInt(process.env.LOG_CHUNK ?? 500);
 const POLL_MS = 1000;
 const GUARD = d.contracts.guard.address.toLowerCase();
 const TRADER = d.trader.toLowerCase();
@@ -168,6 +168,9 @@ function fold(r: Raw): boolean {
         db.prepare("UPDATE loops SET callback_tx = ?, callback_ts = ?, latency_sec = ?, status = 'complete' WHERE id = ?").run(
           r.tx_hash, ts, ts - loop.origin_ts, id);
       }
+      // Older pending limit loops for this market were superseded and will be ignored by the guard.
+      db.prepare("UPDATE loops SET status = 'complete' WHERE kind = 'limit' AND ref = ? AND CAST(value AS INTEGER) < ? AND status = 'pending'").run(
+        a.market, Number(a.nonce));
       if (!isMarket(a.market)) return true;
       db.prepare('UPDATE limits SET applied_tx = ?, applied_ts = ? WHERE market_id = ? AND nonce = ?').run(r.tx_hash, ts, a.market, Number(a.nonce));
       const e = getExposure(a.market);
@@ -293,17 +296,19 @@ async function reconcile() {
   const cursor = db.prepare("SELECT last_block FROM sync_cursors WHERE contract = 'guard'").get() as { last_block: number };
   const pending = db.prepare('SELECT COUNT(*) AS n FROM raw_logs WHERE applied = 0').get() as { n: number };
   if (pending.n === 0) {
-    const [limit, nonce, filled, open] = await uni.readContract({
-      address: d.contracts.guard.address,
-      abi: guardAbi,
-      functionName: 'books',
-      args: [MARKET_ID],
-      blockNumber: BigInt(cursor.last_block),
-    });
-    const e = getExposure(MARKET_ID);
-    if (e.limit !== limit || e.filled !== filled || e.open !== open) {
-      console.warn(`exposure drifted from chain (db ${e.limit}/${e.filled}/${e.open}, guard ${limit}/${filled}/${open}); rewriting from chain`);
-      setExposure(MARKET_ID, { limit, nonce: Number(nonce), filled, open }, cursor.last_block);
+    for (const m of MARKETS) {
+      const [limit, nonce, filled, open] = await uni.readContract({
+        address: d.contracts.guard.address,
+        abi: guardAbi,
+        functionName: 'books',
+        args: [m.id],
+        blockNumber: BigInt(cursor.last_block),
+      });
+      const e = getExposure(m.id);
+      if (e.limit !== limit || e.filled !== filled || e.open !== open) {
+        console.warn(`${m.symbol} exposure drifted from chain (db ${e.limit}/${e.filled}/${e.open}, guard ${limit}/${filled}/${open}); rewriting from chain`);
+        setExposure(m.id, { limit, nonce: Number(nonce), filled, open }, cursor.last_block);
+      }
     }
   }
   balances.guard = (await uni.getBalance({ address: d.contracts.guard.address })).toString();

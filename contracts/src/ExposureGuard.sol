@@ -25,8 +25,8 @@ contract ExposureGuard is AbstractCallback {
     uint8 internal constant REASON_LIMIT_LOWERED = 2;
     uint8 internal constant REASON_VENUE = 3;
 
-    /// @dev Bound gas in the limit callback: scan at most 60 of the newest orders and cancel
-    ///      at most 8 per call. enforce() is public so anyone can continue if more remain.
+    /// @dev Bound gas in the limit callback: cancel at most 8 live bids per call.
+    ///      enforce() is public so anyone can continue if more remain.
     ///      Measure the worst case with `forge test --gas-report` against the callback gas limit.
     uint256 public constant MAX_ENFORCE_SCAN = 60;
     uint256 public constant MAX_ENFORCE_CANCELS = 8;
@@ -49,10 +49,15 @@ contract ExposureGuard is AbstractCallback {
     address public immutable owner;
     IDemoVenue public immutable venue;
     address public operator;
+    bool public paused;
+    uint256 private _locked = 1;
 
     mapping(bytes32 => Book) public books;
     mapping(uint256 => Reservation) public reservations;
     mapping(bytes32 => uint256[]) internal _orderIds;
+    mapping(bytes32 => uint256) internal _liveTail;
+    mapping(uint256 => uint256) internal _prevLive;
+    mapping(uint256 => uint256) internal _nextLive;
 
     /// @dev accepted < requested means the order was trimmed to the remaining room.
     event Reserved(
@@ -82,11 +87,15 @@ contract ExposureGuard is AbstractCallback {
     event Released(
         uint256 indexed orderId, bytes32 indexed market, uint256 releasedQty, uint8 reason, uint256 timestamp
     );
+    event Paused(bool paused);
+    event Withdrawn(address indexed to, uint256 amount);
 
     error NotOwner();
     error NotOperator();
     error UnknownOrder();
     error ZeroQty();
+    error ZeroAddress();
+    error Reentrant();
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
@@ -96,6 +105,13 @@ contract ExposureGuard is AbstractCallback {
     modifier onlyOperator() {
         if (msg.sender != operator && msg.sender != owner) revert NotOperator();
         _;
+    }
+
+    modifier nonReentrant() {
+        if (_locked != 1) revert Reentrant();
+        _locked = 2;
+        _;
+        _locked = 1;
     }
 
     /// @param callbackProxy_ Reactive callback proxy on this chain (Unichain Sepolia).
@@ -119,10 +135,15 @@ contract ExposureGuard is AbstractCallback {
     function placeBid(bytes32 market, uint8 strategy, uint256 price, uint256 qty)
         external
         onlyOperator
+        nonReentrant
         returns (uint256 orderId, uint256 accepted)
     {
         if (qty == 0) revert ZeroQty();
         Book storage b = books[market];
+        if (paused) {
+            emit Rejected(market, strategy, qty, b.limit, b.filled, b.open, block.timestamp);
+            return (0, 0);
+        }
         uint256 used = b.filled + b.open;
         uint256 room = b.limit > used ? b.limit - used : 0;
         accepted = qty > room ? room : qty;
@@ -137,12 +158,13 @@ contract ExposureGuard is AbstractCallback {
         reservations[orderId] =
             Reservation({market: market, strategy: strategy, reserved: accepted, filledSeen: 0, live: true});
         _orderIds[market].push(orderId);
+        _linkLive(market, orderId);
 
         emit Reserved(market, strategy, orderId, qty, accepted, room - accepted, block.timestamp);
     }
 
     /// @notice Strategy cancels its own bid. Settles from the venue's return value in the same tx.
-    function cancelBid(uint256 orderId) external onlyOperator {
+    function cancelBid(uint256 orderId) external onlyOperator nonReentrant {
         if (reservations[orderId].reserved == 0) revert UnknownOrder();
         _cancelOnVenue(orderId, REASON_OPERATOR);
     }
@@ -157,6 +179,7 @@ contract ExposureGuard is AbstractCallback {
         external
         onlyServiceProvider
         onlyCallbackSender(reactive_)
+        nonReentrant
     {
         Book storage b = books[market];
         if (nonce <= b.limitNonce) return; // stale or duplicate
@@ -170,6 +193,7 @@ contract ExposureGuard is AbstractCallback {
         external
         onlyServiceProvider
         onlyCallbackSender(reactive_)
+        nonReentrant
     {
         Reservation storage r = reservations[orderId];
         if (r.reserved == 0) return; // not our order
@@ -182,6 +206,7 @@ contract ExposureGuard is AbstractCallback {
         external
         onlyServiceProvider
         onlyCallbackSender(reactive_)
+        nonReentrant
     {
         Reservation storage r = reservations[orderId];
         if (r.reserved == 0) return; // not our order
@@ -196,12 +221,32 @@ contract ExposureGuard is AbstractCallback {
     // ------------------------------------------------------------------
 
     function setOperator(address operator_) external onlyOwner {
+        if (operator_ == address(0)) revert ZeroAddress();
         operator = operator_;
+    }
+
+    /// @notice Local kill-switch independent of Reactive. While paused, placeBid always emits Rejected;
+    ///         Reactive callbacks and cancels continue to settle normally.
+    function pause() external onlyOwner {
+        paused = true;
+        emit Paused(true);
+    }
+
+    function unpause() external onlyOwner {
+        paused = false;
+        emit Paused(false);
+    }
+
+    /// @notice Withdraws unused callback ETH balance back to an owner-specified address.
+    function withdraw(address payable to, uint256 amount) external onlyOwner nonReentrant {
+        if (to == address(0)) revert ZeroAddress();
+        _pay(to, amount);
+        emit Withdrawn(to, amount);
     }
 
     /// @notice Continues cancelling bids while filled + open is above the limit.
     ///         Permissionless: it can only cancel when the book is over its limit.
-    function enforce(bytes32 market) external {
+    function enforce(bytes32 market) external nonReentrant {
         _enforce(market);
     }
 
@@ -246,7 +291,10 @@ contract ExposureGuard is AbstractCallback {
             Book storage b = books[r.market];
             b.open -= delta;
             b.filled += delta;
-            if (r.filledSeen == r.reserved) r.live = false;
+            if (r.filledSeen == r.reserved) {
+                r.live = false;
+                _unlinkLive(r.market, orderId);
+            }
         }
         return true;
     }
@@ -256,6 +304,7 @@ contract ExposureGuard is AbstractCallback {
         Reservation storage r = reservations[orderId];
         uint256 releasedQty = r.reserved - r.filledSeen;
         r.live = false;
+        _unlinkLive(r.market, orderId);
         books[r.market].open -= releasedQty;
         emit Released(orderId, r.market, releasedQty, reason, block.timestamp);
     }
@@ -264,30 +313,44 @@ contract ExposureGuard is AbstractCallback {
         Reservation storage r = reservations[orderId];
         if (!r.live) return;
         uint256 filledTotal = venue.cancel(orderId);
-        _settle(orderId, filledTotal);
+        if (_settle(orderId, filledTotal)) {
+            emit FillApplied(orderId, r.market, r.filledSeen, block.timestamp, block.timestamp);
+        }
         if (r.live) _release(orderId, reason);
+    }
+
+    function _linkLive(bytes32 market, uint256 orderId) internal {
+        uint256 tail = _liveTail[market];
+        if (tail != 0) {
+            _nextLive[tail] = orderId;
+            _prevLive[orderId] = tail;
+        }
+        _liveTail[market] = orderId;
+    }
+
+    function _unlinkLive(bytes32 market, uint256 orderId) internal {
+        uint256 prev = _prevLive[orderId];
+        uint256 next = _nextLive[orderId];
+        if (prev != 0) _nextLive[prev] = next;
+        if (next != 0) {
+            _prevLive[next] = prev;
+        } else if (_liveTail[market] == orderId) {
+            _liveTail[market] = prev;
+        }
+        delete _prevLive[orderId];
+        delete _nextLive[orderId];
     }
 
     /// @dev Cancels the newest live bids until filled + open <= limit. Filled size is never sold.
     function _enforce(bytes32 market) internal {
         Book storage b = books[market];
-        uint256[] storage ids = _orderIds[market];
-        uint256 i = ids.length;
-        uint256 scanned;
         uint256 cancelled;
-        while (
-            b.filled + b.open > b.limit && i > 0 && scanned < MAX_ENFORCE_SCAN && cancelled < MAX_ENFORCE_CANCELS
-        ) {
+        while (b.filled + b.open > b.limit && cancelled < MAX_ENFORCE_CANCELS) {
+            uint256 id = _liveTail[market];
+            if (id == 0) break;
+            _cancelOnVenue(id, REASON_LIMIT_LOWERED);
             unchecked {
-                --i;
-                ++scanned;
-            }
-            uint256 id = ids[i];
-            if (reservations[id].live) {
-                _cancelOnVenue(id, REASON_LIMIT_LOWERED);
-                unchecked {
-                    ++cancelled;
-                }
+                ++cancelled;
             }
         }
     }

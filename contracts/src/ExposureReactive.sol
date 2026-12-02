@@ -26,6 +26,7 @@ contract ExposureReactive is AbstractReactive {
     uint64 internal constant LIMIT_CALLBACK_GAS = 1_000_000;
     uint64 internal constant ORDER_CALLBACK_GAS = 300_000;
 
+    address public immutable owner;
     uint256 public immutable registryChainId;
     address public immutable registry;
     uint256 public immutable venueChainId;
@@ -53,6 +54,15 @@ contract ExposureReactive is AbstractReactive {
     /// @param value limit nonce for kind 1, cumulative filled total for kinds 2 and 3
     /// @param originTxHash tx hash of the origin event (LogRecord.txHash)
     event Forwarded(uint8 indexed kind, uint256 indexed ref, uint256 value, uint256 originChainId, uint256 originTxHash);
+    event Withdrawn(address indexed to, uint256 amount);
+
+    error NotOwner();
+    error ZeroAddress();
+
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert NotOwner();
+        _;
+    }
 
     /// @param registryChainId_ Base Sepolia (84532)
     /// @param venueChainId_ Unichain Sepolia (1301); the guard lives on the same chain
@@ -65,6 +75,7 @@ contract ExposureReactive is AbstractReactive {
         address guard_,
         address trader_
     ) payable {
+        owner = msg.sender;
         registryChainId = registryChainId_;
         registry = registry_;
         venueChainId = venueChainId_;
@@ -111,6 +122,13 @@ contract ExposureReactive is AbstractReactive {
     /// @notice Settles outstanding debt from this contract's balance (lREACT / REACT).
     function coverDebt() external {
         _coverDebt();
+    }
+
+    /// @notice Withdraws unused lREACT / REACT back to an owner-specified address.
+    function withdraw(address payable to, uint256 amount) external onlyOwner {
+        if (to == address(0)) revert ZeroAddress();
+        _pay(to, amount);
+        emit Withdrawn(to, amount);
     }
 
     function _onLimitSet(LogRecord memory log_) internal {

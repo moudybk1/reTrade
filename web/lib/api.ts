@@ -32,6 +32,7 @@ type Leg = { chainId: number; txHash: string; timestamp: number } | null;
 export type Loop = {
   id: string;
   kind: 'limit' | 'fill' | 'cancel';
+  market: string | null;
   status: 'pending' | 'complete' | 'stale';
   origin: NonNullable<Leg>;
   reactive: Leg;
@@ -41,25 +42,49 @@ export type Loop = {
 export type LimitRow = {
   nonce: string;
   maxLong: string;
-  status: 'pending' | 'applied';
+  status: 'pending' | 'applied' | 'superseded';
   originTx: string;
   originTs: number;
   appliedTx: string | null;
   appliedTs: number | null;
   latencySec: number | null;
 };
+export type OrderRow = {
+  orderId: string;
+  strategy: 'mm' | 'twap' | 'agentic';
+  price: string;
+  requested: string;
+  accepted: string;
+  filled: string;
+  status: 'live' | 'filled' | 'released';
+  releaseReason: 'operator' | 'limit_lowered' | 'venue' | null;
+  placedTx: string;
+  placedTs: number;
+  closedTs: number | null;
+};
+export type MarketSummary = {
+  id: string;
+  symbol: string;
+  limit: string;
+  filled: string;
+  open: string;
+  remaining: string;
+  limitStatus: 'unset' | 'pending' | 'applied';
+  liveOrders: number;
+};
 export type Latency = { paths: { kind: Loop['kind']; count: number; medianSec: number | null; p95Sec: number | null; maxSec: number | null }[] };
 export type Health = { status: 'ok' | 'behind'; lagSec: number; pendingLoops: number };
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
 /**
- * Polls one GET endpoint. The API allows 60 requests a minute per IP, so indexer data
- * refreshes every 5 s; anything that must be exact is read from chain instead.
+ * Polls one GET endpoint. Indexer data refreshes every 5 s; anything that must be exact is
+ * read from chain instead.
  */
-export function useApi<T>(path: string, intervalMs = 5000) {
+export function useApi<T>(path: string, intervalMs = 5000, enabled = true) {
   return useQuery<T>({
     queryKey: [path],
-    refetchInterval: intervalMs,
+    enabled,
+    refetchInterval: enabled ? intervalMs : false,
     queryFn: async () => {
       const res = await fetch(API + path);
       const body = await res.json();

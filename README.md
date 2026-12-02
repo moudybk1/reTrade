@@ -61,18 +61,17 @@ guard stricter, never looser.
 
 | Contract | Chain | Address |
 | --- | --- | --- |
-| `LimitRegistry` | Base Sepolia (84532) | _not deployed yet_ |
-| `ExposureReactive` | Reactive Lasna (5318007) | _not deployed yet_ |
-| `ExposureGuard` | Unichain Sepolia (1301) | _not deployed yet_ |
-| `DemoVenue` | Unichain Sepolia (1301) | _not deployed yet_ |
+| `LimitRegistry` | Base Sepolia (84532) | [`0x0a36356d793cb77647890ab43e94e19d49f85c77`](https://sepolia.basescan.org/address/0x0a36356d793cb77647890ab43e94e19d49f85c77) |
+| `ExposureReactive` | Reactive Lasna (5318007) | [`0x33004cfeba63bd467531a360f5ffb995ea250d92`](https://lasna.reactscan.net/address/0x33004cfeba63bd467531a360f5ffb995ea250d92) |
+| `ExposureGuard` | Unichain Sepolia (1301) | [`0x36fcdb1f36be4c7f010c62397480f0fde2f067e3`](https://sepolia.uniscan.xyz/address/0x36fcdb1f36be4c7f010c62397480f0fde2f067e3) |
+| `DemoVenue` | Unichain Sepolia (1301) | [`0x0a36356d793cb77647890ab43e94e19d49f85c77`](https://sepolia.uniscan.xyz/address/0x0a36356d793cb77647890ab43e94e19d49f85c77) |
 
-After `npm run deploy` the addresses are in `deployments.json`. Fill this table from that file.
+Addresses are recorded in [`deployments.json`](deployments.json).
 
 ## One full loop
 
 Transaction hashes for every step of the acceptance scenario are written to [`LOOP.md`](LOOP.md) by
 `npm run demo` (origin event, reactive transaction, callback, for the limit, fill and cancel paths).
-_`LOOP.md` does not exist yet: it is produced by the first testnet run._
 
 ## Latency
 
@@ -81,8 +80,8 @@ on-chain; block timestamps have one second resolution, so read these as "about N
 
 | Path | Loops | Median | Max |
 | --- | --- | --- | --- |
-| Limit (Base Sepolia to Unichain Sepolia) | _not measured yet_ | | |
-| Fill (Unichain Sepolia to Unichain Sepolia) | _not measured yet_ | | |
+| Limit (Base Sepolia to Unichain Sepolia) | 10 | about 2 s (3.0 s wall clock) | about 3 s (4.1 s wall clock) |
+| Fill (Unichain Sepolia to Unichain Sepolia) | 10 | about 2 s (3.5 s wall clock) | about 3 s (4.4 s wall clock) |
 
 Measure with `npm run latency -- --path limit --count 10` and `--path fill`.
 
@@ -122,15 +121,16 @@ LOCAL=1 npm run taker -- --auto    # optional: a taker filling their bids
    (send testnet ETH to the faucet contract `0x2afaFD298b23b62760711756088F75B7409f5967` on Base
    Sepolia with `request(address)`; 1 ETH gives 100 lREACT). Fund the operator and taker with a
    little ETH on Unichain Sepolia.
-3. Deploy, then run the scenario:
+3. Verify your `.env`, RPCs and balances, then deploy and run the scenario:
 
 ```bash
-npm run deploy     # writes deployments.json; do not send other Lasna txs from the deployer meanwhile
-npm run demo       # writes LOOP.md
+npm run check:testnet   # checks .env keys, all 3 RPC chain IDs, and wallet balances
+npm run deploy          # writes deployments.json; do not send other Lasna txs from the deployer meanwhile
+npm run demo            # writes LOOP.md
 npm run latency -- --path limit --count 10
 npm run latency -- --path fill --count 10
-npm run indexer
-cd web && npm run dev
+npm run indexer         # API on :4000
+npm run build:web && npm run web   # web on :3000 (Overview, Trade, Limit, History, Loop)
 ```
 
 The deploy order solves a circular dependency (the guard needs the reactive address and the
@@ -139,19 +139,21 @@ Lasna. The script stops if the two do not match.
 
 | Command | What it does |
 | --- | --- |
+| `npm run check:testnet` | Verifies `.env`, all three RPC endpoints, and ETH / lREACT balances before deploy |
 | `npm run demo` | Acceptance scenario from `docs/04-mvp.md`, checks guard state after each step, writes `LOOP.md` |
 | `npm run runner` | Three strategies through the guard, continuously |
 | `npm run taker -- --order <id> --qty <n>` | Fills one order (`--auto` keeps filling) |
 | `npm run latency -- --path limit\|fill --count 10` | Repeated loops, prints median and max |
 | `npm run indexer` | Reads events from three chains into SQLite, serves the REST API |
+| `npm run build:web` / `npm run web` | Builds and runs the Next.js UI (Overview, Trade, Limit, History, Loop) |
 
 ## Repository
 
 ```text
-contracts/   LimitRegistry, DemoVenue, ExposureGuard, ExposureReactive, tests, deploy script
+contracts/   LimitRegistry, DemoVenue, ExposureGuard, ExposureReactive, tests, deploy & check scripts
 runner/      guard client, demo scenario, three strategies, taker, latency, local relay
 indexer/     event reader for three chains, SQLite, read-only REST API
-web/         Overview, Limit, History, Loop
+web/         Overview, Trade, Limit, History, Loop
 shared/      chain config and ABIs used by runner and indexer
 docs/        specification this was built from (Indonesian)
 ```
@@ -160,9 +162,11 @@ The indexer, runner and web sit outside the chain and may all be switched off. T
 read copy: delete the file and the indexer rebuilds it from events.
 
 Tests cover: rejection before any limit, trimming, idempotent and reordered fills, limit lowering
-(newest first), stale nonces, callback authentication, venue cancels, a fuzzed invariant with
-callbacks still in flight, reactive payloads and dedup, and worst-case gas of the limit callback
-(about 562,000 gas for 60 scanned and 8 cancelled, against a 1,000,000 callback gas limit).
+(newest first, including past >60 closed orders), stale nonces, callback authentication, venue
+cancels, operator cancel settling filled orders, emergency `pause`/`unpause`, owner `withdraw`,
+reentrancy protection, a fuzzed invariant with callbacks still in flight, reactive payloads and
+dedup, and worst-case gas of the limit callback (under 400,000 gas for 8 cancelled bids, against a
+1,000,000 callback gas limit).
 
 ## What existed before the event
 
@@ -190,8 +194,7 @@ uses a demo venue on Unichain Sepolia. Connecting Perpl is on the roadmap.
   recovers. Fills not yet reported stay counted as open, which is the strict direction.
 - The limit callback cancels at most 8 bids; anyone can call `enforce(market)` to continue.
 - Not built yet from the spec: SSE stream on the API, light theme, a bottom navigation bar on
-  mobile, a script-src content security policy, and the P2 hardening in `docs/10-security.md`
-  (`pause`, `withdraw`, minimum fill size, reentrancy guard).
+  mobile, a script-src content security policy, and minimum fill size on `DemoVenue`.
 
 ## License
 

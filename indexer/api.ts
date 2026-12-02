@@ -76,7 +76,7 @@ function sentence(r: Row): string {
     case 'fill':
       return `Order #${r.order_id}: ${r.accepted} of ${r.requested} filled.`;
     default: {
-      const l = get('SELECT applied_ts - origin_ts AS t FROM limits WHERE applied_tx = ?', r.tx_hash);
+      const l = get('SELECT applied_ts - origin_ts AS t FROM limits WHERE market_id = ? AND applied_tx = ?', r.market_id, r.tx_hash);
       return `Limit set to ${r.limit_at}${l ? ` in ${l.t} s` : ''}.`;
     }
   }
@@ -115,6 +115,7 @@ const leg = (chain: number, tx: string | number | null, ts: string | number | nu
 const loop = (r: Row) => ({
   id: r.id,
   kind: r.kind,
+  market: r.market_symbol ?? null,
   status: r.status,
   origin: leg(Number(r.origin_chain), r.origin_tx, r.origin_ts),
   reactive: leg(chainId('lasna'), r.reactive_tx, r.reactive_ts),
@@ -143,9 +144,9 @@ export const app = new Hono().basePath('/api/v1');
 
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000', allowMethods: ['GET'] }));
 
-// 60 requests per minute per IP.
+// 180 requests per minute per IP (enough for multiple open tabs polling every 5 s).
 const hits = new Map<string, { n: number; reset: number }>();
-const RATE = Number(process.env.RATE_LIMIT_PER_MIN ?? 60);
+const RATE = Number(process.env.RATE_LIMIT_PER_MIN ?? 180);
 app.use(async (c, next) => {
   const ip = c.req.header('x-forwarded-for')?.split(',')[0].trim() || (c.env as { incoming?: { socket?: { remoteAddress?: string } } }).incoming?.socket?.remoteAddress || 'local';
   const t = Date.now();
@@ -186,6 +187,35 @@ app.get('/config', (c) => {
   });
 });
 
+app.get('/markets', (c) => {
+  const rows = all(
+    `SELECT m.market_id AS id, m.symbol, e.limit_value, e.limit_nonce, e.filled, e.open,
+            (SELECT MAX(nonce) FROM limits l WHERE l.market_id = m.market_id) AS reg_nonce,
+            (SELECT COUNT(*) FROM orders o WHERE o.market_id = m.market_id AND o.status = 'live') AS live_orders
+     FROM markets m
+     JOIN exposure e ON e.market_id = m.market_id
+     ORDER BY m.rowid`,
+  );
+  return send(c, {
+    items: rows.map((r) => {
+      const limit = BigInt(r.limit_value!);
+      const used = BigInt(r.filled!) + BigInt(r.open!);
+      const regNonce = r.reg_nonce === null ? 0 : Number(r.reg_nonce);
+      const guardNonce = Number(r.limit_nonce ?? 0);
+      return {
+        id: r.id,
+        symbol: r.symbol,
+        limit: r.limit_value,
+        filled: r.filled,
+        open: r.open,
+        remaining: (limit > used ? limit - used : 0n).toString(),
+        limitStatus: regNonce === 0 ? 'unset' : regNonce > guardNonce ? 'pending' : 'applied',
+        liveOrders: Number(r.live_orders ?? 0),
+      };
+    }),
+  });
+});
+
 app.get('/markets/:market/exposure', (c) => {
   const m = market(c);
   const e = get('SELECT * FROM exposure WHERE market_id = ?', m.id)!;
@@ -193,13 +223,16 @@ app.get('/markets/:market/exposure', (c) => {
   const applied = get('SELECT applied_ts, applied_ts - origin_ts AS latency FROM limits WHERE market_id = ? AND nonce = ?', m.id, e.limit_nonce);
   const used = BigInt(e.filled!) + BigInt(e.open!);
   const limit = BigInt(e.limit_value!);
-  const rows = all(
-    `SELECT strategy,
-            SUM(CASE WHEN status = 'live' THEN CAST(accepted AS INTEGER) - CAST(filled AS INTEGER) ELSE 0 END) AS open,
-            SUM(CAST(filled AS INTEGER)) AS filled
-     FROM orders WHERE market_id = ? GROUP BY strategy`,
-    m.id,
-  );
+  const orderRows = all('SELECT strategy, accepted, filled, status FROM orders WHERE market_id = ?', m.id);
+  const totals = new Map<number, { open: bigint; filled: bigint }>();
+  for (const o of orderRows) {
+    const strat = Number(o.strategy);
+    const cur = totals.get(strat) ?? { open: 0n, filled: 0n };
+    const filled = BigInt(o.filled!);
+    cur.filled += filled;
+    if (o.status === 'live') cur.open += BigInt(o.accepted!) - filled;
+    totals.set(strat, cur);
+  }
   const baseBlock = get("SELECT last_block FROM sync_cursors WHERE contract = 'registry'")!.last_block;
   return send(c, {
     market: m,
@@ -211,8 +244,8 @@ app.get('/markets/:market/exposure', (c) => {
     registry: registry ? { maxLong: registry.max_long, nonce: String(registry.nonce), setAt: registry.origin_ts } : null,
     guard: { limit: e.limit_value, nonce: String(e.limit_nonce), appliedAt: applied?.applied_ts ?? null, latencySec: applied?.latency ?? null },
     byStrategy: STRATEGIES.map((s) => {
-      const r = rows.find((x) => x.strategy === STRATEGY[s]);
-      return { strategy: s, open: String(r?.open ?? 0), filled: String(r?.filled ?? 0) };
+      const t = totals.get(STRATEGY[s]);
+      return { strategy: s, open: (t?.open ?? 0n).toString(), filled: (t?.filled ?? 0n).toString() };
     }),
     asOfBlock: { unichainSepolia: e.as_of_block, baseSepolia: baseBlock },
   });
@@ -221,13 +254,15 @@ app.get('/markets/:market/exposure', (c) => {
 app.get('/markets/:market/limits', (c) => {
   const m = market(c);
   const { limit, offset } = page(c);
+  const exp = get('SELECT limit_nonce AS n FROM exposure WHERE market_id = ?', m.id);
+  const guardNonce = Number(exp?.n ?? 0);
   const rows = all('SELECT * FROM limits WHERE market_id = ? ORDER BY nonce DESC LIMIT ? OFFSET ?', m.id, limit + 1, offset);
   return send(
     c,
     paged(rows, limit, offset, (r) => ({
       nonce: String(r.nonce),
       maxLong: r.max_long,
-      status: r.applied_tx ? 'applied' : 'pending',
+      status: r.applied_tx ? 'applied' : Number(r.nonce) <= guardNonce ? 'superseded' : 'pending',
       originTx: r.origin_tx,
       originTs: r.origin_ts,
       appliedTx: r.applied_tx,
@@ -274,16 +309,48 @@ app.get('/loops', (c) => {
   const { limit, offset } = page(c);
   const kind = oneOf(c, 'kind', ['limit', 'fill', 'cancel']);
   const status = oneOf(c, 'status', ['pending', 'complete', 'stale']);
+  const marketKey = c.req.query('market');
+  let marketId: string | null = null;
+  if (marketKey) {
+    const m = get('SELECT market_id AS id FROM markets WHERE symbol = ? OR market_id = ?', marketKey, marketKey.toLowerCase());
+    if (!m) throw new ApiError(404, 'market_not_found', `Unknown market: ${marketKey}`);
+    marketId = String(m.id);
+  }
   // Loops the guard settled itself (no callback tx) are bookkeeping, not evidence: left out unless asked for by id.
   const rows = all(
-    "SELECT * FROM loops WHERE (? IS NULL OR kind = ?) AND (? IS NULL OR status = ?) AND NOT (status = 'complete' AND callback_tx IS NULL) ORDER BY origin_ts DESC, rowid DESC LIMIT ? OFFSET ?",
-    kind, kind, status, status, limit + 1, offset,
+    `SELECT l.*,
+            COALESCE(
+              CASE WHEN l.kind = 'limit' THEN m1.symbol END,
+              m2.symbol
+            ) AS market_symbol
+     FROM loops l
+     LEFT JOIN markets m1 ON l.kind = 'limit' AND m1.market_id = l.ref
+     LEFT JOIN orders o ON l.kind IN ('fill', 'cancel') AND o.order_id = CAST(l.ref AS INTEGER)
+     LEFT JOIN markets m2 ON m2.market_id = o.market_id
+     WHERE (? IS NULL OR l.kind = ?)
+       AND (? IS NULL OR l.status = ?)
+       AND (? IS NULL OR (l.kind = 'limit' AND l.ref = ?) OR (l.kind IN ('fill', 'cancel') AND o.market_id = ?))
+       AND NOT (l.status = 'complete' AND l.callback_tx IS NULL)
+     ORDER BY l.origin_ts DESC, l.rowid DESC LIMIT ? OFFSET ?`,
+    kind, kind, status, status, marketId, marketId, marketId, limit + 1, offset,
   );
   return send(c, paged(rows, limit, offset, loop));
 });
 
 app.get('/loops/:id', (c) => {
-  const r = get('SELECT * FROM loops WHERE id = ?', c.req.param('id'));
+  const r = get(
+    `SELECT l.*,
+            COALESCE(
+              CASE WHEN l.kind = 'limit' THEN m1.symbol END,
+              m2.symbol
+            ) AS market_symbol
+     FROM loops l
+     LEFT JOIN markets m1 ON l.kind = 'limit' AND m1.market_id = l.ref
+     LEFT JOIN orders o ON l.kind IN ('fill', 'cancel') AND o.order_id = CAST(l.ref AS INTEGER)
+     LEFT JOIN markets m2 ON m2.market_id = o.market_id
+     WHERE l.id = ?`,
+    c.req.param('id'),
+  );
   if (!r) throw new ApiError(404, 'loop_not_found', `Unknown loop: ${c.req.param('id')}`);
   return send(c, loop(r));
 });

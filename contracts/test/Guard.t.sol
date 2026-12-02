@@ -244,11 +244,51 @@ contract GuardTest is Test {
         _setLimit(100);
         (uint256 id,) = _bid(MM, 40);
         venue.fill(id, 15); // fill callback has not arrived yet
+        vm.expectEmit(true, true, false, true, address(guard));
+        emit ExposureGuard.FillApplied(id, MARKET, 15, block.timestamp, block.timestamp);
         vm.prank(operator);
         guard.cancelBid(id);
         _assertBook(100, 15, 0, 85);
         _relay(); // the late OrderFilled and OrderCancelled change nothing
         _assertBook(100, 15, 0, 85);
+    }
+
+    function test_cancelFullyFilledOrderEmitsFillApplied() public {
+        _setLimit(100);
+        (uint256 id,) = _bid(MM, 40);
+        venue.fill(id, 40); // fully filled on venue, callback still in flight
+        vm.expectEmit(true, true, false, true, address(guard));
+        emit ExposureGuard.FillApplied(id, MARKET, 40, block.timestamp, block.timestamp);
+        vm.prank(operator);
+        guard.cancelBid(id);
+        _assertBook(100, 40, 0, 60);
+        (,,,, bool live) = guard.reservations(id);
+        assertFalse(live);
+        _relay(); // late fill callback is a no-op
+        _assertBook(100, 40, 0, 60);
+    }
+
+    /// Older live orders remain enforceable even after >60 closed orders are placed after them.
+    function test_enforceReachesOldLiveOrdersPast60Closed() public {
+        _setLimit(1000);
+        (uint256 a,) = _bid(MM, 10);
+        (uint256 b,) = _bid(TWAP, 10);
+        (uint256 c,) = _bid(AGENTIC, 10);
+        for (uint256 i; i < 70; ++i) {
+            (uint256 id,) = _bid(TWAP, 1);
+            venue.fill(id, 1);
+        }
+        _relay();
+        _assertBook(1000, 70, 30, 900);
+
+        _setLimit(0);
+        _assertBook(0, 70, 0, 0);
+        (,,,, bool liveA) = guard.reservations(a);
+        (,,,, bool liveB) = guard.reservations(b);
+        (,,,, bool liveC) = guard.reservations(c);
+        assertFalse(liveA);
+        assertFalse(liveB);
+        assertFalse(liveC);
     }
 
     /// Worst case for the limit callback: scan 60 orders, cancel 8.
@@ -391,5 +431,93 @@ contract GuardTest is Test {
         IReactive.LogRecord memory r;
         vm.expectRevert(abi.encodeWithSelector(AbstractPayer.NotAuthorized.selector, address(this), SYSTEM));
         reactive.react(r);
+    }
+
+    function test_pauseBlocksNewBidsButAllowsCallbacksAndCancels() public {
+        _setLimit(100);
+        (uint256 openId,) = _bid(MM, 20);
+
+        vm.prank(operator);
+        vm.expectRevert(ExposureGuard.NotOwner.selector);
+        guard.pause();
+
+        guard.pause();
+        assertTrue(guard.paused());
+
+        // New bids are rejected without reverting, nothing hits the venue
+        uint256 nextBefore = venue.nextOrderId();
+        (uint256 id, uint256 accepted) = _bid(AGENTIC, 10);
+        assertEq(id, 0);
+        assertEq(accepted, 0);
+        assertEq(venue.nextOrderId(), nextBefore);
+
+        // Callbacks still settle while paused
+        _fill(openId, 10);
+        _assertBook(100, 10, 10, 80);
+
+        // Operator cancel still works while paused
+        vm.prank(operator);
+        guard.cancelBid(openId);
+        _assertBook(100, 10, 0, 90);
+
+        // Unpause re-enables trading
+        guard.unpause();
+        assertFalse(guard.paused());
+        (, accepted) = _bid(AGENTIC, 10);
+        assertEq(accepted, 10);
+    }
+
+    function test_withdrawOwnerOnly() public {
+        vm.deal(address(guard), 1 ether);
+        vm.deal(address(reactive), 1 ether);
+        address payable to = payable(address(0xCAFE));
+
+        vm.prank(operator);
+        vm.expectRevert(ExposureGuard.NotOwner.selector);
+        guard.withdraw(to, 0.5 ether);
+
+        vm.prank(operator);
+        vm.expectRevert(ExposureReactive.NotOwner.selector);
+        reactive.withdraw(to, 0.5 ether);
+
+        vm.expectRevert(ExposureGuard.ZeroAddress.selector);
+        guard.withdraw(payable(address(0)), 0.1 ether);
+
+        guard.withdraw(to, 0.4 ether);
+        reactive.withdraw(to, 0.3 ether);
+        assertEq(to.balance, 0.7 ether);
+        assertEq(address(guard).balance, 0.6 ether);
+        assertEq(address(reactive).balance, 0.7 ether);
+    }
+
+    function test_multiMarketIsolation() public {
+        bytes32 ethMarket = keccak256("ETH-PERP");
+
+        // Set independent caps on BTC-PERP and ETH-PERP
+        _setLimit(100);
+        vm.prank(trader);
+        registry.setLimit(ethMarket, 50);
+        _relay();
+
+        (uint256 btcOrder,) = _bid(MM, 40);
+        vm.prank(operator);
+        (uint256 ethOrder, uint256 ethAccepted) = guard.placeBid(ethMarket, TWAP, 3200, 30);
+        assertEq(ethAccepted, 30);
+
+        // Lower ETH-PERP cap to 0: only ETH-PERP order is cancelled, BTC-PERP stays untouched
+        vm.prank(trader);
+        registry.setLimit(ethMarket, 0);
+        _relay();
+
+        (,,,, bool btcLive) = guard.reservations(btcOrder);
+        (,,,, bool ethLive) = guard.reservations(ethOrder);
+        assertTrue(btcLive, "BTC order must remain live");
+        assertFalse(ethLive, "ETH order must be cancelled");
+
+        _assertBook(100, 0, 40, 60);
+        (uint256 ethLim,, uint256 ethFilled, uint256 ethOpen) = guard.books(ethMarket);
+        assertEq(ethLim, 0);
+        assertEq(ethFilled, 0);
+        assertEq(ethOpen, 0);
     }
 }

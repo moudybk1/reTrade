@@ -2,6 +2,30 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { NextConfig } from 'next';
 
+// Read public NEXT_PUBLIC_* keys from the repo root .env if present (never private keys).
+function readRootPublicEnv(): Record<string, string> {
+  const envFile = path.join(__dirname, '..', '.env');
+  if (!existsSync(envFile)) return {};
+  const out: Record<string, string> = {};
+  for (const raw of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    if (!key.startsWith('NEXT_PUBLIC_')) continue;
+    let val = line.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (val) out[key] = val;
+  }
+  return out;
+}
+
+const rootPub = readRootPublicEnv();
+const pub = (k: string, fallback: string) => process.env[k] || rootPub[k] || fallback;
+
 // Addresses come from the deployments file at the repo root. LOCAL=1 points the web at
 // `npm run local` (three anvil nodes) instead of the testnets.
 const local = process.env.LOCAL === '1';
@@ -15,15 +39,16 @@ const nextConfig: NextConfig = {
   // which may carry a provider key; set NEXT_PUBLIC_*_RPC to a URL that is safe to publish.
   env: {
     NEXT_PUBLIC_LOCAL: local ? '1' : '',
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api/v1',
-    NEXT_PUBLIC_BASE_RPC: local ? 'http://127.0.0.1:8545' : (process.env.NEXT_PUBLIC_BASE_RPC ?? 'https://sepolia.base.org'),
-    NEXT_PUBLIC_UNICHAIN_RPC: local ? 'http://127.0.0.1:8546' : (process.env.NEXT_PUBLIC_UNICHAIN_RPC ?? 'https://sepolia.unichain.org'),
+    NEXT_PUBLIC_API_URL: pub('NEXT_PUBLIC_API_URL', 'http://localhost:4000/api/v1'),
+    NEXT_PUBLIC_BASE_RPC: local ? 'http://127.0.0.1:8545' : pub('NEXT_PUBLIC_BASE_RPC', 'https://sepolia.base.org'),
+    NEXT_PUBLIC_UNICHAIN_RPC: local ? 'http://127.0.0.1:8546' : pub('NEXT_PUBLIC_UNICHAIN_RPC', 'https://sepolia.unichain.org'),
     NEXT_PUBLIC_REGISTRY: d?.contracts.registry.address ?? '',
     NEXT_PUBLIC_VENUE: d?.contracts.venue.address ?? '',
     NEXT_PUBLIC_GUARD: d?.contracts.guard.address ?? '',
     NEXT_PUBLIC_REACTIVE: d?.contracts.reactive.address ?? '',
     NEXT_PUBLIC_TRADER: d?.trader ?? '',
-    NEXT_PUBLIC_REPO_URL: process.env.NEXT_PUBLIC_REPO_URL ?? '',
+    NEXT_PUBLIC_OPERATOR: d?.operator ?? '',
+    NEXT_PUBLIC_REPO_URL: pub('NEXT_PUBLIC_REPO_URL', ''),
   },
   // Same browser hardening as the Monday app. A script-src policy is not set yet: it needs
   // nonces for Next's inline bootstrap and a trial run with wallet extensions.

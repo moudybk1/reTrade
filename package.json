@@ -7,6 +7,7 @@
   "scripts": {
     "build:contracts": "cd contracts && forge build",
     "test:contracts": "cd contracts && forge test",
+    "check:testnet": "node --env-file-if-exists=.env contracts/script/check.ts",
     "deploy": "node --env-file-if-exists=.env contracts/script/deploy.ts",
     "local": "LOCAL=1 node runner/local.ts",
     "demo": "node --env-file-if-exists=.env runner/demo.ts",
@@ -14,7 +15,9 @@
     "taker": "node --env-file-if-exists=.env runner/taker.ts",
     "latency": "node --env-file-if-exists=.env runner/latency.ts",
     "indexer": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning indexer/main.ts",
-    "typecheck": "tsc --noEmit"
+    "build:web": "cd web && npm run build",
+    "web": "cd web && npm run dev",
+    "typecheck": "tsc --noEmit && cd web && npx tsc --noEmit"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.7",

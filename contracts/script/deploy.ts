@@ -29,8 +29,19 @@ function artifact(name: string): { abi: Abi; bytecode: Hex; runtime: Hex } {
 
 async function create(chain: ChainKey, name: string, args: unknown[], value = 0n): Promise<Deployed> {
   const { abi, bytecode } = artifact(name);
-  const hash = await walletClient(chain, 'deployer').deployContract({ abi, bytecode, args, value });
-  const receipt = await publicClient(chain).waitForTransactionReceipt({ hash });
+  const client = publicClient(chain);
+  const fees = await client.estimateFeesPerGas();
+  // Lasna rejects EIP-1559 txs with maxPriorityFeePerGas = 0 (minimum tip cap is 1 wei).
+  const tip = fees.maxPriorityFeePerGas && fees.maxPriorityFeePerGas > 0n ? fees.maxPriorityFeePerGas : 1_000_000_000n;
+  const maxFee = fees.maxFeePerGas && fees.maxFeePerGas >= tip ? fees.maxFeePerGas : tip * 2n;
+  const hash = await walletClient(chain, 'deployer').deployContract({
+    abi,
+    bytecode,
+    args,
+    value,
+    ...(fees.maxFeePerGas !== undefined ? { maxPriorityFeePerGas: tip, maxFeePerGas: maxFee } : {}),
+  });
+  const receipt = await client.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success' || !receipt.contractAddress) throw new Error(`${name} deploy failed: ${hash}`);
   console.log(`${name.padEnd(17)} ${chain.padEnd(9)} ${receipt.contractAddress}  tx ${hash}`);
   return { chain, address: receipt.contractAddress, deployBlock: Number(receipt.blockNumber), deployTx: hash };

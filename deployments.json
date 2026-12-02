@@ -1,0 +1,32 @@
+{
+  "contracts": {
+    "registry": {
+      "chain": "base",
+      "address": "0x0a36356d793cb77647890ab43e94e19d49f85c77",
+      "deployBlock": 66005419,
+      "deployTx": "0xda310237a335a23c25b6f70d591ecb75b09a9115bba7a7cbd5c817a12b527ffc"
+    },
+    "venue": {
+      "chain": "unichain",
+      "address": "0x0a36356d793cb77647890ab43e94e19d49f85c77",
+      "deployBlock": 69270527,
+      "deployTx": "0xa1bcb770bf5cc4ee2aa682234e593d1a56f696ccfbd1e158cb39a73f46f4c8d6"
+    },
+    "guard": {
+      "chain": "unichain",
+      "address": "0x36fcdb1f36be4c7f010c62397480f0fde2f067e3",
+      "deployBlock": 69270530,
+      "deployTx": "0x78567900eb210bdf4fb2c8e38db7f15019ff8f510ed6fff7c4a1115cc6c70b6c"
+    },
+    "reactive": {
+      "chain": "lasna",
+      "address": "0x33004cfeba63bd467531a360f5ffb995ea250d92",
+      "deployBlock": 9690279,
+      "deployTx": "0x1eaf749a756e61276679fd2749226ce1fc57d23c3cacbb1fe378b53351020f57"
+    }
+  },
+  "trader": "0x6b913ae2653EBfDC3188eA38C50F018131664758",
+  "operator": "0x221B79a228172508b868af9aC72612E316C0b46e",
+  "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
+  "deployedAt": 1796123015571
+}
