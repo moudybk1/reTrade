@@ -35,7 +35,7 @@ import {
   TxLink,
   useToast,
 } from '@/components/guard';
-import { useMarket } from '@/components/market';
+import { AssetBadge, useMarket } from '@/components/market';
 import { OrderBookColumn } from '@/components/orderbook';
 import { Button, Field, INPUT, Notice, Skeleton, Tag, cx } from '@/components/ui';
 import { STRATEGY_LABEL, clock, useApi, useNow } from '@/lib/api';
@@ -1037,8 +1037,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 {/* Bot Strategy Selector */}
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-medium text-fg-2">Bot Strategy</span>
-                    <span className="text-fg-3">Shared on-chain cap</span>
+                    <span className="inline-flex items-center gap-1.5 font-medium text-fg-2">
+                      <AssetBadge symbol={market.symbol} size="xs" />
+                      {market.symbol} Bot Strategy
+                    </span>
+                    <span className="text-fg-3">Shared cap</span>
                   </div>
                   <div role="tablist" aria-label="Strategy" className="grid grid-cols-3 gap-1 rounded-md border border-line bg-void/70 p-0.5">
                     {(Object.keys(STRATEGY_INFO) as StrategyKey[]).map((k) => {
@@ -1174,16 +1177,19 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
               /* RAIL MODE 2: Set Max Cap on Base Sepolia + Reactive 3-Hop Tracker */
               <div className="flex flex-col gap-3.5 p-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-[10px] font-medium tracking-wider text-fg-3 uppercase">Active Cap</span>
-                    <div className="mt-0.5 flex items-baseline gap-1.5">
-                      <Num value={ready ? limit.toString() : '—'} className="text-[20px] font-semibold text-fg" />
-                      {nextCap !== null && capDelta !== null && capDelta !== 0n ? (
-                        <>
-                          <ArrowRight size={13} className="text-fg-3" aria-hidden />
-                          <Num value={nextCap.toString()} className="text-[20px] font-semibold text-accent" />
-                        </>
-                      ) : null}
+                  <div className="flex items-center gap-2.5">
+                    <AssetBadge symbol={market.symbol} size="sm" />
+                    <div>
+                      <span className="text-[10px] font-medium tracking-wider text-fg-3 uppercase">{market.base} Active Cap</span>
+                      <div className="mt-0.5 flex items-baseline gap-1.5">
+                        <Num value={ready ? limit.toString() : '—'} className="text-[20px] font-semibold text-fg" />
+                        {nextCap !== null && capDelta !== null && capDelta !== 0n ? (
+                          <>
+                            <ArrowRight size={13} className="text-fg-3" aria-hidden />
+                            <Num value={nextCap.toString()} className="text-[20px] font-semibold text-accent" />
+                          </>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                   {ready ? <LimitStatus status={limitStatus} seconds={limitStatus === 'pending' ? pendingFor : (latestLimit?.latencySec ?? null)} /> : null}

@@ -1,20 +1,13 @@
 'use client';
 
 import { CaretDown, Check } from '@phosphor-icons/react';
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useApi } from '@/lib/api';
 import type { MarketSummary } from '@/lib/api';
 import { MARKET, MARKETS } from '@/lib/config';
 import type { MarketInfo, MarketSymbol } from '@/lib/config';
 import { cx } from './ui';
-
-const ASSET_GLYPH: Record<MarketSymbol, { glyph: string; tint: string }> = {
-  'BTC-PERP': { glyph: '₿', tint: 'border-warn/35 bg-warn/10 text-warn' },
-  'ETH-PERP': { glyph: 'Ξ', tint: 'border-accent/40 bg-accent/12 text-accent' },
-  'SOL-PERP': { glyph: '◎', tint: 'border-bid/40 bg-bid/10 text-bid-fg' },
-  'BNB-PERP': { glyph: '◈', tint: 'border-line-2 bg-raised-2 text-fg-2' },
-};
 
 type MarketCtx = {
   market: MarketInfo;
@@ -51,19 +44,70 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ market, setMarket }}>{children}</Context.Provider>;
 }
 
-export function AssetBadge({ symbol, size = 'md' }: { symbol: MarketSymbol; size?: 'sm' | 'md' }) {
-  const meta = ASSET_GLYPH[symbol];
+const BADGE_PX = { xs: 18, sm: 24, md: 32, lg: 36 } as const;
+
+/** Authentic crisp SVG crypto brand logos for BTC, ETH, SOL, and BNB (zero external CDN dependency). */
+export function AssetBadge({ symbol, size = 'md', className }: { symbol: MarketSymbol; size?: keyof typeof BADGE_PX; className?: string }) {
+  const uid = useId();
+  const px = BADGE_PX[size];
+
+  if (symbol === 'BTC-PERP') {
+    return (
+      <svg width={px} height={px} viewBox="0 0 32 32" className={cx('flex-none', className)} aria-hidden>
+        <circle cx="16" cy="16" r="16" fill="#F7931A" />
+        <path
+          fill="#FFFFFF"
+          d="M22.5 14.1c.3-2-1.2-3.1-3.3-3.8l.7-2.7-1.7-.4-.7 2.6c-.4-.1-.9-.2-1.4-.3l.7-2.7-1.7-.4-.7 2.7c-.4-.1-.7-.2-1.1-.3l-2.3-.6-.4 1.8s1.2.3 1.2.3c.7.2.8.6.8 1l-.8 3.1c.1 0 .1 0 .2.1h-.2l-1.1 4.4c-.1.2-.3.5-.8.4 0 0-1.2-.3-1.2-.3l-.8 1.9 2.2.5c.4.1.8.2 1.2.3l-.7 2.7 1.7.4.7-2.7c.5.1.9.2 1.4.3l-.7 2.7 1.7.4.7-2.7c2.8.5 5 .3 5.9-2.2.7-2.1 0-3.3-1.5-4.1 1.1-.3 1.9-1 2.1-2.5zm-3.8 5.3c-.5 2.1-4 .9-5.1.7l.9-3.7c1.1.3 4.8.8 4.2 3zm.5-5.3c-.5 1.9-3.4.9-4.3.7l.8-3.3c1 .2 4 .7 3.5 2.6z"
+        />
+      </svg>
+    );
+  }
+
+  if (symbol === 'ETH-PERP') {
+    return (
+      <svg width={px} height={px} viewBox="0 0 32 32" className={cx('flex-none', className)} aria-hidden>
+        <circle cx="16" cy="16" r="16" fill="#627EEA" />
+        <g fill="#FFFFFF">
+          <polygon points="16.4,5.5 16.4,13.2 22.9,16.1" fillOpacity="0.65" />
+          <polygon points="16.4,5.5 9.9,16.1 16.4,13.2" />
+          <polygon points="16.4,21.2 16.4,26.5 23,17.4" fillOpacity="0.65" />
+          <polygon points="16.4,26.5 16.4,21.2 9.9,17.4" />
+          <polygon points="16.4,19.9 22.9,16.1 16.4,13.2" fillOpacity="0.3" />
+          <polygon points="9.9,16.1 16.4,19.9 16.4,13.2" fillOpacity="0.65" />
+        </g>
+      </svg>
+    );
+  }
+
+  if (symbol === 'SOL-PERP') {
+    const gradId = `sol-${uid}`;
+    return (
+      <svg width={px} height={px} viewBox="0 0 32 32" className={cx('flex-none', className)} aria-hidden>
+        <circle cx="16" cy="16" r="15.5" fill="#0B1018" stroke="rgba(255,255,255,0.14)" />
+        <defs>
+          <linearGradient id={gradId} x1="7" y1="24" x2="25" y2="8" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#9945FF" />
+            <stop offset="50%" stopColor="#45A9FF" />
+            <stop offset="100%" stopColor="#14F195" />
+          </linearGradient>
+        </defs>
+        <path
+          fill={`url(#${gradId})`}
+          d="M10.1 20.6c.2-.2.4-.3.7-.3h13.6c.4 0 .6.5.3.8l-2.3 2.4c-.2.2-.4.3-.7.3H8.1c-.4 0-.6-.5-.3-.8l2.3-2.4zm0-11.5c.2-.2.4-.3.7-.3h13.6c.4 0 .6.5.3.8L22.4 12c-.2.2-.4.3-.7.3H8.1c-.4 0-.6-.5-.3-.8l2.3-2.4zm12.3 5.5c-.2-.2-.4-.3-.7-.3H8.1c-.4 0-.6.5-.3.8l2.3 2.4c.2.2.4.3.7.3h13.6c.4 0 .6-.5.3-.8l-2.3-2.4z"
+        />
+      </svg>
+    );
+  }
+
+  // BNB-PERP
   return (
-    <span
-      aria-hidden
-      className={cx(
-        'inline-flex flex-none items-center justify-center rounded-md border font-semibold',
-        size === 'sm' ? 'size-6 text-[12px]' : 'size-8 text-[15px]',
-        meta.tint,
-      )}
-    >
-      {meta.glyph}
-    </span>
+    <svg width={px} height={px} viewBox="0 0 32 32" className={cx('flex-none', className)} aria-hidden>
+      <circle cx="16" cy="16" r="16" fill="#F3BA2F" />
+      <path
+        fill="#FFFFFF"
+        d="M12.1 14.3 16 10.4l3.9 3.9 2.3-2.3L16 5.8 9.8 12l2.3 2.3zm-6.3 1.7 2.3-2.3 2.3 2.3-2.3 2.3L5.8 16zm6.3 1.7L16 21.6l3.9-3.9 2.3 2.3L16 26.2 9.8 20l2.3-2.3zm9.5-1.7 2.3-2.3 2.3 2.3-2.3 2.3-2.3-2.3zM18.3 16 16 13.7 13.7 16 16 18.3 18.3 16z"
+      />
+    </svg>
   );
 }
 
