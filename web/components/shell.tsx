@@ -17,7 +17,7 @@ import type { Exposure, Health } from '@/lib/api';
 import { DEPLOYED, LOCAL, REPO_URL, wagmi } from '@/lib/config';
 import { LimitStatus, Num, ToastProvider, short, useToast } from './guard';
 import { InstrumentSelector, MarketProvider, useMarket } from './market';
-import { Button, Notice, Wordmark, cx } from './ui';
+import { Button, Mark, Notice, cx } from './ui';
 
 const NAV = [
   { href: '/', label: 'Terminal', icon: ChartLineUp, match: (p: string) => p === '/' || p === '/trade' || p === '/limit' },
@@ -77,17 +77,20 @@ function ShellInner({ children }: { children: ReactNode }) {
   );
 }
 
-/** Sleek full-bleed Pro Terminal Top Bar: Brand · 3 clear tabs · Testnet status · Wallet. */
+/** Sleek Pro Terminal Top Bar: Brand · 3 clear tabs · Testnet status · Wallet. */
 function Header() {
   const path = usePathname();
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-void/95 backdrop-blur-md">
-      <div className="flex h-12 w-full items-center justify-between gap-4 px-4">
+      <div className="mx-auto flex h-12 w-full max-w-[1580px] items-center justify-between gap-4 px-3 sm:px-4">
         <div className="flex items-center gap-7">
-          <div className="flex items-center gap-2">
-            <Wordmark size={18} />
-            <span className="text-[12px] font-medium text-fg-3">Guard</span>
-          </div>
+          <Link href="/" className="inline-flex items-center gap-2 transition-opacity hover:opacity-90" aria-label="reTrade home">
+            <Mark size={20} />
+            <span className="text-[15px] font-semibold tracking-tight text-fg">reTrade</span>
+            <span className="hidden rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-accent uppercase sm:inline">
+              Guard
+            </span>
+          </Link>
 
           <nav aria-label="Primary" className="hidden h-12 items-stretch gap-1 lg:flex">
             {NAV.map((n) => {
@@ -120,8 +123,8 @@ function Header() {
 }
 
 /**
- * Full-bleed Market Instrument Ticker Bar (Hyperliquid / dYdX pattern):
- * [Pair Selector ▾] | Live Mark Price & % | Max Cap | Filled | Open Bids | Room Left | Cap Used % | Sync Status
+ * Sticky Market Instrument Ticker Bar:
+ * [Pair Selector with SVG Logo ▾] | Live Mark Price & % | Max Cap | Filled | Open Bids | Room Left | Sync Status
  */
 function MarketInstrumentBar() {
   const { market } = useMarket();
@@ -144,8 +147,8 @@ function MarketInstrumentBar() {
   const up = changePct >= 0;
 
   return (
-    <div className="border-b border-line bg-canvas">
-      <div className="flex min-h-[52px] w-full flex-wrap items-center justify-between gap-x-5 gap-y-1.5 px-3 py-1">
+    <div className="sticky top-12 z-20 border-b border-line bg-canvas/95 backdrop-blur-md">
+      <div className="mx-auto flex min-h-[54px] w-full max-w-[1580px] flex-wrap items-center justify-between gap-x-5 gap-y-1.5 px-3 py-1 sm:px-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
           <InstrumentSelector />
 
@@ -178,7 +181,7 @@ function MarketInstrumentBar() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 pr-1">
+        <div className="flex items-center gap-2.5">
           {data ? <LimitStatus status={data.limitStatus} seconds={data.guard.latencySec} /> : null}
         </div>
       </div>
@@ -334,11 +337,11 @@ function Footer({ fullBleed }: { fullBleed: boolean }) {
     <footer className="border-t border-line bg-void">
       <div
         className={cx(
-          'flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-1.5 py-2.5 text-[11px] text-fg-3',
-          fullBleed ? 'px-4' : 'mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8',
+          'mx-auto flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-1.5 py-3 text-[11px] text-fg-3',
+          fullBleed ? 'max-w-[1580px] px-3 sm:px-4' : 'max-w-[1360px] px-4 sm:px-6 lg:px-8',
         )}
       >
-        <span>Monday Guard · Base Sepolia → Reactive Lasna → Unichain Sepolia · Unaudited testnet pilot</span>
+        <span>reTrade · Cross-Chain Exposure Guard (Base Sepolia · Reactive Lasna · Unichain Sepolia) · Testnet pilot</span>
         <span className="flex items-center gap-4">
           <Link href="/loop#contracts" className="transition-colors hover:text-fg">Contracts</Link>
           {REPO_URL ? <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-fg">GitHub</a> : null}

@@ -4,14 +4,19 @@ import {
   ArrowRight,
   CaretDown,
   CaretRight,
+  CheckCircle,
   Pause,
   Play,
+  Question,
   Robot,
   Scales,
   ShieldCheck,
   ShieldWarning,
+  SlidersHorizontal,
   Timer,
+  X,
 } from '@phosphor-icons/react';
+import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { parseEventLogs } from 'viem';
@@ -36,7 +41,7 @@ import {
   useToast,
 } from '@/components/guard';
 import { AssetBadge, useMarket } from '@/components/market';
-import { OrderBookColumn } from '@/components/orderbook';
+import { OrderBookDeck } from '@/components/orderbook';
 import { Button, Field, INPUT, Notice, Skeleton, Tag, cx } from '@/components/ui';
 import { STRATEGY_LABEL, clock, useApi, useNow } from '@/lib/api';
 import type { Decision, Exposure, LimitRow, Loop, OrderRow, Page } from '@/lib/api';
@@ -56,15 +61,15 @@ import {
 
 type StrategyKey = keyof typeof STRATEGY_ID;
 type ActionKind = 'bid' | 'fill' | 'cancel' | 'venueCancel' | 'pause' | 'enforce';
-type ChartMode = 'price' | 'exposure';
+type ChartMode = 'price' | 'depth' | 'exposure';
 type RailMode = 'trade' | 'cap';
 type BottomTab = 'open' | 'history' | 'decisions' | 'loops' | 'caps';
 type DecisionFilter = 'all' | Decision['type'];
 
-const STRATEGY_INFO: Record<StrategyKey, { label: string; short: string; defaultQty: string; icon: typeof Scales }> = {
-  mm: { label: 'Market Maker', short: 'MM', defaultQty: '20', icon: Scales },
-  twap: { label: 'TWAP', short: 'TWAP', defaultQty: '25', icon: Timer },
-  agentic: { label: 'Agentic', short: 'Agentic', defaultQty: '50', icon: Robot },
+const STRATEGY_INFO: Record<StrategyKey, { label: string; short: string; desc: string; defaultQty: string; icon: typeof Scales }> = {
+  mm: { label: 'Market Maker', short: 'MM', desc: 'Resting liquidity bids', defaultQty: '20', icon: Scales },
+  twap: { label: 'TWAP', short: 'TWAP', desc: 'Time-sliced batches', defaultQty: '25', icon: Timer },
+  agentic: { label: 'Agentic', short: 'Agentic', desc: 'Directional AI trades', defaultQty: '50', icon: Robot },
 };
 
 const DECISION_FILTERS: { id: DecisionFilter; label: string }[] = [
@@ -84,14 +89,27 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const now = useNow();
   const { market } = useMarket();
 
+  const [showGuide, setShowGuide] = useState(true);
   const [chartMode, setChartMode] = useState<ChartMode>('price');
   const [railMode, setRailMode] = useState<RailMode>(initialRail);
   const [bottomTab, setBottomTab] = useState<BottomTab>('open');
   const [decisionFilter, setDecisionFilter] = useState<DecisionFilter>('all');
   const [expandedDecision, setExpandedDecision] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const ordersSectionRef = useRef<HTMLElement>(null);
 
-  // On-chain live reads (exact truth)
+  // Live mark price for quick "Use Mark" button inside the order ticket
+  const markQuery = useQuery<{ lastPrice: number }>({
+    queryKey: ['candles', market.base, '15m'],
+    refetchInterval: 15_000,
+    queryFn: async () => {
+      const res = await fetch(`/api/candles?coin=${market.base}&interval=15m`);
+      if (!res.ok) throw new Error('ticker failed');
+      return res.json();
+    },
+  });
+
+  // Exact on-chain contract reads
   const registry = useReadContract({
     address: ADDRESS.registry,
     abi: registryAbi,
@@ -116,7 +134,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     query: poll,
   });
 
-  // Indexer endpoints for this market
+  // Indexer endpoints for active market
   const exposureApi = useApi<Exposure>(`/markets/${market.symbol}/exposure`, 4000);
   const liveOrders = useApi<Page<OrderRow>>(`/markets/${market.symbol}/orders?limit=50&status=live`, 3000, true);
   const allOrders = useApi<Page<OrderRow>>(`/markets/${market.symbol}/orders?limit=50`, 5000, bottomTab === 'history');
@@ -136,7 +154,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     bottomTab === 'caps' || railMode === 'cap',
   );
 
-  // Wallet & two separate write hooks (Unichain trade actions vs Base cap updates)
+  // Wallet & two separate write hooks (Unichain trade vs Base cap)
   const { address, chainId, isConnected } = useAccount();
   const { connect, connectors } = useConnect();
   const { switchChain } = useSwitchChain();
@@ -170,7 +188,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
   useEffect(() => setMounted(true), []);
 
-  // Reset per-market inputs cleanly on market switch
+  // Reset per-market inputs on market switch
   useEffect(() => {
     setPriceInput(market.defaultPrice);
     setCapInput('');
@@ -231,7 +249,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
         if (reserved?.eventName === 'Reserved') {
           const { orderId, requested, accepted } = reserved.args;
           if (accepted < requested) {
-            toast(`Guard trimmed order #${orderId}: requested ${requested}, accepted ${accepted} contracts.`);
+            toast(`Guard trimmed order #${orderId}: requested ${requested}, accepted ${accepted}.`);
           } else {
             toast(`Order #${orderId} placed for ${accepted} contracts on DemoVenue.`);
           }
@@ -341,27 +359,45 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const qty = validQty ? BigInt(qtyInput) : null;
   const price = validPrice ? BigInt(priceInput) : null;
 
-  let verdict: { label: string; tone: 'bid' | 'accent' | 'ask' | 'warn'; accepted: bigint; roomAfter: bigint } | null = null;
+  let verdict: { title: string; detail: string; tone: 'bid' | 'accent' | 'ask' | 'warn'; accepted: bigint; roomAfter: bigint } | null = null;
   if (ready && qty !== null) {
-    if (paused) verdict = { label: 'Reject (Paused)', tone: 'warn', accepted: 0n, roomAfter: room };
-    else if (limitStatus === 'unset' || limit === 0n) verdict = { label: 'Reject (No Cap)', tone: 'warn', accepted: 0n, roomAfter: 0n };
-    else if (room === 0n) verdict = { label: 'Reject (0 Room)', tone: 'ask', accepted: 0n, roomAfter: 0n };
-    else if (qty > room) verdict = { label: `Trim ${qty} → ${room}`, tone: 'accent', accepted: room, roomAfter: 0n };
-    else verdict = { label: 'Accept Full', tone: 'bid', accepted: qty, roomAfter: room - qty };
+    if (paused) {
+      verdict = { title: 'Will Reject · Paused', detail: 'Resume ExposureGuard to allow new buy orders.', tone: 'warn', accepted: 0n, roomAfter: room };
+    } else if (limitStatus === 'unset' || limit === 0n) {
+      verdict = { title: 'Will Reject · No Cap', detail: 'Publish a Max Cap on Base first.', tone: 'warn', accepted: 0n, roomAfter: 0n };
+    } else if (room === 0n) {
+      verdict = { title: 'Will Reject · Cap Full', detail: '0 room left. Raise cap or cancel open orders.', tone: 'ask', accepted: 0n, roomAfter: 0n };
+    } else if (qty > room) {
+      verdict = {
+        title: `Will Auto-Trim (${qty} → ${room})`,
+        detail: `Exceeds remaining room. Only ${room} contracts reach DemoVenue.`,
+        tone: 'accent',
+        accepted: room,
+        roomAfter: 0n,
+      };
+    } else {
+      verdict = {
+        title: `Will Accept Full (${qty})`,
+        detail: `Within your shared cap. ${room - qty} room will remain.`,
+        tone: 'bid',
+        accepted: qty,
+        roomAfter: room - qty,
+      };
+    }
   }
 
   let tradeBtn: { label: string; onClick?: () => void; disabled?: boolean; isBuy?: boolean };
   if (!mounted || !isConnected) {
-    tradeBtn = { label: 'Connect Wallet', onClick: onConnect };
+    tradeBtn = { label: 'Connect Wallet to Trade', onClick: onConnect };
   } else if (chainId !== UNICHAIN) {
-    tradeBtn = { label: 'Switch To Unichain Sepolia', onClick: () => switchChain({ chainId: UNICHAIN }) };
+    tradeBtn = { label: 'Switch to Unichain Sepolia', onClick: () => switchChain({ chainId: UNICHAIN }) };
   } else if (tradeWrite.isPending) {
-    tradeBtn = { label: 'Confirm In Wallet…', disabled: true };
+    tradeBtn = { label: 'Confirm in Wallet…', disabled: true };
   } else if (tradeBusy) {
-    tradeBtn = { label: 'Confirming On Unichain…', disabled: true };
+    tradeBtn = { label: 'Confirming on Unichain…', disabled: true };
   } else {
     tradeBtn = {
-      label: `Buy / Long ${market.base} (${STRATEGY_INFO[strategy].short})`,
+      label: `Buy ${market.base} · ${STRATEGY_INFO[strategy].label}`,
       isBuy: true,
       disabled: !isOperator || qty === null || price === null,
       onClick: () =>
@@ -386,13 +422,13 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
   let capPreview: { tone: 'neutral' | 'bid' | 'accent' | 'warn'; text: string } | null = null;
   if (nextCap !== null && ready) {
-    if (nextCap === limit && limitStatus === 'applied') capPreview = { tone: 'neutral', text: 'Same as active cap.' };
-    else if (nextCap === 0n && open > 0n) capPreview = { tone: 'warn', text: `Cancels all ${open} open contracts and rejects new orders. Filled (${filled}) is never sold.` };
-    else if (nextCap === 0n) capPreview = { tone: 'warn', text: 'Cap 0 rejects every new strategy order.' };
-    else if (nextCap < filled && open > 0n) capPreview = { tone: 'warn', text: `Below filled (${filled}). Cancels all ${open} open contracts; new bids rejected.` };
-    else if (nextCap < filled) capPreview = { tone: 'warn', text: `Below filled (${filled}). New bids rejected; filled is never sold.` };
-    else if (nextCap < used) capPreview = { tone: 'accent', text: `Auto-cancels up to ${used - nextCap} open contracts (newest first).` };
-    else if (nextCap < limit) capPreview = { tone: 'neutral', text: 'Reduces available room. No open orders cancelled.' };
+    if (nextCap === limit && limitStatus === 'applied') capPreview = { tone: 'neutral', text: 'Same as your current active cap.' };
+    else if (nextCap === 0n && open > 0n) capPreview = { tone: 'warn', text: `Cancels all ${open} open orders and blocks new bids. Filled (${filled}) is never sold.` };
+    else if (nextCap === 0n) capPreview = { tone: 'warn', text: 'Cap 0 blocks every new order across all 3 bots.' };
+    else if (nextCap < filled && open > 0n) capPreview = { tone: 'warn', text: `Below filled (${filled}). Cancels all ${open} open bids; new orders blocked.` };
+    else if (nextCap < filled) capPreview = { tone: 'warn', text: `Below filled (${filled}). New bids blocked; filled positions stay untouched.` };
+    else if (nextCap < used) capPreview = { tone: 'accent', text: `Auto-cancels up to ${used - nextCap} open contracts (newest first) via Reactive.` };
+    else if (nextCap < limit) capPreview = { tone: 'neutral', text: 'Lowers available room. No open orders need to be cancelled.' };
     else if (nextCap > limit) capPreview = { tone: 'bid', text: `Adds +${nextCap - limit} shared contracts across all 3 bots.` };
   }
 
@@ -400,14 +436,14 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   if (!mounted || !isConnected) {
     capBtn = { label: 'Connect Trader Wallet', onClick: onConnect };
   } else if (chainId !== BASE) {
-    capBtn = { label: 'Switch To Base Sepolia', onClick: () => switchChain({ chainId: BASE }) };
+    capBtn = { label: 'Switch to Base Sepolia', onClick: () => switchChain({ chainId: BASE }) };
   } else if (capWrite.isPending) {
-    capBtn = { label: 'Confirm In Wallet…', disabled: true };
+    capBtn = { label: 'Confirm in Wallet…', disabled: true };
   } else if (capBusy) {
-    capBtn = { label: 'Publishing On Base…', disabled: true };
+    capBtn = { label: 'Publishing on Base…', disabled: true };
   } else {
     capBtn = {
-      label: nextCap !== null ? `Publish ${market.base} Cap → ${nextCap.toString()}` : `Publish ${market.base} Cap`,
+      label: nextCap !== null ? `Publish ${market.base} Cap → ${nextCap.toString()}` : `Publish ${market.base} Cap on Base`,
       disabled: nextCap === null || !isOwner || (ready && nextCap === limit && limitStatus === 'applied'),
       onClick: () => {
         capWriteMarket.current = market.symbol;
@@ -449,94 +485,284 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const overLimitWithOpen = used > limit && open > 0n;
   const liveList = liveOrders.data?.items ?? [];
   const filteredDecisions = (decisionsApi.data?.items ?? []).filter((d) => decisionFilter === 'all' || d.type === decisionFilter);
+  const markPrice = markQuery.data?.lastPrice ?? 0;
 
   const chartTabs = (
-    <div role="tablist" aria-label="Chart mode" className="flex h-10 items-stretch gap-3">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={chartMode === 'price'}
-        onClick={() => setChartMode('price')}
-        className={cx(
-          'relative inline-flex items-center text-[12px] font-medium transition-colors',
-          chartMode === 'price' ? 'text-fg' : 'text-fg-3 hover:text-fg-2',
-        )}
-      >
-        Price Chart
-        {chartMode === 'price' ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" /> : null}
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={chartMode === 'exposure'}
-        onClick={() => setChartMode('exposure')}
-        className={cx(
-          'relative inline-flex items-center text-[12px] font-medium transition-colors',
-          chartMode === 'exposure' ? 'text-fg' : 'text-fg-3 hover:text-fg-2',
-        )}
-      >
-        Exposure vs Cap
-        {chartMode === 'exposure' ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" /> : null}
-      </button>
+    <div role="tablist" aria-label="Chart view" className="flex h-10 items-stretch gap-4">
+      {(
+        [
+          { id: 'price', label: 'Price Chart' },
+          { id: 'depth', label: 'Market Depth' },
+          { id: 'exposure', label: 'Exposure History' },
+        ] as const
+      ).map((t) => {
+        const on = chartMode === t.id;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => setChartMode(t.id)}
+            className={cx(
+              'relative inline-flex items-center text-[12px] font-medium transition-colors',
+              on ? 'text-fg' : 'text-fg-3 hover:text-fg-2',
+            )}
+          >
+            {t.label}
+            {on ? <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent" /> : null}
+          </button>
+        );
+      })}
     </div>
   );
 
   return (
-    <div className="flex flex-1 flex-col bg-void">
-      {/* Slim alert strip only when paused or indexer unreachable */}
-      {liveOrders.isError ? (
-        <div className="border-b border-line bg-canvas px-4 py-2">
-          <ApiDown retry={() => liveOrders.refetch()} />
-        </div>
-      ) : null}
+    <div className="mx-auto flex w-full max-w-[1580px] flex-1 flex-col gap-3 p-3 sm:p-4">
+      {liveOrders.isError ? <ApiDown retry={() => liveOrders.refetch()} /> : null}
       {paused ? (
-        <div className="border-b border-warn/30 bg-warn/10 px-4 py-1.5 text-[12px] text-warn">
-          ExposureGuard is paused on Unichain Sepolia — new bids are rejected while Reactive callbacks and cancels remain active.
-        </div>
+        <Notice tone="warn">
+          ExposureGuard is paused on Unichain Sepolia — new buy orders are blocked while Reactive callbacks and cancels remain active.
+        </Notice>
       ) : null}
 
-      {/* Full-bleed 3-Column Pro Perpetual Terminal Grid (1px hairline dividers) */}
-      <div className="grid flex-1 grid-cols-1 gap-px bg-line lg:grid-cols-[minmax(0,1fr)_328px] xl:grid-cols-[minmax(0,1fr)_256px_328px]">
-        {/* COLUMN 1: Main Chart Deck + Full-Width Bottom Workspace Tabs */}
-        <div className="flex min-w-0 flex-col bg-canvas">
-          {/* Top: Chart Deck (Price Candlesticks | Exposure vs Cap) */}
-          {chartMode === 'price' ? (
-            <LivePriceChart
-              embedded
-              height={400}
-              leftSlot={chartTabs}
-              coin={market.base}
-              symbol={market.symbol}
-              openOrders={liveList}
-              onSelectPrice={(p) => {
-                setPriceInput(p);
-                setRailMode('trade');
-                toast(`Limit price set to ${market.base} mark ($${p}).`);
-              }}
-            />
-          ) : (
-            <ExposureTimelineChart
-              embedded
-              height={364}
-              leftSlot={chartTabs}
-              symbol={market.symbol}
-              decisions={decisionsApi.data?.items ?? []}
-              currentLimit={Number(limit)}
-              currentFilled={Number(filled)}
-              currentOpen={Number(open)}
-            />
-          )}
+      {/* INTERACTIVE 3-STEP QUICK GUIDE — makes the entire cross-chain workflow crystal clear */}
+      {showGuide ? (
+        <div className="rounded-[10px] border border-line bg-canvas px-3.5 py-2.5">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-accent uppercase">
+              <ShieldCheck size={14} aria-hidden />
+              How reTrade Works · Click any step to jump there
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowGuide(false)}
+              aria-label="Hide guide"
+              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-fg-3 transition-colors hover:bg-raised hover:text-fg"
+            >
+              Hide <X size={12} aria-hidden />
+            </button>
+          </div>
+          <div className="grid gap-2 md:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setRailMode('cap')}
+              className={cx(
+                'flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors',
+                railMode === 'cap'
+                  ? 'border-accent/45 bg-accent/8'
+                  : 'border-line bg-raised/55 hover:border-line-2 hover:bg-raised',
+              )}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-fg">
+                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-accent/20 text-[10px] font-bold text-accent">1</span>
+                  Set Max Cap (Base)
+                </div>
+                <p className="mt-0.5 text-[11px] text-fg-3">Set one shared max long limit across all 3 bots.</p>
+              </div>
+              <Tag tone={limitStatus === 'applied' ? 'bid' : 'warn'} className="mt-0.5 shrink-0">
+                {ready ? (limitStatus === 'unset' ? 'Unset' : `Cap ${limit}`) : '…'}
+              </Tag>
+            </button>
 
-          {/* Bottom: Tabbed Orders / History / Decisions / Cross-Chain Loops / Cap History */}
-          <section className="flex min-h-[290px] flex-1 flex-col border-t border-line bg-canvas">
-            <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b border-line px-3">
-              <div role="tablist" aria-label="Workspace tables" className="flex h-10 items-stretch gap-4 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setRailMode('trade')}
+              className={cx(
+                'flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-left transition-colors',
+                railMode === 'trade'
+                  ? 'border-bid/45 bg-bid/8'
+                  : 'border-line bg-raised/55 hover:border-line-2 hover:bg-raised',
+              )}
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-fg">
+                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-bid/20 text-[10px] font-bold text-bid-fg">2</span>
+                  Place Bot Order (Unichain)
+                </div>
+                <p className="mt-0.5 text-[11px] text-fg-3">Orders above room are auto-trimmed or rejected on-chain.</p>
+              </div>
+              <Tag tone={room > 0n ? 'bid' : 'warn'} className="mt-0.5 shrink-0">
+                {ready ? `${room} room` : '…'}
+              </Tag>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setBottomTab('open');
+                ordersSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }}
+              className="flex items-start justify-between gap-3 rounded-lg border border-line bg-raised/55 px-3 py-2 text-left transition-colors hover:border-line-2 hover:bg-raised"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[12px] font-semibold text-fg">
+                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-raised-2 text-[10px] font-bold text-fg-2">3</span>
+                  Fill or Cancel Live Bids
+                </div>
+                <p className="mt-0.5 text-[11px] text-fg-3">Test ~2 s Reactive Network callbacks updating exposure.</p>
+              </div>
+              <Tag tone={liveList.length > 0 ? 'accent' : 'neutral'} className="mt-0.5 shrink-0">
+                {liveList.length} open
+              </Tag>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setShowGuide(true)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-line bg-canvas px-2.5 py-1 text-[11px] font-medium text-fg-2 transition-colors hover:border-line-2 hover:text-fg"
+          >
+            <Question size={13} className="text-accent" aria-hidden />
+            Show 3-Step Guide
+          </button>
+        </div>
+      )}
+
+      {/* MAIN 2-COLUMN SPACIOUS TERMINAL GRID */}
+      <div className="grid flex-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_372px]">
+        {/* LEFT COLUMN: Shared Exposure Hero + Chart/Depth Deck + Orders/Audit Table */}
+        <div className="flex min-w-0 flex-col gap-3">
+          {/* CARD 1: SHARED EXPOSURE GUARD HERO (Instant Visual Clarity!) */}
+          <section className="rounded-[10px] border border-line bg-canvas p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AssetBadge symbol={market.symbol} size="sm" />
+                <div>
+                  <h1 className="text-[14px] font-semibold text-fg">{market.symbol} Shared Exposure Guard</h1>
+                  <p className="text-[12px] text-fg-3">
+                    Filled ({ready ? filled.toString() : '—'}) + Open Bids ({ready ? open.toString() : '—'}) ≤ Max Cap ({ready ? limit.toString() : '—'})
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="text-right">
+                  <span className="block text-[10px] font-medium tracking-wider text-fg-3 uppercase">Available Room</span>
+                  <Num
+                    value={ready ? `${room.toString()} qty` : '—'}
+                    className={cx('text-[18px] font-semibold', room > 0n ? 'text-bid-fg' : 'text-warn')}
+                  />
+                </div>
+                <Button
+                  variant={railMode === 'cap' ? 'primary' : 'ghost'}
+                  size="xs"
+                  onClick={() => setRailMode('cap')}
+                >
+                  <SlidersHorizontal size={13} aria-hidden />
+                  Edit Cap
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-3.5">
+              {ready ? (
+                <ExposureBar
+                  limit={Number(limit)}
+                  filled={Number(filled)}
+                  open={Number(open)}
+                  proposedLimit={
+                    railMode === 'cap' && nextCap !== null && nextCap <= BigInt(Number.MAX_SAFE_INTEGER)
+                      ? Number(nextCap)
+                      : null
+                  }
+                />
+              ) : (
+                <Skeleton className="h-9" />
+              )}
+            </div>
+
+            {/* 3-Bot Live Allocation Strip — clicking any bot selects it in the Order Ticket */}
+            {exposureApi.data ? (
+              <div className="mt-3.5 grid grid-cols-1 gap-2 border-t border-line pt-3 sm:grid-cols-3">
+                {exposureApi.data.byStrategy.map((s) => {
+                  const info = STRATEGY_INFO[s.strategy];
+                  const Icon = info.icon;
+                  const active = railMode === 'trade' && strategy === s.strategy;
+                  return (
+                    <button
+                      key={s.strategy}
+                      type="button"
+                      onClick={() => {
+                        setStrategy(s.strategy);
+                        setQtyInput(info.defaultQty);
+                        setRailMode('trade');
+                      }}
+                      className={cx(
+                        'flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors',
+                        active
+                          ? 'border-accent/45 bg-accent/8'
+                          : 'border-line bg-raised/45 hover:border-line-2 hover:bg-raised',
+                      )}
+                    >
+                      <span className="inline-flex items-center gap-2 text-[12px] font-medium text-fg">
+                        <Icon size={14} className={active ? 'text-accent' : 'text-fg-3'} aria-hidden />
+                        {info.label}
+                      </span>
+                      <span className="num text-[11px] text-fg-3">
+                        <strong className="text-bid-fg">{s.filled}</strong> filled · <strong className="text-accent">{s.open}</strong> open
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </section>
+
+          {/* CARD 2: CHART / MARKET DEPTH / EXPOSURE HISTORY DECK */}
+          <section className="overflow-hidden rounded-[10px] border border-line bg-canvas">
+            {chartMode === 'price' ? (
+              <LivePriceChart
+                embedded
+                height={380}
+                leftSlot={chartTabs}
+                coin={market.base}
+                symbol={market.symbol}
+                openOrders={liveList}
+                onSelectPrice={(p) => {
+                  setPriceInput(p);
+                  setRailMode('trade');
+                  toast(`Limit price set to ${market.base} mark ($${p}).`);
+                }}
+              />
+            ) : chartMode === 'depth' ? (
+              <OrderBookDeck
+                coin={market.base}
+                height={380}
+                leftSlot={chartTabs}
+                onPickPrice={(p) => {
+                  setPriceInput(p);
+                  setRailMode('trade');
+                  toast(`Limit price filled from market depth ($${p}).`);
+                }}
+              />
+            ) : (
+              <ExposureTimelineChart
+                embedded
+                height={344}
+                leftSlot={chartTabs}
+                symbol={market.symbol}
+                decisions={decisionsApi.data?.items ?? []}
+                currentLimit={Number(limit)}
+                currentFilled={Number(filled)}
+                currentOpen={Number(open)}
+              />
+            )}
+          </section>
+
+          {/* CARD 3: ORDERS & ON-CHAIN AUDIT DRAWER */}
+          <section ref={ordersSectionRef} className="overflow-hidden rounded-[10px] border border-line bg-canvas">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line px-4">
+              <div role="tablist" aria-label="Orders and activity" className="flex h-11 items-stretch gap-5 overflow-x-auto">
                 {(
                   [
                     { id: 'open', label: `Open Orders (${liveList.length})` },
                     { id: 'history', label: 'Order History' },
                     { id: 'decisions', label: 'Guard Decisions' },
-                    { id: 'loops', label: 'Cross-Chain Loops' },
+                    { id: 'loops', label: 'Cross-Chain Proofs' },
                     { id: 'caps', label: 'Cap History' },
                   ] as const
                 ).map((t) => {
@@ -554,14 +780,14 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       )}
                     >
                       {t.label}
-                      {active ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" /> : null}
+                      {active ? <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-accent" /> : null}
                     </button>
                   );
                 })}
               </div>
 
               {bottomTab === 'decisions' ? (
-                <div className="flex flex-wrap items-center gap-1 py-1">
+                <div className="flex flex-wrap items-center gap-1 py-1.5">
                   {DECISION_FILTERS.map((f) => (
                     <button
                       key={f.id}
@@ -578,46 +804,38 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 </div>
               ) : bottomTab === 'open' ? (
                 <span className="hidden text-[11px] text-fg-3 sm:inline">
-                  Fill &amp; Venue Cancel trigger Reactive callbacks (~2 s)
+                  Click Fill or Venue Cancel to test Reactive ~2 s sync
                 </span>
               ) : null}
             </div>
 
-            <div className="scroll flex-1">
+            <div className="scroll min-h-[240px]">
               {/* TAB 1: Open Orders */}
               {bottomTab === 'open' ? (
                 !liveOrders.data ? (
                   <div className="flex flex-col gap-2 p-4">
-                    {[0, 1, 2].map((i) => <Skeleton key={i} className="h-8" />)}
+                    {[0, 1, 2].map((i) => <Skeleton key={i} className="h-9" />)}
                   </div>
                 ) : liveList.length === 0 ? (
                   <Empty
                     action={
-                      limitStatus === 'unset' ? (
-                        <Button variant="primary" size="xs" onClick={() => setRailMode('cap')}>
-                          Set {market.base} Max Cap
-                        </Button>
-                      ) : (
-                        <Button variant="ghost" size="xs" onClick={() => setBottomTab('history')}>
-                          View Order History
-                        </Button>
-                      )
+                      <Button variant="ghost" size="xs" onClick={() => setBottomTab('history')}>
+                        View Order History
+                      </Button>
                     }
                   >
-                    {limitStatus === 'unset'
-                      ? `${market.symbol} has no cap set yet (fail-closed). Set a Max Cap on the right rail to start trading.`
-                      : `No open bids on ${market.symbol}. Place a Buy / Long order from the right panel.`}
+                    No open bids on {market.symbol} right now. Use the <strong className="text-fg">Place Order</strong> panel on the right to send a bot bid.
                   </Empty>
                 ) : (
-                  <table className="w-full min-w-[660px] text-[12px]">
+                  <table className="w-full min-w-[680px] text-[12px]">
                     <thead>
                       <tr className="border-b border-line text-left text-[10px] font-medium tracking-wider text-fg-3 uppercase">
-                        <th className="px-3 py-2">Order</th>
-                        <th className="px-3 py-2">Bot Strategy</th>
-                        <th className="px-3 py-2 text-right">Limit Price</th>
-                        <th className="px-3 py-2 text-right">Filled / Accepted</th>
-                        <th className="px-3 py-2 text-right">Remaining</th>
-                        <th className="px-3 py-2 text-right">Actions (DemoVenue)</th>
+                        <th className="px-4 py-2.5">Order</th>
+                        <th className="px-3 py-2.5">Bot Strategy</th>
+                        <th className="px-3 py-2.5 text-right">Limit Price</th>
+                        <th className="px-3 py-2.5 text-right">Filled / Accepted</th>
+                        <th className="px-3 py-2.5 text-right">Open Qty</th>
+                        <th className="px-4 py-2.5 text-right">Simulate Exchange Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -630,34 +848,34 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
                         return (
                           <tr key={o.orderId} className="transition-colors hover:bg-raised/45">
-                            <td className="px-3 py-2.5">
+                            <td className="px-4 py-3">
                               <span className="num font-semibold text-fg">#{o.orderId}</span>
                               <span className="num ml-2 text-[11px] text-fg-3">{clock(o.placedTs)}</span>
                             </td>
-                            <td className="px-3 py-2.5">
+                            <td className="px-3 py-3">
                               <span className="font-medium text-fg-2">{STRATEGY_LABEL[o.strategy]}</span>
                               {trimmed ? (
-                                <span className="ml-2 text-[11px] text-warn">trimmed from {o.requested}</span>
+                                <Tag tone="accent" className="ml-2">Trimmed from {o.requested}</Tag>
                               ) : null}
                             </td>
-                            <td className="num px-3 py-2.5 text-right text-fg">${o.price}</td>
-                            <td className="num px-3 py-2.5 text-right">
+                            <td className="num px-3 py-3 text-right font-medium text-fg">${o.price}</td>
+                            <td className="num px-3 py-3 text-right">
                               <span className="text-bid-fg">{o.filled}</span>
                               <span className="text-fg-3"> / {o.accepted}</span>
                             </td>
-                            <td className="num px-3 py-2.5 text-right font-semibold text-accent">{rem.toString()}</td>
-                            <td className="px-3 py-2.5 text-right">
+                            <td className="num px-3 py-3 text-right font-semibold text-accent">{rem.toString()}</td>
+                            <td className="px-4 py-3 text-right">
                               {pendingOrders[o.orderId] ? (
                                 <Tag tone="warn" className="gap-1.5 normal-case">
                                   <span className="live-dot size-1.5 rounded-full bg-warn" aria-hidden />
                                   {pendingOrders[o.orderId].label}
                                 </Tag>
                               ) : !mounted || !isConnected ? (
-                                <Button variant="ghost" size="xs" onClick={onConnect}>Connect</Button>
+                                <Button variant="ghost" size="xs" onClick={onConnect}>Connect Wallet</Button>
                               ) : chainId !== UNICHAIN ? (
-                                <Button variant="ghost" size="xs" onClick={() => switchChain({ chainId: UNICHAIN })}>Switch Chain</Button>
+                                <Button variant="ghost" size="xs" onClick={() => switchChain({ chainId: UNICHAIN })}>Switch to Unichain</Button>
                               ) : (
-                                <div className="inline-flex flex-wrap justify-end gap-1">
+                                <div className="inline-flex flex-wrap justify-end gap-1.5">
                                   {half > 0n ? (
                                     <Button
                                       variant="ghost"
@@ -678,7 +896,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                                         )
                                       }
                                     >
-                                      Fill {half.toString()}
+                                      Fill 50% ({half.toString()})
                                     </Button>
                                   ) : null}
                                   <Button
@@ -700,7 +918,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                                       )
                                     }
                                   >
-                                    Fill {rem.toString()}
+                                    Fill All ({rem.toString()})
                                   </Button>
                                   {isOperator ? (
                                     <Button
@@ -730,7 +948,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                                       variant="danger"
                                       size="xs"
                                       disabled={tradeBusy}
-                                      title="Simulate venue-side cancel (Reactive onCancel)"
+                                      title="Simulate exchange-side cancel (triggers Reactive onCancel callback)"
                                       onClick={() =>
                                         sendTradeTx(
                                           'venueCancel',
@@ -746,7 +964,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                                         )
                                       }
                                     >
-                                      Venue
+                                      Venue Cancel
                                     </Button>
                                   ) : null}
                                 </div>
@@ -772,36 +990,36 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   <table className="w-full min-w-[660px] text-[12px]">
                     <thead>
                       <tr className="border-b border-line text-left text-[10px] font-medium tracking-wider text-fg-3 uppercase">
-                        <th className="px-3 py-2">Order</th>
-                        <th className="px-3 py-2">Strategy</th>
-                        <th className="px-3 py-2 text-right">Price</th>
-                        <th className="px-3 py-2 text-right">Requested</th>
-                        <th className="px-3 py-2 text-right">Filled / Accepted</th>
-                        <th className="px-3 py-2">Status</th>
-                        <th className="px-3 py-2 text-right">Tx</th>
+                        <th className="px-4 py-2.5">Order</th>
+                        <th className="px-3 py-2.5">Strategy</th>
+                        <th className="px-3 py-2.5 text-right">Price</th>
+                        <th className="px-3 py-2.5 text-right">Requested</th>
+                        <th className="px-3 py-2.5 text-right">Filled / Accepted</th>
+                        <th className="px-3 py-2.5">Status</th>
+                        <th className="px-4 py-2.5 text-right">Tx</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
                       {allOrders.data.items.map((o) => (
                         <tr key={o.orderId} className="transition-colors hover:bg-raised/45">
-                          <td className="px-3 py-2">
+                          <td className="px-4 py-2.5">
                             <span className="num font-semibold text-fg">#{o.orderId}</span>
                             <span className="num ml-2 text-[11px] text-fg-3">{clock(o.placedTs)}</span>
                           </td>
-                          <td className="px-3 py-2 text-fg-2">{STRATEGY_LABEL[o.strategy]}</td>
-                          <td className="num px-3 py-2 text-right text-fg">${o.price}</td>
-                          <td className="num px-3 py-2 text-right text-fg-3">{o.requested}</td>
-                          <td className="num px-3 py-2 text-right">
+                          <td className="px-3 py-2.5 text-fg-2">{STRATEGY_LABEL[o.strategy]}</td>
+                          <td className="num px-3 py-2.5 text-right text-fg">${o.price}</td>
+                          <td className="num px-3 py-2.5 text-right text-fg-3">{o.requested}</td>
+                          <td className="num px-3 py-2.5 text-right">
                             <span className="text-fg">{o.filled}</span>
                             <span className="text-fg-3"> / {o.accepted}</span>
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2.5">
                             <Tag tone={o.status === 'live' ? 'accent' : o.status === 'filled' ? 'bid' : 'neutral'}>{o.status}</Tag>
                             {o.releaseReason ? (
                               <span className="ml-1.5 text-[11px] text-fg-3">{o.releaseReason.replace('_', ' ')}</span>
                             ) : null}
                           </td>
-                          <td className="px-3 py-2 text-right">
+                          <td className="px-4 py-2.5 text-right">
                             <TxLink chainId={UNICHAIN} hash={o.placedTx} />
                           </td>
                         </tr>
@@ -811,7 +1029,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 )
               ) : null}
 
-              {/* TAB 3: Guard Decisions (expandable math snapshot) */}
+              {/* TAB 3: Guard Decisions */}
               {bottomTab === 'decisions' ? (
                 !decisionsApi.data ? (
                   <div className="flex flex-col gap-2 p-4">
@@ -823,12 +1041,12 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   <table className="w-full min-w-[660px] text-[12px]">
                     <thead>
                       <tr className="border-b border-line text-left text-[10px] font-medium tracking-wider text-fg-3 uppercase">
-                        <th className="w-8 px-2 py-2" />
-                        <th className="px-3 py-2">Time</th>
-                        <th className="px-3 py-2">Decision</th>
-                        <th className="px-3 py-2">Strategy</th>
-                        <th className="px-3 py-2">Explanation</th>
-                        <th className="px-3 py-2 text-right">Tx</th>
+                        <th className="w-8 px-2 py-2.5" />
+                        <th className="px-3 py-2.5">Time</th>
+                        <th className="px-3 py-2.5">Verdict</th>
+                        <th className="px-3 py-2.5">Strategy</th>
+                        <th className="px-3 py-2.5">What Happened</th>
+                        <th className="px-4 py-2.5 text-right">Tx</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
@@ -840,14 +1058,14 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                               onClick={() => setExpandedDecision(isOpen ? null : d.id)}
                               className="cursor-pointer transition-colors hover:bg-raised/45"
                             >
-                              <td className="px-2 py-2 text-center text-fg-3">
+                              <td className="px-2 py-2.5 text-center text-fg-3">
                                 {isOpen ? <CaretDown size={12} /> : <CaretRight size={12} />}
                               </td>
-                              <td className="num px-3 py-2 text-fg-3">{clock(d.timestamp)}</td>
-                              <td className="px-3 py-2"><DecisionTag type={d.type} /></td>
-                              <td className="px-3 py-2 text-fg-2">{d.strategy ? STRATEGY_LABEL[d.strategy] : 'Guard'}</td>
-                              <td className="px-3 py-2 text-fg">{d.sentence}</td>
-                              <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                              <td className="num px-3 py-2.5 text-fg-3">{clock(d.timestamp)}</td>
+                              <td className="px-3 py-2.5"><DecisionTag type={d.type} /></td>
+                              <td className="px-3 py-2.5 text-fg-2">{d.strategy ? STRATEGY_LABEL[d.strategy] : 'Guard'}</td>
+                              <td className="px-3 py-2.5 text-fg">{d.sentence}</td>
+                              <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
                                 <TxLink chainId={UNICHAIN} hash={d.txHash} />
                               </td>
                             </tr>
@@ -875,7 +1093,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 )
               ) : null}
 
-              {/* TAB 4: Cross-Chain Loops */}
+              {/* TAB 4: Cross-Chain Proofs */}
               {bottomTab === 'loops' ? (
                 !loopsApi.data ? (
                   <div className="flex flex-col gap-2 p-4">
@@ -887,33 +1105,33 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   <table className="w-full min-w-[680px] text-[12px]">
                     <thead>
                       <tr className="border-b border-line text-left text-[10px] font-medium tracking-wider text-fg-3 uppercase">
-                        <th className="px-3 py-2">Time</th>
-                        <th className="px-3 py-2">Kind</th>
-                        <th className="px-3 py-2">Status</th>
-                        <th className="px-3 py-2">Origin Tx</th>
-                        <th className="px-3 py-2">Reactive Lasna</th>
-                        <th className="px-3 py-2">Callback Tx</th>
-                        <th className="px-3 py-2 text-right">Latency</th>
+                        <th className="px-4 py-2.5">Time</th>
+                        <th className="px-3 py-2.5">Kind</th>
+                        <th className="px-3 py-2.5">Status</th>
+                        <th className="px-3 py-2.5">Origin Tx</th>
+                        <th className="px-3 py-2.5">Reactive Lasna</th>
+                        <th className="px-3 py-2.5">Callback Tx</th>
+                        <th className="px-4 py-2.5 text-right">Latency</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
                       {loopsApi.data.items.map((l) => (
                         <tr key={l.id} className="transition-colors hover:bg-raised/45">
-                          <td className="num px-3 py-2 text-fg-3">{clock(l.origin.timestamp)}</td>
-                          <td className="px-3 py-2">
+                          <td className="num px-4 py-2.5 text-fg-3">{clock(l.origin.timestamp)}</td>
+                          <td className="px-3 py-2.5">
                             <Tag tone={l.kind === 'limit' ? 'accent' : l.kind === 'fill' ? 'bid' : 'neutral'}>{l.kind}</Tag>
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2.5">
                             <Tag tone={l.status === 'complete' ? 'bid' : l.status === 'pending' ? 'warn' : 'ask'}>{l.status}</Tag>
                           </td>
-                          <td className="px-3 py-2"><TxLink chainId={l.origin.chainId} hash={l.origin.txHash} tag /></td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2.5"><TxLink chainId={l.origin.chainId} hash={l.origin.txHash} tag /></td>
+                          <td className="px-3 py-2.5">
                             {l.reactive ? <TxLink chainId={l.reactive.chainId} hash={l.reactive.txHash} /> : <span className="text-fg-3">—</span>}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-3 py-2.5">
                             {l.callback ? <TxLink chainId={l.callback.chainId} hash={l.callback.txHash} tag /> : <span className="text-fg-3">waiting…</span>}
                           </td>
-                          <td className="num px-3 py-2 text-right font-semibold text-bid-fg">
+                          <td className="num px-4 py-2.5 text-right font-semibold text-bid-fg">
                             {l.latencySec !== null ? `${l.latencySec} s` : <span className="text-fg-3">—</span>}
                           </td>
                         </tr>
@@ -935,29 +1153,29 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   <table className="w-full min-w-[660px] text-[12px]">
                     <thead>
                       <tr className="border-b border-line text-left text-[10px] font-medium tracking-wider text-fg-3 uppercase">
-                        <th className="px-3 py-2">Time</th>
-                        <th className="px-3 py-2 text-right">Max Cap</th>
-                        <th className="px-3 py-2 text-right">Nonce</th>
-                        <th className="px-3 py-2">Status</th>
-                        <th className="px-3 py-2 text-right">Latency</th>
-                        <th className="px-3 py-2">Base Origin</th>
-                        <th className="px-3 py-2 text-right">Unichain Applied</th>
+                        <th className="px-4 py-2.5">Time</th>
+                        <th className="px-3 py-2.5 text-right">Max Cap</th>
+                        <th className="px-3 py-2.5 text-right">Nonce</th>
+                        <th className="px-3 py-2.5">Status</th>
+                        <th className="px-3 py-2.5 text-right">Latency</th>
+                        <th className="px-3 py-2.5">Base Origin</th>
+                        <th className="px-4 py-2.5 text-right">Unichain Applied</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-line">
                       {limitsApi.data.items.map((r) => (
                         <tr key={r.nonce} className="transition-colors hover:bg-raised/45">
-                          <td className="num px-3 py-2 text-fg-3">{clock(r.originTs)}</td>
-                          <td className="num px-3 py-2 text-right font-semibold text-fg">{r.maxLong}</td>
-                          <td className="num px-3 py-2 text-right text-fg-3">#{r.nonce}</td>
-                          <td className="px-3 py-2">
+                          <td className="num px-4 py-2.5 text-fg-3">{clock(r.originTs)}</td>
+                          <td className="num px-3 py-2.5 text-right font-semibold text-fg">{r.maxLong}</td>
+                          <td className="num px-3 py-2.5 text-right text-fg-3">#{r.nonce}</td>
+                          <td className="px-3 py-2.5">
                             <Tag tone={r.status === 'applied' ? 'bid' : r.status === 'pending' ? 'warn' : 'neutral'}>{r.status}</Tag>
                           </td>
-                          <td className="num px-3 py-2 text-right text-fg-2">
+                          <td className="num px-3 py-2.5 text-right text-fg-2">
                             {r.latencySec !== null ? `${r.latencySec} s` : '—'}
                           </td>
-                          <td className="px-3 py-2"><TxLink chainId={BASE} hash={r.originTx} /></td>
-                          <td className="px-3 py-2 text-right">
+                          <td className="px-3 py-2.5"><TxLink chainId={BASE} hash={r.originTx} /></td>
+                          <td className="px-4 py-2.5 text-right">
                             {r.appliedTx ? <TxLink chainId={UNICHAIN} hash={r.appliedTx} /> : <span className="text-fg-3">{r.status}</span>}
                           </td>
                         </tr>
@@ -970,37 +1188,25 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
           </section>
         </div>
 
-        {/* COLUMN 2: Live L2 Order Book & 3-Bot Cap Allocation (xl+) */}
-        <div className="hidden xl:flex xl:flex-col">
-          <OrderBookColumn
-            coin={market.base}
-            exposure={exposureApi.data}
-            onPickPrice={(p) => {
-              setPriceInput(p);
-              setRailMode('trade');
-              toast(`Bid price filled from order book ($${p}).`);
-            }}
-          />
-        </div>
-
-        {/* COLUMN 3: Right Execution & Cross-Chain Risk Control Rail */}
-        <aside className="flex flex-col justify-between bg-canvas">
-          <div className="flex flex-col">
-            {/* Dual-Mode Switcher: Place Order (Unichain) | Set Max Cap (Base) */}
-            <div role="tablist" aria-label="Execution or Risk Control" className="grid h-10 grid-cols-2 border-b border-line">
+        {/* RIGHT COLUMN: Sticky Execution & Cross-Chain Risk Control Card */}
+        <aside className="overflow-hidden rounded-[10px] border border-line bg-canvas lg:sticky lg:top-[116px]">
+          {/* Clear Dual-Mode Segmented Pill Switcher */}
+          <div className="border-b border-line bg-void/50 p-2">
+            <div role="tablist" aria-label="Action panel mode" className="grid grid-cols-2 gap-1.5 rounded-lg bg-raised p-1">
               <button
                 type="button"
                 role="tab"
                 aria-selected={railMode === 'trade'}
                 onClick={() => setRailMode('trade')}
                 className={cx(
-                  'relative flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors',
-                  railMode === 'trade' ? 'bg-bid/8 text-bid-fg' : 'text-fg-3 hover:text-fg-2',
+                  'flex flex-col items-center justify-center rounded-md py-2 text-center transition-all',
+                  railMode === 'trade'
+                    ? 'bg-bid/15 text-bid-fg shadow-xs ring-1 ring-bid/40'
+                    : 'text-fg-3 hover:text-fg-2',
                 )}
               >
-                Place Order
-                <span className="text-[10px] font-normal opacity-75">Uni</span>
-                {railMode === 'trade' ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-bid" /> : null}
+                <span className="text-[13px] font-semibold">Place Order</span>
+                <span className="text-[10px] opacity-80">Unichain Execution</span>
               </button>
               <button
                 type="button"
@@ -1008,107 +1214,109 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 aria-selected={railMode === 'cap'}
                 onClick={() => setRailMode('cap')}
                 className={cx(
-                  'relative flex items-center justify-center gap-1.5 border-l border-line text-[12px] font-semibold transition-colors',
-                  railMode === 'cap' ? 'bg-accent/10 text-accent' : 'text-fg-3 hover:text-fg-2',
+                  'flex flex-col items-center justify-center rounded-md py-2 text-center transition-all',
+                  railMode === 'cap'
+                    ? 'bg-accent/15 text-accent shadow-xs ring-1 ring-accent/40'
+                    : 'text-fg-3 hover:text-fg-2',
                 )}
               >
-                Set Max Cap
-                <span className="text-[10px] font-normal opacity-75">Base</span>
-                {railMode === 'cap' ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" /> : null}
+                <span className="text-[13px] font-semibold">Set Max Cap</span>
+                <span className="text-[10px] opacity-80">Base Risk Control</span>
               </button>
             </div>
+          </div>
 
-            {railMode === 'trade' ? (
-              <div className="flex flex-col gap-3.5 p-3.5">
-                {/* Fail-closed helper if this market has no cap yet */}
-                {ready && limitStatus === 'unset' ? (
-                  <Notice
-                    tone="warn"
-                    action={
-                      <Button variant="ghost" size="xs" onClick={() => setRailMode('cap')}>
-                        Set Cap
-                      </Button>
-                    }
-                  >
-                    {market.base} cap is unset (fail-closed). Publish a cap on Base first.
-                  </Notice>
-                ) : null}
+          {railMode === 'trade' ? (
+            <div className="flex flex-col gap-4 p-4">
+              <p className="text-[12px] leading-relaxed text-fg-2">
+                Simulate a bot sending a <strong className="text-fg">{market.base}</strong> buy order. ExposureGuard enforces your shared cap before it reaches DemoVenue.
+              </p>
 
-                {/* Bot Strategy Selector */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="inline-flex items-center gap-1.5 font-medium text-fg-2">
-                      <AssetBadge symbol={market.symbol} size="xs" />
-                      {market.symbol} Bot Strategy
-                    </span>
-                    <span className="text-fg-3">Shared cap</span>
-                  </div>
-                  <div role="tablist" aria-label="Strategy" className="grid grid-cols-3 gap-1 rounded-md border border-line bg-void/70 p-0.5">
-                    {(Object.keys(STRATEGY_INFO) as StrategyKey[]).map((k) => {
-                      const active = strategy === k;
-                      const Icon = STRATEGY_INFO[k].icon;
-                      return (
-                        <button
-                          key={k}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => {
-                            setStrategy(k);
-                            setQtyInput(STRATEGY_INFO[k].defaultQty);
-                          }}
-                          className={cx(
-                            'inline-flex h-7 items-center justify-center gap-1 rounded text-[11px] font-medium transition-colors',
-                            active ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg',
-                          )}
-                        >
-                          <Icon size={12} className={active ? 'text-accent' : 'text-fg-3'} aria-hidden />
-                          {STRATEGY_INFO[k].short}
-                        </button>
-                      );
-                    })}
-                  </div>
+              {/* Bot Strategy Selector */}
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[12px] font-medium text-fg-2">Choose Trading Bot</span>
+                <div role="tablist" aria-label="Strategy" className="grid grid-cols-3 gap-1.5">
+                  {(Object.keys(STRATEGY_INFO) as StrategyKey[]).map((k) => {
+                    const active = strategy === k;
+                    const Icon = STRATEGY_INFO[k].icon;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setStrategy(k);
+                          setQtyInput(STRATEGY_INFO[k].defaultQty);
+                        }}
+                        className={cx(
+                          'flex flex-col items-center justify-center gap-1 rounded-lg border py-2 text-[11px] font-medium transition-colors',
+                          active
+                            ? 'border-accent/50 bg-accent/10 text-fg'
+                            : 'border-line bg-raised/60 text-fg-3 hover:border-line-2 hover:text-fg-2',
+                        )}
+                      >
+                        <Icon size={15} className={active ? 'text-accent' : 'text-fg-3'} aria-hidden />
+                        {STRATEGY_INFO[k].short}
+                      </button>
+                    );
+                  })}
                 </div>
+              </div>
 
-                <form
-                  className="flex flex-col gap-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!tradeBtn.disabled) tradeBtn.onClick?.();
-                  }}
-                >
-                  <Field
-                    label="Limit Price (USD)"
-                    htmlFor="term-price"
-                    error={priceInput !== '' && !validPrice ? 'Enter a positive integer.' : null}
-                  >
+              <form
+                className="flex flex-col gap-3.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!tradeBtn.disabled) tradeBtn.onClick?.();
+                }}
+              >
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="term-price" className="text-[12px] font-medium text-fg-2">Limit Price</label>
+                    {markPrice > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setPriceInput(String(Math.max(1, Math.round(markPrice))))}
+                        className="text-[11px] font-medium text-accent hover:underline"
+                      >
+                        Use Mark (${Math.round(markPrice).toLocaleString('en-US')})
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="relative">
                     <input
                       id="term-price"
                       inputMode="numeric"
                       autoComplete="off"
                       value={priceInput}
                       onChange={(e) => setPriceInput(e.target.value.trim())}
-                      className={cx(INPUT, 'num h-9 text-right text-[13px] font-semibold')}
+                      className={cx(INPUT, 'num h-10 pr-12 text-right text-[14px] font-semibold')}
                     />
-                  </Field>
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] font-medium text-fg-3">USD</span>
+                  </div>
+                  {priceInput !== '' && !validPrice ? <p className="text-[11px] text-ask-fg">Enter a positive whole number.</p> : null}
+                </div>
 
-                  <Field
-                    label="Size (Contracts)"
-                    htmlFor="term-qty"
-                    error={qtyInput !== '' && !validQty ? 'Enter a positive integer.' : null}
-                  >
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="term-qty" className="text-[12px] font-medium text-fg-2">Order Size</label>
+                    <span className="num text-[11px] text-fg-3">Room: <strong className="text-fg">{ready ? room.toString() : '—'}</strong></span>
+                  </div>
+                  <div className="relative">
                     <input
                       id="term-qty"
                       inputMode="numeric"
                       autoComplete="off"
                       value={qtyInput}
                       onChange={(e) => setQtyInput(e.target.value.trim())}
-                      className={cx(INPUT, 'num h-9 text-right text-[13px] font-semibold')}
+                      className={cx(INPUT, 'num h-10 pr-12 text-right text-[14px] font-semibold')}
                     />
-                  </Field>
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] font-medium text-fg-3">QTY</span>
+                  </div>
+                  {qtyInput !== '' && !validQty ? <p className="text-[11px] text-ask-fg">Enter a positive whole number.</p> : null}
 
-                  {/* Quick size presets */}
-                  <div className="grid grid-cols-4 gap-1">
+                  <div className="grid grid-cols-4 gap-1.5 pt-0.5">
                     {ready && room > 0n ? (
                       <>
                         <Button variant="ghost" size="xs" onClick={() => setQtyInput((room / 4n || 1n).toString())}>25%</Button>
@@ -1117,10 +1325,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         <Button
                           variant="ghost"
                           size="xs"
-                          className="border-accent/40 text-accent"
+                          className="border-accent/45 text-accent"
+                          title="Enter 15 above remaining room to see ExposureGuard trim the order"
                           onClick={() => setQtyInput((room + 15n).toString())}
                         >
-                          +15 Trim
+                          Test Trim
                         </Button>
                       </>
                     ) : (
@@ -1129,84 +1338,102 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       ))
                     )}
                   </div>
-
-                  {/* Pre-Trade Guard Simulation */}
-                  <dl className="flex flex-col gap-1.5 border-y border-line py-2.5 text-[11px]">
-                    <div className="flex items-center justify-between">
-                      <dt className="text-fg-3">Available Room</dt>
-                      <dd className="num font-semibold text-fg">{ready ? `${room} contracts` : '—'}</dd>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <dt className="text-fg-3">Guard Verdict</dt>
-                      <dd>{verdict ? <Tag tone={verdict.tone}>{verdict.label}</Tag> : <span className="text-fg-3">—</span>}</dd>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <dt className="text-fg-3">Reaches DemoVenue</dt>
-                      <dd className="num font-medium text-fg">{verdict ? `${verdict.accepted} contracts` : '—'}</dd>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <dt className="text-fg-3">Room After</dt>
-                      <dd className="num text-fg-2">{verdict ? `${verdict.roomAfter} contracts` : '—'}</dd>
-                    </div>
-                  </dl>
-
-                  <Button
-                    type="submit"
-                    size="lg"
-                    disabled={tradeBtn.disabled}
-                    className={cx(
-                      'w-full font-semibold',
-                      tradeBtn.isBuy && 'bg-bid text-[#071510] not-disabled:hover:brightness-108',
-                    )}
-                  >
-                    {tradeBtn.label}
-                  </Button>
-
-                  {mounted && isConnected && chainId === UNICHAIN && !isOperator ? (
-                    <p className="text-[11px] text-warn">
-                      Connect owner (<span className="font-mono">{TRADER.slice(0, 6)}…{TRADER.slice(-4)}</span>) or operator wallet to trade.
-                    </p>
-                  ) : null}
-
-                  {LOCAL ? (
-                    <p className="text-[10px] text-fg-3">Local Unichain RPC <span className="font-mono">127.0.0.1:8546</span></p>
-                  ) : null}
-                </form>
-              </div>
-            ) : (
-              /* RAIL MODE 2: Set Max Cap on Base Sepolia + Reactive 3-Hop Tracker */
-              <div className="flex flex-col gap-3.5 p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <AssetBadge symbol={market.symbol} size="sm" />
-                    <div>
-                      <span className="text-[10px] font-medium tracking-wider text-fg-3 uppercase">{market.base} Active Cap</span>
-                      <div className="mt-0.5 flex items-baseline gap-1.5">
-                        <Num value={ready ? limit.toString() : '—'} className="text-[20px] font-semibold text-fg" />
-                        {nextCap !== null && capDelta !== null && capDelta !== 0n ? (
-                          <>
-                            <ArrowRight size={13} className="text-fg-3" aria-hidden />
-                            <Num value={nextCap.toString()} className="text-[20px] font-semibold text-accent" />
-                          </>
-                        ) : null}
-                      </div>
-                    </div>
-                  </div>
-                  {ready ? <LimitStatus status={limitStatus} seconds={limitStatus === 'pending' ? pendingFor : (latestLimit?.latencySec ?? null)} /> : null}
                 </div>
 
-                <form
-                  className="flex flex-col gap-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!capBtn.disabled) capBtn.onClick?.();
-                  }}
-                >
-                  <Field
-                    label="Target Max Long (Contracts)"
-                    htmlFor="term-cap"
-                    error={capInput !== '' && !validCap ? 'Enter a whole number.' : null}
+                {/* Clear Visual Pre-Trade Guard Verdict Box */}
+                {verdict ? (
+                  <div
+                    className={cx(
+                      'rounded-lg border p-3',
+                      verdict.tone === 'bid' && 'border-bid/35 bg-bid/8',
+                      verdict.tone === 'accent' && 'border-accent/40 bg-accent/8',
+                      verdict.tone === 'warn' && 'border-warn/40 bg-warn/8',
+                      verdict.tone === 'ask' && 'border-ask/45 bg-ask/10',
+                    )}
                   >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cx(
+                          'inline-flex items-center gap-1.5 text-[12px] font-semibold',
+                          verdict.tone === 'bid' && 'text-bid-fg',
+                          verdict.tone === 'accent' && 'text-accent',
+                          verdict.tone === 'warn' && 'text-warn',
+                          verdict.tone === 'ask' && 'text-ask-fg',
+                        )}
+                      >
+                        <CheckCircle size={14} aria-hidden />
+                        {verdict.title}
+                      </span>
+                      <span className="num text-[11px] text-fg-2">After: {verdict.roomAfter.toString()}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-fg-2">{verdict.detail}</p>
+                  </div>
+                ) : null}
+
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={tradeBtn.disabled}
+                  className={cx(
+                    'h-11 w-full text-[14px] font-semibold',
+                    tradeBtn.isBuy && 'bg-bid text-[#031811] not-disabled:hover:brightness-110',
+                  )}
+                >
+                  {tradeBtn.label}
+                </Button>
+
+                {mounted && isConnected && chainId === UNICHAIN && !isOperator ? (
+                  <p className="text-[11px] text-warn">
+                    Connect owner (<span className="font-mono">{TRADER.slice(0, 6)}…{TRADER.slice(-4)}</span>) or operator wallet to trade.
+                  </p>
+                ) : null}
+
+                {LOCAL ? (
+                  <p className="text-[10px] text-fg-3">Local Unichain RPC <span className="font-mono">127.0.0.1:8546</span></p>
+                ) : null}
+              </form>
+            </div>
+          ) : (
+            /* RAIL MODE 2: Set Max Cap on Base Sepolia + Reactive 3-Hop Tracker */
+            <div className="flex flex-col gap-4 p-4">
+              <p className="text-[12px] leading-relaxed text-fg-2">
+                Publish a new <strong className="text-fg">{market.base}</strong> max long cap on Base Sepolia. Reactive Network syncs it to Unichain automatically in ~2 s.
+              </p>
+
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-raised/60 px-3 py-2.5">
+                <div className="flex items-center gap-2.5">
+                  <AssetBadge symbol={market.symbol} size="sm" />
+                  <div>
+                    <span className="block text-[10px] font-medium tracking-wider text-fg-3 uppercase">Active Cap</span>
+                    <div className="flex items-baseline gap-1.5">
+                      <Num value={ready ? limit.toString() : '—'} className="text-[20px] font-semibold text-fg" />
+                      {nextCap !== null && capDelta !== null && capDelta !== 0n ? (
+                        <>
+                          <ArrowRight size={13} className="text-fg-3" aria-hidden />
+                          <Num value={nextCap.toString()} className="text-[20px] font-semibold text-accent" />
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+                {ready ? (
+                  <LimitStatus status={limitStatus} seconds={limitStatus === 'pending' ? pendingFor : (latestLimit?.latencySec ?? null)} />
+                ) : null}
+              </div>
+
+              <form
+                className="flex flex-col gap-3.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!capBtn.disabled) capBtn.onClick?.();
+                }}
+              >
+                <Field
+                  label="New Max Long Cap"
+                  htmlFor="term-cap"
+                  error={capInput !== '' && !validCap ? 'Enter a whole number.' : null}
+                >
+                  <div className="relative">
                     <input
                       id="term-cap"
                       inputMode="numeric"
@@ -1214,174 +1441,124 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       placeholder={ready ? limit.toString() : '100'}
                       value={capInput}
                       onChange={(e) => setCapInput(e.target.value.trim())}
-                      className={cx(INPUT, 'num h-9 text-right text-[13px] font-semibold')}
+                      className={cx(INPUT, 'num h-10 pr-12 text-right text-[14px] font-semibold')}
                     />
-                  </Field>
-
-                  {ready ? (
-                    <input
-                      type="range"
-                      aria-label="Target cap slider"
-                      min={0}
-                      max={sliderMax}
-                      value={sliderVal}
-                      onChange={(e) => setCapInput(e.target.value)}
-                      className="w-full cursor-pointer"
-                    />
-                  ) : null}
-
-                  {ready ? (
-                    <div className="flex flex-wrap gap-1">
-                      <Button variant="ghost" size="xs" onClick={() => setCapInput('0')}>0</Button>
-                      {filled > 0n ? (
-                        <Button variant="ghost" size="xs" onClick={() => setCapInput(filled.toString())}>
-                          Filled ({filled.toString()})
-                        </Button>
-                      ) : null}
-                      {limit > 0n ? (
-                        <Button variant="ghost" size="xs" onClick={() => setCapInput((limit > 20n ? limit - 20n : 0n).toString())}>
-                          −20
-                        </Button>
-                      ) : null}
-                      <Button variant="ghost" size="xs" onClick={() => setCapInput((limit + 20n).toString())}>+20</Button>
-                      <Button variant="ghost" size="xs" onClick={() => setCapInput((limit + 50n).toString())}>+50</Button>
-                    </div>
-                  ) : null}
-
-                  {capPreview ? <Notice tone={capPreview.tone}>{capPreview.text}</Notice> : null}
-
-                  <Button type="submit" size="lg" className="w-full font-semibold" disabled={capBtn.disabled}>
-                    {capBtn.label}
-                  </Button>
-
-                  {mounted && isConnected && chainId === BASE && !isOwner ? (
-                    <p className="text-[11px] text-warn">
-                      Switch to trader wallet ({TRADER.slice(0, 6)}…{TRADER.slice(-4)}) to publish on Base.
-                    </p>
-                  ) : null}
-                </form>
-
-                {/* Live 3-Hop Cross-Chain Relay Status */}
-                <div className="border-t border-line pt-3">
-                  <div className="mb-2.5 flex items-center justify-between">
-                    <span className="text-[10px] font-medium tracking-wider text-fg-3 uppercase">
-                      Cross-Chain Relay
-                    </span>
-                    <Link href="/loop" className="text-[11px] text-accent hover:underline">
-                      All Proofs →
-                    </Link>
+                    <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] font-medium text-fg-3">QTY</span>
                   </div>
-                  <LoopStepper steps={[...capSteps]} />
-                </div>
-              </div>
-            )}
-          </div>
+                </Field>
 
-          {/* BOTTOM OF RIGHT RAIL: Guard Account Margin / Risk Summary (Hyperliquid Account Equity pattern) */}
-          <div className="border-t border-line bg-void/45 p-3.5">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-fg-2 uppercase">
-                <ShieldCheck size={14} className="text-accent" aria-hidden />
-                Guard Risk Summary
-              </span>
-              <div className="flex items-center gap-1.5">
-                {onUnichain && overLimitWithOpen ? (
-                  <Button
-                    variant="danger"
-                    size="xs"
-                    disabled={tradeBusy}
-                    onClick={() =>
-                      sendTradeTx('enforce', () =>
+                {ready ? (
+                  <input
+                    type="range"
+                    aria-label="Target cap slider"
+                    min={0}
+                    max={sliderMax}
+                    value={sliderVal}
+                    onChange={(e) => setCapInput(e.target.value)}
+                    className="w-full cursor-pointer"
+                  />
+                ) : null}
+
+                {ready ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button variant="ghost" size="xs" onClick={() => setCapInput('0')}>0</Button>
+                    {filled > 0n ? (
+                      <Button variant="ghost" size="xs" onClick={() => setCapInput(filled.toString())}>
+                        Filled ({filled.toString()})
+                      </Button>
+                    ) : null}
+                    {limit > 0n ? (
+                      <Button variant="ghost" size="xs" onClick={() => setCapInput((limit > 20n ? limit - 20n : 0n).toString())}>
+                        −20
+                      </Button>
+                    ) : null}
+                    <Button variant="ghost" size="xs" onClick={() => setCapInput((limit + 20n).toString())}>+20</Button>
+                    <Button variant="ghost" size="xs" onClick={() => setCapInput((limit + 50n).toString())}>+50</Button>
+                  </div>
+                ) : null}
+
+                {capPreview ? <Notice tone={capPreview.tone}>{capPreview.text}</Notice> : null}
+
+                <Button type="submit" size="lg" className="h-11 w-full text-[14px] font-semibold" disabled={capBtn.disabled}>
+                  {capBtn.label}
+                </Button>
+
+                {mounted && isConnected && chainId === BASE && !isOwner ? (
+                  <p className="text-[11px] text-warn">
+                    Switch to trader wallet ({TRADER.slice(0, 6)}…{TRADER.slice(-4)}) to publish on Base.
+                  </p>
+                ) : null}
+              </form>
+
+              <div className="border-t border-line pt-3.5">
+                <div className="mb-2.5 flex items-center justify-between">
+                  <span className="text-[10px] font-medium tracking-wider text-fg-3 uppercase">
+                    Cross-Chain Sync Status
+                  </span>
+                  <Link href="/loop" className="text-[11px] font-medium text-accent hover:underline">
+                    Full Audit →
+                  </Link>
+                </div>
+                <LoopStepper steps={[...capSteps]} />
+              </div>
+            </div>
+          )}
+
+          {/* Compact Owner Safety Controls Footer */}
+          <div className="flex items-center justify-between gap-2 border-t border-line bg-void/45 px-4 py-2.5 text-[11px]">
+            <span className="text-fg-3">
+              Guard: <strong className={paused ? 'text-warn' : 'text-bid-fg'}>{paused ? 'Paused' : 'Active'}</strong>
+            </span>
+            <div className="flex items-center gap-1.5">
+              {onUnichain && overLimitWithOpen ? (
+                <Button
+                  variant="danger"
+                  size="xs"
+                  disabled={tradeBusy}
+                  onClick={() =>
+                    sendTradeTx('enforce', () =>
+                      tradeWrite.writeContract({
+                        address: ADDRESS.guard,
+                        abi: guardAbi,
+                        functionName: 'enforce',
+                        args: [market.id],
+                        chainId: UNICHAIN,
+                      }),
+                    )
+                  }
+                >
+                  <ShieldWarning size={12} aria-hidden />
+                  Enforce
+                </Button>
+              ) : null}
+              {onUnichain && isOwner ? (
+                <Button
+                  variant={paused ? 'primary' : 'ghost'}
+                  size="xs"
+                  disabled={tradeBusy}
+                  onClick={() =>
+                    sendTradeTx(
+                      'pause',
+                      () =>
                         tradeWrite.writeContract({
                           address: ADDRESS.guard,
                           abi: guardAbi,
-                          functionName: 'enforce',
-                          args: [market.id],
+                          functionName: paused ? 'unpause' : 'pause',
                           chainId: UNICHAIN,
                         }),
-                      )
-                    }
-                  >
-                    <ShieldWarning size={12} aria-hidden />
-                    Enforce
-                  </Button>
-                ) : null}
-                {onUnichain && isOwner ? (
-                  <Button
-                    variant={paused ? 'primary' : 'ghost'}
-                    size="xs"
-                    disabled={tradeBusy}
-                    onClick={() =>
-                      sendTradeTx(
-                        'pause',
-                        () =>
-                          tradeWrite.writeContract({
-                            address: ADDRESS.guard,
-                            abi: guardAbi,
-                            functionName: paused ? 'unpause' : 'pause',
-                            chainId: UNICHAIN,
-                          }),
-                        { nextPaused: !paused },
-                      )
-                    }
-                  >
-                    {paused ? <Play size={11} aria-hidden /> : <Pause size={11} aria-hidden />}
-                    {paused ? 'Resume' : 'Pause'}
-                  </Button>
-                ) : null}
-              </div>
+                      { nextPaused: !paused },
+                    )
+                  }
+                >
+                  {paused ? <Play size={11} aria-hidden /> : <Pause size={11} aria-hidden />}
+                  {paused ? 'Resume' : 'Pause'}
+                </Button>
+              ) : (
+                <Link href="/loop" className="font-medium text-fg-2 hover:text-accent">
+                  Verify Reactive →
+                </Link>
+              )}
             </div>
-
-            {ready ? (
-              <ExposureBar
-                limit={Number(limit)}
-                filled={Number(filled)}
-                open={Number(open)}
-                proposedLimit={
-                  railMode === 'cap' && nextCap !== null && nextCap <= BigInt(Number.MAX_SAFE_INTEGER)
-                    ? Number(nextCap)
-                    : null
-                }
-              />
-            ) : (
-              <Skeleton className="h-9" />
-            )}
-
-            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 border-t border-line pt-2.5 text-[11px]">
-              <div className="flex items-center justify-between">
-                <dt className="text-fg-3">Shared Cap</dt>
-                <dd className="num font-semibold text-fg">{ready ? (limitStatus === 'unset' ? 'Unset' : limit.toString()) : '—'}</dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-fg-3">Room Left</dt>
-                <dd className={cx('num font-semibold', room === 0n && limit > 0n ? 'text-warn' : 'text-bid-fg')}>
-                  {ready ? room.toString() : '—'}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-fg-3">Filled</dt>
-                <dd className="num text-bid-fg">{ready ? filled.toString() : '—'}</dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt className="text-fg-3">Open Bids</dt>
-                <dd className="num text-accent">{ready ? open.toString() : '—'}</dd>
-              </div>
-            </dl>
-
-            {/* Compact 3-Bot breakdown shown on < xl screens where the middle OrderBook/Bots column is hidden */}
-            {exposureApi.data ? (
-              <div className="mt-2.5 flex flex-col gap-1 border-t border-line pt-2.5 text-[11px] xl:hidden">
-                <span className="text-[10px] font-medium tracking-wider text-fg-3 uppercase">3-Bot Allocation</span>
-                {exposureApi.data.byStrategy.map((s) => (
-                  <div key={s.strategy} className="flex items-center justify-between">
-                    <span className="text-fg-2">{STRATEGY_LABEL[s.strategy]}</span>
-                    <span className="num text-fg-3">
-                      <span className="text-bid-fg">{s.filled}</span> filled · <span className="text-accent">{s.open}</span> open
-                    </span>
-                  </div>
-                ))}
-              </div>
-            ) : null}
           </div>
         </aside>
       </div>

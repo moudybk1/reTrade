@@ -1,25 +1,25 @@
-/* Monday Guard — Institutional Dusk Terminal Design System. */
+/* reTrade (Monday Guard) — Obsidian & Electric Mint Trading Terminal Design System. */
 @import "tailwindcss";
 
 :root,
 [data-theme="dark"] {
-  --void: #090b10;
-  --canvas: #0e1118;
-  --raised: #141822;
-  --raised-2: #1b202e;
-  --line: rgb(255 255 255 / 0.075);
-  --line-2: rgb(255 255 255 / 0.13);
-  --fg: #eef0f6;
-  --fg-2: #9ea7b8;
-  --fg-3: #6f798d;
-  --accent: #a3b3ee;
-  --accent-fg: #0b0e16;
-  --bid: #3db88f;
-  --ask: #e0786d;
-  --ask-deep: #b34d43;
-  --bid-fg: #66d4ae;
-  --ask-fg: #f0958b;
-  --warn: #e2be71;
+  --void: #07080a;
+  --canvas: #0d0f13;
+  --raised: #14171f;
+  --raised-2: #1c212c;
+  --line: rgb(255 255 255 / 0.08);
+  --line-2: rgb(255 255 255 / 0.15);
+  --fg: #f4f6fa;
+  --fg-2: #a0a8b8;
+  --fg-3: #6c7587;
+  --accent: #2dd4bf;
+  --accent-fg: #041614;
+  --bid: #10b981;
+  --ask: #f43f5e;
+  --ask-deep: #be123c;
+  --bid-fg: #34d399;
+  --ask-fg: #fb7185;
+  --warn: #f59e0b;
   color-scheme: dark;
 }
 
@@ -61,7 +61,7 @@
     font-size: 14px;
     line-height: 1.5;
     min-height: 100dvh;
-    background-image: radial-gradient(60rem 26rem at 50% -10%, color-mix(in oklab, var(--accent) 8%, transparent), transparent 70%);
+    background-image: radial-gradient(56rem 24rem at 50% -12%, color-mix(in oklab, var(--accent) 9%, transparent), transparent 72%);
     background-repeat: no-repeat;
   }
   ::selection {
@@ -103,7 +103,7 @@
     font-family: var(--font-sans);
     font-size: 11px;
     font-weight: 500;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     line-height: 1.25;
     text-transform: uppercase;
     color: var(--fg-3);
@@ -116,15 +116,15 @@
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--canvas);
   }
 
   .panel-elevated {
     border: 1px solid var(--line-2);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--canvas);
-    box-shadow: 0 12px 32px -20px rgb(0 0 0 / 0.85);
+    box-shadow: 0 14px 36px -20px rgb(0 0 0 / 0.9);
   }
 
   .scroll {
@@ -135,10 +135,10 @@
 }
 
 @keyframes flash-row {
-  from { background-color: color-mix(in oklab, var(--accent) 26%, transparent); }
+  from { background-color: color-mix(in oklab, var(--accent) 22%, transparent); }
 }
 @keyframes flash-num {
-  from { background-color: color-mix(in oklab, var(--accent) 24%, transparent); }
+  from { background-color: color-mix(in oklab, var(--accent) 20%, transparent); }
 }
 @keyframes rise {
   from { opacity: 0; transform: translateY(6px); }

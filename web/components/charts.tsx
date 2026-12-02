@@ -21,20 +21,20 @@ import { Button, Panel, Skeleton, Tag, cx } from './ui';
 
 const DUSK_CHART_OPTIONS = {
   layout: {
-    background: { type: ColorType.Solid, color: '#0e1118' },
-    textColor: '#8d97ab',
+    background: { type: ColorType.Solid, color: '#0d0f13' },
+    textColor: '#8d96a8',
     fontFamily: 'var(--font-numbers), ui-sans-serif, system-ui, sans-serif',
     fontSize: 11,
     attributionLogo: false,
   },
   grid: {
-    vertLines: { color: 'rgba(255, 255, 255, 0.04)' },
-    horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
+    vertLines: { color: 'rgba(255, 255, 255, 0.035)' },
+    horzLines: { color: 'rgba(255, 255, 255, 0.045)' },
   },
   crosshair: {
     mode: CrosshairMode.Normal,
-    vertLine: { color: 'rgba(163, 179, 238, 0.35)', width: 1 as const, style: LineStyle.Dashed, labelBackgroundColor: '#1b202e' },
-    horzLine: { color: 'rgba(163, 179, 238, 0.35)', width: 1 as const, style: LineStyle.Dashed, labelBackgroundColor: '#1b202e' },
+    vertLine: { color: 'rgba(45, 212, 191, 0.4)', width: 1 as const, style: LineStyle.Dashed, labelBackgroundColor: '#1c212c' },
+    horzLine: { color: 'rgba(45, 212, 191, 0.4)', width: 1 as const, style: LineStyle.Dashed, labelBackgroundColor: '#1c212c' },
   },
   rightPriceScale: {
     borderColor: 'rgba(255, 255, 255, 0.08)',
@@ -108,11 +108,11 @@ export function LivePriceChart({
     });
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#3db88f',
-      downColor: '#e0786d',
+      upColor: '#10b981',
+      downColor: '#f43f5e',
       borderVisible: false,
-      wickUpColor: '#3db88f',
-      wickDownColor: '#e0786d',
+      wickUpColor: '#10b981',
+      wickDownColor: '#f43f5e',
     });
 
     const volSeries = chart.addSeries(HistogramSeries, {
@@ -177,7 +177,7 @@ export function LivePriceChart({
       candles.map((c) => ({
         time: c.t as UTCTimestamp,
         value: c.v,
-        color: c.c >= c.o ? 'rgba(61, 184, 143, 0.25)' : 'rgba(224, 120, 109, 0.25)',
+        color: c.c >= c.o ? 'rgba(16, 185, 129, 0.24)' : 'rgba(244, 63, 94, 0.24)',
       })),
     );
 
@@ -197,7 +197,7 @@ export function LivePriceChart({
       const rem = BigInt(o.accepted) - BigInt(o.filled);
       const line = cs.createPriceLine({
         price,
-        color: '#a3b3ee',
+        color: '#2dd4bf',
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
@@ -407,27 +407,27 @@ export function ExposureTimelineChart({
 
     const totalArea = chart.addSeries(AreaSeries, {
       lineType: LineType.WithSteps,
-      lineColor: '#a3b3ee',
+      lineColor: '#2dd4bf',
       lineWidth: 2,
-      topColor: 'rgba(163, 179, 238, 0.30)',
-      bottomColor: 'rgba(163, 179, 238, 0.03)',
+      topColor: 'rgba(45, 212, 191, 0.28)',
+      bottomColor: 'rgba(45, 212, 191, 0.02)',
       priceLineVisible: false,
       lastValueVisible: false,
     });
 
     const filledArea = chart.addSeries(AreaSeries, {
       lineType: LineType.WithSteps,
-      lineColor: '#3db88f',
+      lineColor: '#10b981',
       lineWidth: 2,
-      topColor: 'rgba(61, 184, 143, 0.34)',
-      bottomColor: 'rgba(61, 184, 143, 0.04)',
+      topColor: 'rgba(16, 185, 129, 0.34)',
+      bottomColor: 'rgba(16, 185, 129, 0.04)',
       priceLineVisible: false,
       lastValueVisible: false,
     });
 
     const capLine = chart.addSeries(LineSeries, {
       lineType: LineType.WithSteps,
-      color: '#eef0f6',
+      color: '#f4f6fa',
       lineWidth: 2,
       lineStyle: LineStyle.Dashed,
       priceLineVisible: false,
@@ -568,13 +568,13 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
       points.map((p) => ({
         time: p.time as UTCTimestamp,
         value: Math.max(0.1, p.loop.latencySec ?? 0),
-        color: p.loop.kind === 'limit' ? '#a3b3ee' : p.loop.kind === 'fill' ? '#3db88f' : '#8d97ab',
+        color: p.loop.kind === 'limit' ? '#2dd4bf' : p.loop.kind === 'fill' ? '#10b981' : '#8d96a8',
       })),
     );
 
     hist.createPriceLine({
       price: medianSec,
-      color: '#e2be71',
+      color: '#f59e0b',
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,

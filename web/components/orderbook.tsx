@@ -3,6 +3,7 @@
 import { Robot, Scales, Timer } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { STRATEGY_LABEL } from '@/lib/api';
 import type { Exposure } from '@/lib/api';
 import { Skeleton, cx } from './ui';
@@ -220,5 +221,117 @@ export function OrderBookColumn({
         </div>
       )}
     </aside>
+  );
+}
+
+/** Side-by-side L2 Depth view embedded cleanly inside the Chart Deck tabs (never confused with user's own DemoVenue bids). */
+export function OrderBookDeck({
+  coin,
+  leftSlot,
+  onPickPrice,
+  height = 380,
+}: {
+  coin: string;
+  leftSlot?: ReactNode;
+  onPickPrice: (roundedPrice: string) => void;
+  height?: number;
+}) {
+  const q = useQuery<BookPayload>({
+    queryKey: ['l2Book', coin],
+    refetchInterval: 4000,
+    queryFn: async () => {
+      const res = await fetch(`/api/book?coin=${coin}`);
+      if (!res.ok) throw new Error('Failed to load order book');
+      return res.json();
+    },
+  });
+
+  const bids = q.data?.bids ?? [];
+  const asks = q.data?.asks ?? [];
+  const maxDepth = Math.max(bids[bids.length - 1]?.total ?? 1, asks[asks.length - 1]?.total ?? 1, 0.0001);
+
+  return (
+    <div className="flex flex-col bg-canvas">
+      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line px-3">
+        <div className="flex items-center gap-3">{leftSlot}</div>
+        <div className="flex items-center gap-3 text-[11px] text-fg-3">
+          {q.data ? (
+            <span className="num">
+              Mid <strong className="text-fg">${fmtPx(q.data.mid)}</strong> · Spread {q.data.spreadPct.toFixed(3)}%
+            </span>
+          ) : null}
+          <span className="hidden sm:inline">Click any price to autofill Limit Price</span>
+        </div>
+      </div>
+
+      <div className="scroll flex flex-col" style={{ height }}>
+        {q.isLoading ? (
+          <div className="grid grid-cols-2 gap-3 p-4">
+            <div className="flex flex-col gap-1.5">{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-6" />)}</div>
+            <div className="flex flex-col gap-1.5">{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-6" />)}</div>
+          </div>
+        ) : q.isError || (!bids.length && !asks.length) ? (
+          <div className="flex flex-1 items-center justify-center p-6 text-[13px] text-fg-3">
+            Live market depth feed unavailable right now.
+          </div>
+        ) : (
+          <div className="grid flex-1 grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
+            {/* Bids (Left, Green) */}
+            <div className="flex flex-col">
+              <div className="grid grid-cols-3 border-b border-line bg-void/40 px-4 py-2 text-[10px] font-medium tracking-wider text-fg-3 uppercase">
+                <span>Total ({coin})</span>
+                <span className="text-right">Size</span>
+                <span className="text-right text-bid-fg">Bid Price</span>
+              </div>
+              <div className="flex flex-col divide-y divide-line/50">
+                {bids.map((l) => {
+                  const pct = Math.min(100, (l.total / maxDepth) * 100);
+                  return (
+                    <button
+                      key={`b-${l.px}`}
+                      type="button"
+                      onClick={() => onPickPrice(String(Math.max(1, Math.round(l.px))))}
+                      className="relative grid grid-cols-3 px-4 py-2 text-left text-[12px] transition-colors hover:bg-raised-2/60"
+                    >
+                      <span className="pointer-events-none absolute inset-y-0 right-0 bg-bid/12" style={{ width: `${pct}%` }} aria-hidden />
+                      <span className="num relative text-fg-3">{fmtSz(l.total)}</span>
+                      <span className="num relative text-right text-fg-2">{fmtSz(l.sz)}</span>
+                      <span className="num relative text-right font-semibold text-bid-fg">${fmtPx(l.px)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Asks (Right, Rose) */}
+            <div className="flex flex-col">
+              <div className="grid grid-cols-3 border-b border-line bg-void/40 px-4 py-2 text-[10px] font-medium tracking-wider text-fg-3 uppercase">
+                <span className="text-ask-fg">Ask Price</span>
+                <span className="text-right">Size</span>
+                <span className="text-right">Total ({coin})</span>
+              </div>
+              <div className="flex flex-col divide-y divide-line/50">
+                {asks.map((l) => {
+                  const pct = Math.min(100, (l.total / maxDepth) * 100);
+                  return (
+                    <button
+                      key={`a-${l.px}`}
+                      type="button"
+                      onClick={() => onPickPrice(String(Math.max(1, Math.round(l.px))))}
+                      className="relative grid grid-cols-3 px-4 py-2 text-left text-[12px] transition-colors hover:bg-raised-2/60"
+                    >
+                      <span className="pointer-events-none absolute inset-y-0 left-0 bg-ask/12" style={{ width: `${pct}%` }} aria-hidden />
+                      <span className="num relative font-semibold text-ask-fg">${fmtPx(l.px)}</span>
+                      <span className="num relative text-right text-fg-2">{fmtSz(l.sz)}</span>
+                      <span className="num relative text-right text-fg-3">{fmtSz(l.total)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
   );
 }
