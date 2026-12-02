@@ -44,7 +44,7 @@ import { AssetBadge, useMarket } from '@/components/market';
 import { OrderBookDeck } from '@/components/orderbook';
 import { Button, Field, INPUT, Notice, Skeleton, Tag, cx } from '@/components/ui';
 import { STRATEGY_LABEL, clock, useApi, useNow } from '@/lib/api';
-import type { Decision, Exposure, LimitRow, Loop, OrderRow, Page } from '@/lib/api';
+import type { Decision, Exposure, LimitRow, Loop, MarketSummary, OrderRow, Page } from '@/lib/api';
 import {
   ADDRESS,
   BASE,
@@ -58,6 +58,7 @@ import {
   registryAbi,
   venueAbi,
 } from '@/lib/config';
+import type { MarketSymbol } from '@/lib/config';
 
 type StrategyKey = keyof typeof STRATEGY_ID;
 type ActionKind = 'bid' | 'fill' | 'cancel' | 'venueCancel' | 'pause' | 'enforce';
@@ -87,7 +88,7 @@ const poll = { refetchInterval: 2000 };
 export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailMode }) {
   const toast = useToast();
   const now = useNow();
-  const { market } = useMarket();
+  const { market, setMarket } = useMarket();
 
   const [showGuide, setShowGuide] = useState(true);
   const [chartMode, setChartMode] = useState<ChartMode>('price');
@@ -136,10 +137,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
   // Indexer endpoints for active market
   const exposureApi = useApi<Exposure>(`/markets/${market.symbol}/exposure`, 4000);
+  const allMarketsApi = useApi<{ items: MarketSummary[] }>('/markets', 8000);
   const liveOrders = useApi<Page<OrderRow>>(`/markets/${market.symbol}/orders?limit=50&status=live`, 3000, true);
   const allOrders = useApi<Page<OrderRow>>(`/markets/${market.symbol}/orders?limit=50`, 5000, bottomTab === 'history');
   const decisionsApi = useApi<Page<Decision>>(
-    `/markets/${market.symbol}/decisions?limit=60`,
+    `/markets/${market.symbol}/events?limit=60`,
     4000,
     chartMode === 'exposure' || bottomTab === 'decisions',
   );
@@ -170,6 +172,9 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const [priceInput, setPriceInput] = useState<string>(market.defaultPrice);
   const [qtyInput, setQtyInput] = useState('20');
   const [pendingOrders, setPendingOrders] = useState<Record<string, { label: string; baselineFilled: string }>>({});
+  const priceDirty = useRef(false);
+  const lastTradeError = useRef<Error | null>(null);
+  const lastCapError = useRef<Error | null>(null);
   const lastTradeAction = useRef<{
     kind: ActionKind;
     orderId?: string;
@@ -190,12 +195,46 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
   // Reset per-market inputs on market switch
   useEffect(() => {
+    priceDirty.current = false;
     setPriceInput(market.defaultPrice);
     setCapInput('');
     setExpandedDecision(null);
     seenGuardNonce.current = null;
     pendingSince.current = null;
   }, [market.symbol, market.defaultPrice]);
+
+  // Auto-snap Limit Price to live Mark Price until the user manually edits it
+  const liveMark = markQuery.data?.lastPrice ?? 0;
+  useEffect(() => {
+    if (liveMark > 0 && !priceDirty.current) {
+      setPriceInput(String(Math.max(1, Math.round(liveMark))));
+    }
+  }, [liveMark, market.symbol]);
+
+  // Surface wallet/RPC errors clearly (never fail silently)
+  useEffect(() => {
+    const err = tradeWrite.error;
+    if (!err || lastTradeError.current === err) return;
+    lastTradeError.current = err;
+    if (/UserRejectedRequestError|user rejected|denied transaction/i.test(err.message)) {
+      toast('Transaction cancelled in wallet.');
+    } else {
+      const msg = ('shortMessage' in err && typeof err.shortMessage === 'string' ? err.shortMessage : err.message).split('\n')[0];
+      toast(`Unichain tx failed: ${msg}`, 'warn');
+    }
+  }, [tradeWrite.error, toast]);
+
+  useEffect(() => {
+    const err = capWrite.error;
+    if (!err || lastCapError.current === err) return;
+    lastCapError.current = err;
+    if (/UserRejectedRequestError|user rejected|denied transaction/i.test(err.message)) {
+      toast('Cap update cancelled in wallet.');
+    } else {
+      const msg = ('shortMessage' in err && typeof err.shortMessage === 'string' ? err.shortMessage : err.message).split('\n')[0];
+      toast(`Base tx failed: ${msg}`, 'warn');
+    }
+  }, [capWrite.error, toast]);
 
   // Clear pendingOrders lock once indexer reflects fill/cancel callback
   useEffect(() => {
@@ -485,7 +524,16 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const overLimitWithOpen = used > limit && open > 0n;
   const liveList = liveOrders.data?.items ?? [];
   const filteredDecisions = (decisionsApi.data?.items ?? []).filter((d) => decisionFilter === 'all' || d.type === decisionFilter);
-  const markPrice = markQuery.data?.lastPrice ?? 0;
+  const markPrice = liveMark;
+  const otherMarketsWithOpen = (allMarketsApi.data?.items ?? []).filter(
+    (m) => m.symbol !== market.symbol && m.liveOrders > 0,
+  );
+  const anyApiError =
+    liveOrders.isError ||
+    (bottomTab === 'history' && allOrders.isError) ||
+    ((bottomTab === 'decisions' || chartMode === 'exposure') && decisionsApi.isError) ||
+    (bottomTab === 'loops' && loopsApi.isError) ||
+    (bottomTab === 'caps' && limitsApi.isError);
 
   const chartTabs = (
     <div role="tablist" aria-label="Chart view" className="flex h-10 items-stretch gap-4">
@@ -519,7 +567,17 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
   return (
     <div className="mx-auto flex w-full max-w-[1580px] flex-1 flex-col gap-3 p-3 sm:p-4">
-      {liveOrders.isError ? <ApiDown retry={() => liveOrders.refetch()} /> : null}
+      {anyApiError ? (
+        <ApiDown
+          retry={() => {
+            liveOrders.refetch();
+            allOrders.refetch();
+            decisionsApi.refetch();
+            loopsApi.refetch();
+            limitsApi.refetch();
+          }}
+        />
+      ) : null}
       {paused ? (
         <Notice tone="warn">
           ExposureGuard is paused on Unichain Sepolia — new buy orders are blocked while Reactive callbacks and cancels remain active.
@@ -723,6 +781,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 symbol={market.symbol}
                 openOrders={liveList}
                 onSelectPrice={(p) => {
+                  priceDirty.current = true;
                   setPriceInput(p);
                   setRailMode('trade');
                   toast(`Limit price set to ${market.base} mark ($${p}).`);
@@ -734,6 +793,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 height={380}
                 leftSlot={chartTabs}
                 onPickPrice={(p) => {
+                  priceDirty.current = true;
                   setPriceInput(p);
                   setRailMode('trade');
                   toast(`Limit price filled from market depth ($${p}).`);
@@ -819,12 +879,25 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 ) : liveList.length === 0 ? (
                   <Empty
                     action={
-                      <Button variant="ghost" size="xs" onClick={() => setBottomTab('history')}>
-                        View Order History
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="ghost" size="xs" onClick={() => setBottomTab('history')}>
+                          View Order History
+                        </Button>
+                        {otherMarketsWithOpen.map((m) => (
+                          <Button
+                            key={m.symbol}
+                            variant="ghost"
+                            size="xs"
+                            className="border-accent/40 text-accent"
+                            onClick={() => setMarket(m.symbol as MarketSymbol)}
+                          >
+                            Switch to {m.symbol} ({m.liveOrders} open)
+                          </Button>
+                        ))}
+                      </div>
                     }
                   >
-                    No open bids on {market.symbol} right now. Use the <strong className="text-fg">Place Order</strong> panel on the right to send a bot bid.
+                    No open bids on {market.symbol} right now. Use the <strong className="text-fg">Place Order</strong> panel on the right to send a bot bid{otherMarketsWithOpen.length > 0 ? ', or switch to a market with live open bids below' : ''}.
                   </Empty>
                 ) : (
                   <table className="w-full min-w-[680px] text-[12px]">
@@ -1277,7 +1350,10 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                     {markPrice > 0 ? (
                       <button
                         type="button"
-                        onClick={() => setPriceInput(String(Math.max(1, Math.round(markPrice))))}
+                        onClick={() => {
+                          priceDirty.current = true;
+                          setPriceInput(String(Math.max(1, Math.round(markPrice))));
+                        }}
                         className="text-[11px] font-medium text-accent hover:underline"
                       >
                         Use Mark (${Math.round(markPrice).toLocaleString('en-US')})
@@ -1290,7 +1366,10 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       inputMode="numeric"
                       autoComplete="off"
                       value={priceInput}
-                      onChange={(e) => setPriceInput(e.target.value.trim())}
+                      onChange={(e) => {
+                        priceDirty.current = true;
+                        setPriceInput(e.target.value.trim());
+                      }}
                       className={cx(INPUT, 'num h-10 pr-12 text-right text-[14px] font-semibold')}
                     />
                     <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[11px] font-medium text-fg-3">USD</span>

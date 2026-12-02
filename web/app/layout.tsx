@@ -9,9 +9,9 @@ const sans = Host_Grotesk({ subsets: ['latin'], variable: '--font-text', display
 const numbers = Public_Sans({ subsets: ['latin'], variable: '--font-numbers', display: 'swap' });
 const mono = Geist_Mono({ subsets: ['latin'], weight: ['400', '500'], variable: '--font-figures', display: 'swap', preload: false });
 
-const description = 'One long limit shared by every Monday strategy, enforced on-chain through Reactive. Testnet pilot.';
+const description = 'One shared long exposure cap across every trading bot, enforced cross-chain through Reactive Network. Testnet pilot.';
 export const metadata: Metadata = {
-  title: { default: 'Monday Guard', template: '%s - Monday Guard' },
+  title: { default: 'reTrade · Cross-Chain Exposure Guard', template: '%s · reTrade' },
   description,
 };
 

@@ -155,7 +155,7 @@ function Detail({ d, close }: { d: Decision; close: () => void }) {
   const s = d.snapshot;
   const sized = d.type === 'reserved' || d.type === 'trimmed' || d.type === 'rejected';
   return (
-    <div className="fixed inset-x-0 bottom-14 z-40 max-h-[75dvh] lg:sticky lg:top-20 lg:bottom-auto lg:z-auto lg:max-h-none">
+    <div className="fixed inset-x-0 bottom-14 z-40 max-h-[75dvh] lg:sticky lg:top-[116px] lg:bottom-auto lg:z-auto lg:max-h-none">
       <Panel
         title={d.strategy ? STRATEGY_LABEL[d.strategy] : 'Limit Update'}
         aside={<Button variant="quiet" size="xs" aria-label="Close details" onClick={close}><X size={13} /></Button>}

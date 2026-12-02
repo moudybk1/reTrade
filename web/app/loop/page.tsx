@@ -193,7 +193,7 @@ export default function LoopPage() {
       </Panel>
 
       {/* Deployed Contracts */}
-      <Panel id="contracts" title="Deployed Contracts" className="scroll-mt-20">
+      <Panel id="contracts" title="Deployed Contracts" className="scroll-mt-32">
         <ul className="divide-y divide-line">
           {(Object.keys(CONTRACT_META) as (keyof typeof CONTRACT_META)[]).map((name) => {
             const chainId = CONTRACT_CHAIN[name];

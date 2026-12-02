@@ -51,7 +51,7 @@ const paged = (rows: Row[], limit: number, offset: number, map: (r: Row) => unkn
 function market(c: Context): { id: string; symbol: string } {
   const key = c.req.param('market') ?? '';
   const m = get('SELECT market_id AS id, symbol FROM markets WHERE symbol = ? OR market_id = ?', key, key.toLowerCase());
-  if (!m) throw new ApiError(404, 'market_not_found', `Unknown market: ${key}`);
+  if (!m || !ACTIVE_MARKET_IDS.has(String(m.id))) throw new ApiError(404, 'market_not_found', `Unknown market: ${key}`);
   return m as { id: string; symbol: string };
 }
 
@@ -315,7 +315,7 @@ app.get('/loops', (c) => {
   let marketId: string | null = null;
   if (marketKey) {
     const m = get('SELECT market_id AS id FROM markets WHERE symbol = ? OR market_id = ?', marketKey, marketKey.toLowerCase());
-    if (!m) throw new ApiError(404, 'market_not_found', `Unknown market: ${marketKey}`);
+    if (!m || !ACTIVE_MARKET_IDS.has(String(m.id))) throw new ApiError(404, 'market_not_found', `Unknown market: ${marketKey}`);
     marketId = String(m.id);
   }
   // Loops the guard settled itself (no callback tx) are bookkeeping, not evidence: left out unless asked for by id.

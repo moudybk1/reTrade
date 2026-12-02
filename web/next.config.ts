@@ -48,7 +48,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_REACTIVE: d?.contracts.reactive.address ?? '',
     NEXT_PUBLIC_TRADER: d?.trader ?? '',
     NEXT_PUBLIC_OPERATOR: d?.operator ?? '',
-    NEXT_PUBLIC_REPO_URL: pub('NEXT_PUBLIC_REPO_URL', ''),
+    NEXT_PUBLIC_REPO_URL: pub('NEXT_PUBLIC_REPO_URL', 'https://github.com/moudybk1/reTrade'),
   },
   // Same browser hardening as the Monday app. A script-src policy is not set yet: it needs
   // nonces for Next's inline bootstrap and a trial run with wallet extensions.

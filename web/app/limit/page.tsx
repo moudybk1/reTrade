@@ -46,6 +46,19 @@ export default function LimitPage() {
   const pendingFor = status === 'pending' ? Math.max(0, now - Number(regAt)) : null;
   const latest = history.data?.items[0];
 
+  const lastErr = useRef<Error | null>(null);
+  useEffect(() => {
+    const err = write.error;
+    if (!err || lastErr.current === err) return;
+    lastErr.current = err;
+    if (/UserRejectedRequestError|user rejected|denied transaction/i.test(err.message)) {
+      toast('Cap update cancelled in wallet.');
+    } else {
+      const msg = ('shortMessage' in err && typeof err.shortMessage === 'string' ? err.shortMessage : err.message).split('\n')[0];
+      toast(`Base tx failed: ${msg}`, 'warn');
+    }
+  }, [write.error, toast]);
+
   useEffect(() => {
     if (receipt.isSuccess && receipt.data?.status === 'success') toast('Limit confirmed on Base Sepolia. Waiting for Reactive callback.');
     else if (receipt.isError || receipt.data?.status === 'reverted') toast('Transaction failed. Your limit is unchanged.', 'warn');
