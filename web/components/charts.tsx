@@ -20,34 +20,55 @@ import { STRATEGY_LABEL, clock } from '@/lib/api';
 import type { Decision, Loop, OrderRow } from '@/lib/api';
 import { Button, Panel, Skeleton, Tag, cx } from './ui';
 
+/** Subscribes to Estuary Light/Dark theme toggles so TradingView charts re-theme live. */
+function useThemeRevision() {
+  const [rev, setRev] = useState(0);
+  useEffect(() => {
+    const onChange = () => setRev((r) => r + 1);
+    window.addEventListener('retrade-theme-change', onChange);
+    return () => window.removeEventListener('retrade-theme-change', onChange);
+  }, []);
+  return rev;
+}
+
 /**
- * Reads semantic CSS custom properties at mount time so swapping `:root` brand tokens
- * in `globals.css` automatically updates TradingView candlesticks, crosshairs, and lines.
+ * Reads semantic Estuary CSS custom properties at mount/theme-switch time so
+ * TradingView candlesticks, grid lines, crosshairs, and cap lines match the active theme.
  */
 function readThemePalette() {
   if (typeof window === 'undefined') {
     return {
-      canvas: '#0b0e14',
-      raised2: '#171e2b',
-      fg: '#f4f7fb',
-      fg2: '#9ba5b7',
-      accent: '#2dd4bf',
-      bid: '#10b981',
-      ask: '#f43f5e',
-      warn: '#f59e0b',
+      canvas: '#ffffff',
+      raised2: '#e6e0d4',
+      fg: '#20394b',
+      fg2: '#4a6274',
+      accent: '#007c76',
+      bid: '#007c76',
+      ask: '#d9683b',
+      warn: '#d9683b',
+      openBar: '#20394b',
+      capLine: '#d9683b',
+      chartGrid: 'rgba(32, 57, 75, 0.075)',
+      chartCrosshair: 'rgba(32, 57, 75, 0.34)',
+      chartBorder: 'rgba(32, 57, 75, 0.14)',
     };
   }
   const s = getComputedStyle(document.documentElement);
   const pick = (name: string, fallback: string) => s.getPropertyValue(name).trim() || fallback;
   return {
-    canvas: pick('--canvas', '#0b0e14'),
-    raised2: pick('--raised-2', '#171e2b'),
-    fg: pick('--fg', '#f4f7fb'),
-    fg2: pick('--fg-2', '#9ba5b7'),
-    accent: pick('--accent', '#2dd4bf'),
-    bid: pick('--bid', '#10b981'),
-    ask: pick('--ask', '#f43f5e'),
-    warn: pick('--warn', '#f59e0b'),
+    canvas: pick('--canvas', '#ffffff'),
+    raised2: pick('--raised-2', '#e6e0d4'),
+    fg: pick('--fg', '#20394b'),
+    fg2: pick('--fg-2', '#4a6274'),
+    accent: pick('--accent', '#007c76'),
+    bid: pick('--bid', '#007c76'),
+    ask: pick('--ask', '#d9683b'),
+    warn: pick('--warn', '#d9683b'),
+    openBar: pick('--open-bar', '#20394b'),
+    capLine: pick('--cap-line', '#d9683b'),
+    chartGrid: pick('--chart-grid', 'rgba(32, 57, 75, 0.075)'),
+    chartCrosshair: pick('--chart-crosshair', 'rgba(32, 57, 75, 0.34)'),
+    chartBorder: pick('--chart-border', 'rgba(32, 57, 75, 0.14)'),
   };
 }
 
@@ -56,34 +77,34 @@ function makeChartOptions(p: ReturnType<typeof readThemePalette>) {
     layout: {
       background: { type: ColorType.Solid, color: p.canvas },
       textColor: p.fg2,
-      fontFamily: 'var(--font-numbers), ui-sans-serif, system-ui, sans-serif',
+      fontFamily: 'var(--font-text), ui-sans-serif, system-ui, sans-serif',
       fontSize: 11,
       attributionLogo: false,
     },
     grid: {
-      vertLines: { color: 'rgba(255, 255, 255, 0.03)' },
-      horzLines: { color: 'rgba(255, 255, 255, 0.04)' },
+      vertLines: { color: p.chartGrid },
+      horzLines: { color: p.chartGrid },
     },
     crosshair: {
       mode: CrosshairMode.Normal,
       vertLine: {
-        color: 'rgba(255, 255, 255, 0.22)',
+        color: p.chartCrosshair,
         width: 1 as const,
         style: LineStyle.Dashed,
-        labelBackgroundColor: p.raised2,
+        labelBackgroundColor: p.fg,
       },
       horzLine: {
-        color: 'rgba(255, 255, 255, 0.22)',
+        color: p.chartCrosshair,
         width: 1 as const,
         style: LineStyle.Dashed,
-        labelBackgroundColor: p.raised2,
+        labelBackgroundColor: p.fg,
       },
     },
     rightPriceScale: {
-      borderColor: 'rgba(255, 255, 255, 0.07)',
+      borderColor: p.chartBorder,
     },
     timeScale: {
-      borderColor: 'rgba(255, 255, 255, 0.07)',
+      borderColor: p.chartBorder,
       timeVisible: true,
       secondsVisible: false,
     },
@@ -100,11 +121,11 @@ function withAlpha(hex: string, alpha: number): string {
       return `rgba(${r}, ${g}, ${b}, ${alpha})`;
     }
   }
-  return `rgba(45, 212, 191, ${alpha})`;
+  return `rgba(0, 124, 118, ${alpha})`;
 }
 
 // ============================================================================
-// 0. Crisp Inline SVG Sparkline (for Multi-Market Cards)
+// 0. Crisp Inline SVG Sparkline (Estuary Teal & Jingga Bakar)
 // ============================================================================
 
 export function MiniSparkline({
@@ -122,7 +143,7 @@ export function MiniSparkline({
 }) {
   const gradId = useId();
   if (values.length < 2) {
-    return <div className={cx('rounded bg-raised/50', className)} style={{ width, height }} aria-hidden />;
+    return <div className={cx('rounded bg-raised', className)} style={{ width, height }} aria-hidden />;
   }
 
   const min = Math.min(...values);
@@ -137,18 +158,18 @@ export function MiniSparkline({
 
   const lineD = `M${pts.join(' L')}`;
   const areaD = `${lineD} L${width},${height} L0,${height} Z`;
-  const stroke = positive ? 'var(--bid-fg)' : 'var(--ask-fg)';
+  const stroke = positive ? 'var(--bid)' : 'var(--ask)';
 
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={cx('overflow-visible', className)} aria-hidden>
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.24" />
           <stop offset="100%" stopColor={stroke} stopOpacity="0" />
         </linearGradient>
       </defs>
       <path d={areaD} fill={`url(#${gradId})`} />
-      <path d={lineD} fill="none" stroke={stroke} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={lineD} fill="none" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -184,6 +205,7 @@ export function LivePriceChart({
   height?: number;
   leftSlot?: ReactNode;
 }) {
+  const themeRev = useThemeRevision();
   const [interval, setInterval] = useState<(typeof INTERVALS)[number]>('15m');
   const [hovered, setHovered] = useState<Candle | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -256,7 +278,7 @@ export function LivePriceChart({
       volSeriesRef.current = null;
       orderLinesRef.current = [];
     };
-  }, [height]);
+  }, [height, themeRev]);
 
   useEffect(() => {
     const candles = q.data?.candles;
@@ -284,12 +306,12 @@ export function LivePriceChart({
       candles.map((c) => ({
         time: c.t as UTCTimestamp,
         value: c.v,
-        color: c.c >= c.o ? withAlpha(pal.bid, 0.22) : withAlpha(pal.ask, 0.22),
+        color: c.c >= c.o ? withAlpha(pal.bid, 0.24) : withAlpha(pal.ask, 0.24),
       })),
     );
 
     chart.timeScale().fitContent();
-  }, [q.data]);
+  }, [q.data, themeRev]);
 
   useEffect(() => {
     const cs = candleSeriesRef.current;
@@ -312,7 +334,7 @@ export function LivePriceChart({
       });
       orderLinesRef.current.push(line);
     }
-  }, [openOrders, q.data?.coin]);
+  }, [openOrders, q.data?.coin, themeRev]);
 
   const candles = q.data?.candles ?? [];
   const active = hovered ?? candles[candles.length - 1] ?? null;
@@ -322,7 +344,7 @@ export function LivePriceChart({
 
   const controls = (
     <div className="flex items-center gap-1.5">
-      <div role="tablist" aria-label="Chart timeframe" className="flex items-center gap-0.5 rounded-lg border border-line bg-void/75 p-0.5">
+      <div role="tablist" aria-label="Chart timeframe" className="flex items-center gap-0.5 rounded-lg border border-line bg-void p-0.5">
         {INTERVALS.map((iv) => (
           <button
             key={iv}
@@ -331,8 +353,8 @@ export function LivePriceChart({
             aria-selected={interval === iv}
             onClick={() => setInterval(iv)}
             className={cx(
-              'rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors',
-              interval === iv ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg-2',
+              'rounded-md px-2 py-0.5 text-[11px] font-bold transition-colors',
+              interval === iv ? 'bg-canvas text-fg shadow-xs' : 'text-fg-3 hover:text-fg-2',
             )}
           >
             {iv}
@@ -380,30 +402,30 @@ export function LivePriceChart({
   if (embedded) {
     return (
       <div className="flex flex-col bg-canvas">
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-void/30 px-3.5 py-1">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-raised/45 px-3.5 py-1">
           <div className="flex flex-wrap items-center gap-3">
             {leftSlot}
             {active ? (
               <span className="hidden items-center gap-2.5 border-l border-line pl-3 text-[11px] text-fg-3 md:inline-flex">
                 <span>
-                  O <span className="num font-medium text-fg-2">{fmtPrice(active.o)}</span>
+                  O <span className="num font-bold text-fg-2">{fmtPrice(active.o)}</span>
                 </span>
                 <span>
-                  H <span className="num font-medium text-fg-2">{fmtPrice(active.h)}</span>
+                  H <span className="num font-bold text-fg-2">{fmtPrice(active.h)}</span>
                 </span>
                 <span>
-                  L <span className="num font-medium text-fg-2">{fmtPrice(active.l)}</span>
+                  L <span className="num font-bold text-fg-2">{fmtPrice(active.l)}</span>
                 </span>
                 <span>
                   C{' '}
-                  <span className={cx('num font-semibold', active.c >= active.o ? 'text-bid-fg' : 'text-ask-fg')}>
+                  <span className={cx('num font-bold', active.c >= active.o ? 'text-bid-fg' : 'text-ask-fg')}>
                     {fmtPrice(active.c)}
                   </span>
                 </span>
               </span>
             ) : null}
             {openOrders.length > 0 ? (
-              <span className="hidden items-center gap-1.5 rounded-md border border-accent/25 bg-accent/8 px-2 py-0.5 text-[10.5px] font-medium text-accent 2xl:inline-flex">
+              <span className="hidden items-center gap-1.5 rounded-md border border-accent/25 bg-accent/8 px-2 py-0.5 text-[10.5px] font-bold text-bid-fg 2xl:inline-flex">
                 <span className="inline-block h-px w-2.5 border-t border-dashed border-accent" aria-hidden />
                 {openOrders.length} bid{openOrders.length === 1 ? '' : 's'} on chart
               </span>
@@ -420,10 +442,10 @@ export function LivePriceChart({
     <Panel
       title={
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-semibold text-fg">{symbol}</span>
-          {lastPrice > 0 ? <span className="num text-[14px] font-semibold text-fg">${fmtPrice(lastPrice)}</span> : null}
+          <span className="font-bold text-fg">{symbol}</span>
+          {lastPrice > 0 ? <span className="num text-[14px] font-bold text-fg">${fmtPrice(lastPrice)}</span> : null}
           {q.data ? (
-            <span className={cx('num text-[12px] font-medium', up ? 'text-bid-fg' : 'text-ask-fg')}>
+            <span className={cx('num text-[12px] font-bold', up ? 'text-bid-fg' : 'text-ask-fg')}>
               {up ? '+' : ''}
               {changePct.toFixed(2)}%
             </span>
@@ -439,7 +461,7 @@ export function LivePriceChart({
 }
 
 // ============================================================================
-// 2. On-Chain Exposure vs Shared Cap Chart (TradingView LWC Stepped Areas)
+// 2. On-Chain Exposure vs Shared Cap Chart (Estuary Teal · Ink · Jingga Bakar)
 // ============================================================================
 
 type TimelinePoint = {
@@ -471,6 +493,7 @@ export function ExposureTimelineChart({
   height?: number;
   leftSlot?: ReactNode;
 }) {
+  const themeRev = useThemeRevision();
   const [hovered, setHovered] = useState<TimelinePoint | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const pointByTimeRef = useRef<Map<number, TimelinePoint>>(new Map());
@@ -524,10 +547,10 @@ export function ExposureTimelineChart({
 
     const totalArea = chart.addSeries(AreaSeries, {
       lineType: LineType.WithSteps,
-      lineColor: pal.accent,
+      lineColor: pal.openBar,
       lineWidth: 2,
-      topColor: withAlpha(pal.accent, 0.28),
-      bottomColor: withAlpha(pal.accent, 0.02),
+      topColor: withAlpha(pal.openBar, 0.22),
+      bottomColor: withAlpha(pal.openBar, 0.02),
       priceLineVisible: false,
       lastValueVisible: false,
     });
@@ -536,7 +559,7 @@ export function ExposureTimelineChart({
       lineType: LineType.WithSteps,
       lineColor: pal.bid,
       lineWidth: 2,
-      topColor: withAlpha(pal.bid, 0.34),
+      topColor: withAlpha(pal.bid, 0.28),
       bottomColor: withAlpha(pal.bid, 0.04),
       priceLineVisible: false,
       lastValueVisible: false,
@@ -544,7 +567,7 @@ export function ExposureTimelineChart({
 
     const capLine = chart.addSeries(LineSeries, {
       lineType: LineType.WithSteps,
-      color: pal.fg,
+      color: pal.capLine,
       lineWidth: 2,
       lineStyle: LineStyle.Dashed,
       priceLineVisible: false,
@@ -573,13 +596,13 @@ export function ExposureTimelineChart({
       ro.disconnect();
       chart.remove();
     };
-  }, [points, height]);
+  }, [points, height, themeRev]);
 
   const active = hovered ?? points[points.length - 1] ?? null;
   const legend = (
     <div className="flex items-center gap-3 text-[11px]">
       <span className="flex items-center gap-1.5 text-fg-2">
-        <span className="h-0.5 w-3 border-t-2 border-dashed border-fg" />
+        <span className="h-0.5 w-3 border-t-2 border-dashed border-cap-line" />
         Max Cap
       </span>
       <span className="flex items-center gap-1.5 text-fg-2">
@@ -587,7 +610,7 @@ export function ExposureTimelineChart({
         Filled
       </span>
       <span className="flex items-center gap-1.5 text-fg-2">
-        <span className="size-2 rounded-[2px] bg-accent" />
+        <span className="size-2 rounded-[2px] bg-open-bar" />
         Open
       </span>
     </div>
@@ -600,8 +623,8 @@ export function ExposureTimelineChart({
       <div className="flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ height: height + 36 }}>
         <div className="grid w-full max-w-md grid-cols-4 gap-2 rounded-xl border border-line bg-raised/60 p-3">
           <div>
-            <span className="label block">Cap</span>
-            <strong className="num text-[16px] text-fg">{currentLimit}</strong>
+            <span className="label block">Max Cap</span>
+            <strong className="num text-[16px] text-ask-fg">{currentLimit}</strong>
           </div>
           <div>
             <span className="label block">Filled</span>
@@ -609,11 +632,11 @@ export function ExposureTimelineChart({
           </div>
           <div>
             <span className="label block">Open</span>
-            <strong className="num text-[16px] text-accent">{currentOpen}</strong>
+            <strong className="num text-[16px] text-fg">{currentOpen}</strong>
           </div>
           <div>
-            <span className="label block">Room</span>
-            <strong className="num text-[16px] text-fg">{roomNow}</strong>
+            <span className="label block">Capacity</span>
+            <strong className="num text-[16px] text-bid-fg">{roomNow}</strong>
           </div>
         </div>
         <p className="max-w-[42ch] text-[12.5px] text-fg-3">
@@ -622,7 +645,7 @@ export function ExposureTimelineChart({
       </div>
     ) : (
       <div className="flex flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-void/45 px-3.5 py-1.5 text-[12px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-void/55 px-3.5 py-1.5 text-[12px]">
           <span className="min-w-0 truncate text-fg-2">
             {active ? (
               <>
@@ -634,13 +657,13 @@ export function ExposureTimelineChart({
           {active ? (
             <span className="num flex shrink-0 items-center gap-3 text-[12px]">
               <span className="text-fg-3">
-                Cap <strong className="text-fg">{active.limit}</strong>
+                Cap <strong className="text-ask-fg">{active.limit}</strong>
               </span>
               <span className="text-fg-3">
                 Filled <strong className="text-bid-fg">{active.filled}</strong>
               </span>
               <span className="text-fg-3">
-                Open <strong className="text-accent">{active.open}</strong>
+                Open <strong className="text-fg">{active.open}</strong>
               </span>
             </span>
           ) : null}
@@ -652,7 +675,7 @@ export function ExposureTimelineChart({
   if (embedded) {
     return (
       <div className="flex flex-col bg-canvas">
-        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line bg-void/30 px-3.5 py-1">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line bg-raised/45 px-3.5 py-1">
           <div className="flex items-center gap-3">{leftSlot}</div>
           {legend}
         </div>
@@ -680,6 +703,7 @@ export function ExposureTimelineChart({
 type LatencyPoint = { time: number; loop: Loop };
 
 export function LatencyBarChart({ loops }: { loops: Loop[] }) {
+  const themeRev = useThemeRevision();
   const [hovered, setHovered] = useState<Loop | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const byTimeRef = useRef<Map<number, Loop>>(new Map());
@@ -728,13 +752,13 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
       points.map((p) => ({
         time: p.time as UTCTimestamp,
         value: Math.max(0.15, p.loop.latencySec ?? 0),
-        color: p.loop.kind === 'limit' ? pal.accent : p.loop.kind === 'fill' ? pal.bid : pal.fg2,
+        color: p.loop.kind === 'limit' ? pal.capLine : p.loop.kind === 'fill' ? pal.bid : pal.openBar,
       })),
     );
 
     hist.createPriceLine({
       price: medianSec,
-      color: pal.warn,
+      color: pal.capLine,
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,
@@ -760,7 +784,7 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
       ro.disconnect();
       chart.remove();
     };
-  }, [points, medianSec]);
+  }, [points, medianSec, themeRev]);
 
   const active = hovered ?? points[points.length - 1]?.loop ?? null;
 
@@ -771,7 +795,7 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
       aside={
         <div className="flex items-center gap-3 text-[11px]">
           <span className="flex items-center gap-1.5 text-fg-2">
-            <span className="size-2 rounded-[2px] bg-accent" />
+            <span className="size-2 rounded-[2px] bg-cap-line" />
             Limit
           </span>
           <span className="flex items-center gap-1.5 text-fg-2">
@@ -779,7 +803,7 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
             Fill
           </span>
           <span className="flex items-center gap-1.5 text-fg-2">
-            <span className="size-2 rounded-[2px] bg-fg-2" />
+            <span className="size-2 rounded-[2px] bg-open-bar" />
             Cancel
           </span>
         </div>
@@ -792,13 +816,13 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
         </div>
       ) : (
         <div className="flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-void/45 px-4 py-2 text-[12px] sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-void/55 px-4 py-2 text-[12px] sm:px-5">
             {active ? (
               <div className="flex items-center gap-2.5">
                 <span className="num text-fg-3">{clock(active.origin.timestamp)}</span>
-                <span className="font-semibold text-fg">{active.market ?? 'Market'}</span>
-                <Tag tone={active.kind === 'limit' ? 'accent' : active.kind === 'fill' ? 'bid' : 'neutral'}>{active.kind}</Tag>
-                <span className="num font-semibold text-bid-fg">{active.latencySec} s</span>
+                <span className="font-bold text-fg">{active.market ?? 'Market'}</span>
+                <Tag tone={active.kind === 'limit' ? 'warn' : active.kind === 'fill' ? 'bid' : 'neutral'}>{active.kind}</Tag>
+                <span className="num font-bold text-bid-fg">{active.latencySec} s</span>
               </div>
             ) : (
               <span />

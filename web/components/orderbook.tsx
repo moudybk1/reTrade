@@ -85,16 +85,16 @@ export function OrderBookColumn({
   return (
     <aside className="flex min-h-0 flex-col border-t border-line bg-canvas xl:border-t-0 xl:border-l">
       {/* Compact Header */}
-      <div className="flex min-h-11 flex-none items-center justify-between border-b border-line bg-void/30 px-3">
-        <div role="tablist" aria-label="Order book or bot split" className="flex h-full items-center gap-1 rounded-lg bg-void/70 p-0.5">
+      <div className="flex min-h-11 flex-none items-center justify-between border-b border-line bg-raised/45 px-3">
+        <div role="tablist" aria-label="Order book or bot split" className="flex items-center gap-1 rounded-lg border border-line bg-void p-0.5">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'book'}
             onClick={() => setTab('book')}
             className={cx(
-              'rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors',
-              tab === 'book' ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg-2',
+              'rounded-md px-2.5 py-1 text-[11.5px] font-bold transition-colors',
+              tab === 'book' ? 'bg-canvas text-fg shadow-xs' : 'text-fg-3 hover:text-fg-2',
             )}
           >
             Order Book
@@ -105,21 +105,21 @@ export function OrderBookColumn({
             aria-selected={tab === 'bots'}
             onClick={() => setTab('bots')}
             className={cx(
-              'rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors',
-              tab === 'bots' ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg-2',
+              'rounded-md px-2.5 py-1 text-[11.5px] font-bold transition-colors',
+              tab === 'bots' ? 'bg-canvas text-fg shadow-xs' : 'text-fg-3 hover:text-fg-2',
             )}
           >
             Bot Split
           </button>
         </div>
-        <span className="text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
+        <span className="text-[10px] font-bold tracking-wider text-fg-3 uppercase">
           {tab === 'book' ? 'Click Px' : 'Shared'}
         </span>
       </div>
 
       {tab === 'book' ? (
         <div className="flex flex-1 flex-col text-[11.5px]">
-          <div className="grid grid-cols-3 border-b border-line-subtle px-3 py-1.5 text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
+          <div className="grid grid-cols-3 border-b border-line-subtle px-3 py-1.5 text-[10px] font-bold tracking-wider text-fg-3 uppercase">
             <span>Price</span>
             <span className="text-right">Size</span>
             <span className="text-right">Total</span>
@@ -137,7 +137,7 @@ export function OrderBookColumn({
             </div>
           ) : (
             <div className="flex flex-1 flex-col justify-between">
-              {/* Asks */}
+              {/* Asks (Jingga Bakar) */}
               <div className="flex flex-col pt-1">
                 {asks.map((l) => {
                   const pct = Math.min(100, (l.total / maxDepth) * 100);
@@ -146,14 +146,14 @@ export function OrderBookColumn({
                       key={`a-${l.px}`}
                       type="button"
                       onClick={() => onPickPrice(String(Math.max(1, Math.round(l.px))))}
-                      className="relative grid grid-cols-3 px-3 py-[3.5px] text-left transition-colors hover:bg-raised-2/70"
+                      className="relative grid grid-cols-3 px-3 py-[3.5px] text-left transition-colors hover:bg-raised/80"
                     >
                       <span
                         className="pointer-events-none absolute inset-y-[1px] right-0 rounded-l-xs bg-ask/14 transition-[width] duration-300"
                         style={{ width: `${pct}%` }}
                         aria-hidden
                       />
-                      <span className="num relative font-medium text-ask-fg">{fmtPx(l.px)}</span>
+                      <span className="num relative font-bold text-ask-fg">{fmtPx(l.px)}</span>
                       <span className="num relative text-right text-fg-2">{fmtSz(l.sz)}</span>
                       <span className="num relative text-right text-fg-3">{fmtSz(l.total)}</span>
                     </button>
@@ -162,14 +162,14 @@ export function OrderBookColumn({
               </div>
 
               {/* Mid & Spread Pill */}
-              <div className="my-1 flex items-center justify-between border-y border-line bg-void/75 px-3 py-1.5">
+              <div className="my-1 flex items-center justify-between border-y border-line bg-void/85 px-3 py-1.5">
                 <span className="num text-[13px] font-bold text-fg">${q.data ? fmtPx(q.data.mid) : '—'}</span>
-                <span className="num rounded bg-raised px-1.5 py-0.5 text-[10px] font-medium text-fg-3">
+                <span className="num rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-fg-3">
                   Spread {q.data ? `${q.data.spreadPct.toFixed(3)}%` : '—'}
                 </span>
               </div>
 
-              {/* Bids */}
+              {/* Bids (Estuary Teal) */}
               <div className="flex flex-col pb-1.5">
                 {bids.map((l) => {
                   const pct = Math.min(100, (l.total / maxDepth) * 100);
@@ -179,15 +179,15 @@ export function OrderBookColumn({
                       key={`b-${l.px}`}
                       type="button"
                       onClick={() => onPickPrice(String(Math.max(1, Math.round(l.px))))}
-                      className="relative grid grid-cols-3 px-3 py-[3.5px] text-left transition-colors hover:bg-raised-2/70"
+                      className="relative grid grid-cols-3 px-3 py-[3.5px] text-left transition-colors hover:bg-raised/80"
                     >
                       <span
                         className="pointer-events-none absolute inset-y-[1px] right-0 rounded-l-xs bg-bid/14 transition-[width] duration-300"
                         style={{ width: `${pct}%` }}
                         aria-hidden
                       />
-                      <span className="num relative inline-flex items-center gap-1 font-medium text-bid-fg">
-                        {hasOwn ? <span className="size-1.5 rounded-full bg-accent" title="Active bot bid near this level" /> : null}
+                      <span className="num relative inline-flex items-center gap-1 font-bold text-bid-fg">
+                        {hasOwn ? <span className="size-1.5 rounded-full bg-cap-line" title="Active bot bid near this level" /> : null}
                         {fmtPx(l.px)}
                       </span>
                       <span className="num relative text-right text-fg-2">{fmtSz(l.sz)}</span>
@@ -216,30 +216,30 @@ export function OrderBookColumn({
                   onClick={() => onSelectStrategy?.(s.strategy)}
                   className={cx(
                     'flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-all',
-                    selected ? 'border-accent/45 bg-accent/8' : 'border-line bg-raised/55 hover:border-line-2 hover:bg-raised',
+                    selected ? 'border-accent/45 bg-accent/8' : 'border-line bg-void/65 hover:border-line-2 hover:bg-raised',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-fg">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-fg">
                       <Icon size={14} className={selected ? 'text-accent' : 'text-fg-3'} aria-hidden />
                       {STRATEGY_LABEL[s.strategy]}
                     </span>
                     <span className="num text-[11.5px] font-bold text-fg">{sf + so} qty</span>
                   </div>
                   <p className="text-[11px] text-fg-3">{STRATEGY_ROLE[s.strategy]}</p>
-                  <div className="flex h-1.5 overflow-hidden rounded-full bg-void ring-1 ring-line">
+                  <div className="flex h-1.5 overflow-hidden rounded-full bg-raised ring-1 ring-line">
                     <div className="bg-bid transition-all duration-300" style={{ width: `${fPct}%` }} />
-                    <div className="bg-accent transition-all duration-300" style={{ width: `${oPct}%` }} />
+                    <div className="bg-open-bar transition-all duration-300" style={{ width: `${oPct}%` }} />
                   </div>
                   <div className="num flex items-center justify-between text-[10.5px]">
-                    <span className="text-bid-fg">{s.filled} filled</span>
-                    <span className="text-accent">{s.open} open</span>
+                    <span className="font-bold text-bid-fg">{s.filled} filled</span>
+                    <span className="font-bold text-fg">{s.open} open</span>
                   </div>
                 </button>
               );
             })}
           </div>
-          <p className="rounded-lg border border-line-subtle bg-void/50 px-2.5 py-2 text-[10.5px] leading-relaxed text-fg-3">
+          <p className="rounded-lg border border-line-subtle bg-void/60 px-2.5 py-2 text-[10.5px] leading-relaxed text-fg-3">
             Click any bot card above to simulate orders under its strategy ID.
           </p>
         </div>
@@ -248,7 +248,7 @@ export function OrderBookColumn({
   );
 }
 
-/** Full-width side-by-side L2 Depth Deck inside Chart Tabs (ideal for deep inspection & smaller viewports). */
+/** Full-width side-by-side L2 Depth Deck inside Chart Tabs. */
 export function OrderBookDeck({
   coin,
   leftSlot,
@@ -276,7 +276,7 @@ export function OrderBookDeck({
 
   return (
     <div className="flex flex-col bg-canvas">
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line bg-void/30 px-3.5 py-1">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line bg-raised/45 px-3.5 py-1">
         <div className="flex items-center gap-3">{leftSlot}</div>
         <div className="flex items-center gap-3 text-[11px] text-fg-3">
           {q.data ? (
@@ -310,7 +310,7 @@ export function OrderBookDeck({
           <div className="grid flex-1 grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
             {/* Bids */}
             <div className="flex flex-col">
-              <div className="grid grid-cols-3 border-b border-line bg-void/40 px-4 py-2 text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
+              <div className="grid grid-cols-3 border-b border-line bg-void/55 px-4 py-2 text-[10px] font-bold tracking-wider text-fg-3 uppercase">
                 <span>Total ({coin})</span>
                 <span className="text-right">Size</span>
                 <span className="text-right text-bid-fg">Bid Price</span>
@@ -323,12 +323,12 @@ export function OrderBookDeck({
                       key={`b-${l.px}`}
                       type="button"
                       onClick={() => onPickPrice(String(Math.max(1, Math.round(l.px))))}
-                      className="relative grid grid-cols-3 px-4 py-2 text-left text-[12px] transition-colors hover:bg-raised-2/60"
+                      className="relative grid grid-cols-3 px-4 py-2 text-left text-[12px] transition-colors hover:bg-raised/80"
                     >
                       <span className="pointer-events-none absolute inset-y-0 right-0 bg-bid/12" style={{ width: `${pct}%` }} aria-hidden />
                       <span className="num relative text-fg-3">{fmtSz(l.total)}</span>
                       <span className="num relative text-right text-fg-2">{fmtSz(l.sz)}</span>
-                      <span className="num relative text-right font-semibold text-bid-fg">${fmtPx(l.px)}</span>
+                      <span className="num relative text-right font-bold text-bid-fg">${fmtPx(l.px)}</span>
                     </button>
                   );
                 })}
@@ -337,7 +337,7 @@ export function OrderBookDeck({
 
             {/* Asks */}
             <div className="flex flex-col">
-              <div className="grid grid-cols-3 border-b border-line bg-void/40 px-4 py-2 text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
+              <div className="grid grid-cols-3 border-b border-line bg-void/55 px-4 py-2 text-[10px] font-bold tracking-wider text-fg-3 uppercase">
                 <span className="text-ask-fg">Ask Price</span>
                 <span className="text-right">Size</span>
                 <span className="text-right">Total ({coin})</span>
@@ -350,10 +350,10 @@ export function OrderBookDeck({
                       key={`a-${l.px}`}
                       type="button"
                       onClick={() => onPickPrice(String(Math.max(1, Math.round(l.px))))}
-                      className="relative grid grid-cols-3 px-4 py-2 text-left text-[12px] transition-colors hover:bg-raised-2/60"
+                      className="relative grid grid-cols-3 px-4 py-2 text-left text-[12px] transition-colors hover:bg-raised/80"
                     >
                       <span className="pointer-events-none absolute inset-y-0 left-0 bg-ask/12" style={{ width: `${pct}%` }} aria-hidden />
-                      <span className="num relative font-semibold text-ask-fg">${fmtPx(l.px)}</span>
+                      <span className="num relative font-bold text-ask-fg">${fmtPx(l.px)}</span>
                       <span className="num relative text-right text-fg-2">{fmtSz(l.sz)}</span>
                       <span className="num relative text-right text-fg-3">{fmtSz(l.total)}</span>
                     </button>

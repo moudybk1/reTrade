@@ -127,20 +127,20 @@ export default function LoopPage() {
           </div>
 
           <div className="grid items-center gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
-            {/* Node 1: Origin */}
+            {/* Node 1: Origin (Jingga Bakar Cap Governance) */}
             <div
               className={cx(
                 'rounded-xl border p-4 transition-all',
                 kind === '' || kind === 'limit'
-                  ? 'border-accent/40 bg-accent/6'
+                  ? 'border-cap-line/45 bg-cap-line/6'
                   : 'border-line bg-raised/45 opacity-60',
               )}
             >
               <div className="flex items-center justify-between gap-2">
-                <Tag tone="accent">1 · Risk Origin</Tag>
+                <Tag tone="warn">1 · Risk Origin</Tag>
                 <span className="font-mono text-[11px] text-fg-3">Chain {BASE}</span>
               </div>
-              <h3 className="mt-2.5 text-[15px] font-bold text-fg">Base Sepolia</h3>
+              <h3 className="font-display mt-2.5 text-[16px] font-bold text-fg">Base Sepolia</h3>
               <p className="mt-1 text-[12px] leading-relaxed text-fg-3">
                 Trader calls <code className="font-mono text-fg-2">LimitRegistry.setLimit()</code> to govern shared max long exposure.
               </p>
@@ -148,14 +148,14 @@ export default function LoopPage() {
 
             {/* Connector 1 */}
             <div className="hidden flex-col items-center gap-1 px-1 lg:flex" aria-hidden>
-              <span className="text-[10px] font-semibold tracking-wider text-accent uppercase">Event Logs</span>
-              <svg width="58" height="12" viewBox="0 0 58 12" className="text-accent">
+              <span className="text-[10px] font-bold tracking-wider text-ask-fg uppercase">Event Logs</span>
+              <svg width="58" height="12" viewBox="0 0 58 12" className="text-cap-line">
                 <line x1="0" y1="6" x2="50" y2="6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 4" className="flow-line" />
                 <polygon points="50,2 58,6 50,10" fill="currentColor" />
               </svg>
             </div>
 
-            {/* Node 2: Reactive Lasna */}
+            {/* Node 2: Reactive Lasna (Estuary Teal Autonomous Relay) */}
             <div className="rounded-xl border border-bid/40 bg-bid/6 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Tag tone="bid">
@@ -164,7 +164,7 @@ export default function LoopPage() {
                 </Tag>
                 <span className="font-mono text-[11px] text-fg-3">Chain {LASNA}</span>
               </div>
-              <h3 className="mt-2.5 text-[15px] font-bold text-fg">Reactive Lasna</h3>
+              <h3 className="font-display mt-2.5 text-[16px] font-bold text-fg">Reactive Lasna</h3>
               <p className="mt-1 text-[12px] leading-relaxed text-fg-3">
                 <code className="font-mono text-fg-2">ExposureReactive</code> watches Base &amp; Venue events and triggers callbacks in ~2 s.
               </p>
@@ -172,15 +172,15 @@ export default function LoopPage() {
 
             {/* Connector 2 */}
             <div className="hidden flex-col items-center gap-1 px-1 lg:flex" aria-hidden>
-              <span className="text-[10px] font-semibold tracking-wider text-bid-fg uppercase">Callback</span>
-              <svg width="58" height="12" viewBox="0 0 58 12" className="text-bid-fg">
+              <span className="text-[10px] font-bold tracking-wider text-bid-fg uppercase">Callback</span>
+              <svg width="58" height="12" viewBox="0 0 58 12" className="text-bid">
                 <line x1="0" y1="6" x2="50" y2="6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 4" className="flow-line" />
                 <polygon points="50,2 58,6 50,10" fill="currentColor" />
               </svg>
             </div>
 
-            {/* Node 3: Unichain Sepolia */}
-            <div className="rounded-xl border border-line-2 bg-raised/70 p-4">
+            {/* Node 3: Unichain Sepolia (Biru Tinta Enforcement) */}
+            <div className="rounded-xl border border-line-2 bg-raised/55 p-4">
               <div className="flex items-center justify-between gap-2">
                 <Tag tone="solid">
                   <ShieldCheck size={11} weight="bold" aria-hidden />
@@ -188,7 +188,7 @@ export default function LoopPage() {
                 </Tag>
                 <span className="font-mono text-[11px] text-fg-3">Chain {UNICHAIN}</span>
               </div>
-              <h3 className="mt-2.5 text-[15px] font-bold text-fg">Unichain Sepolia</h3>
+              <h3 className="font-display mt-2.5 text-[16px] font-bold text-fg">Unichain Sepolia</h3>
               <p className="mt-1 text-[12px] leading-relaxed text-fg-3">
                 <code className="font-mono text-fg-2">ExposureGuard</code> enforces <code className="font-mono text-fg-2">filled + open ≤ cap</code> &amp; trims/cancels bids on <code className="font-mono text-fg-2">DemoVenue</code>.
               </p>

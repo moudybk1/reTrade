@@ -32,7 +32,7 @@ const STAT_TONE = {
   default: 'text-fg',
   bid: 'text-bid-fg',
   accent: 'text-accent',
-  warn: 'text-warn',
+  warn: 'text-ask-fg',
   ask: 'text-ask-fg',
 } as const;
 
@@ -58,7 +58,7 @@ export function Stat({
         <Num
           value={value}
           className={cx(
-            'font-semibold tracking-[-0.025em]',
+            'font-bold tracking-[-0.025em]',
             size === 'lg' ? 'text-[32px] leading-9 sm:text-[36px]' : 'text-[24px] leading-7 sm:text-[26px]',
             STAT_TONE[tone],
           )}
@@ -71,9 +71,11 @@ export function Stat({
 }
 
 /**
- * Interactive Multi-Segment Shared Exposure Gauge:
- * - Filled (emerald) + Open Bids (accent) against Max Cap marker.
- * - Supports live ghost preview for incoming order (`previewOrderQty`) AND proposed cap (`proposedLimit`).
+ * Estuary Shared Exposure Gauge ("Dua arus, satu batas"):
+ * - Filled exposure:     Estuary Teal (#007C76)
+ * - Open resting bids:   Biru Tinta (#20394B)
+ * - Max Cap limit bar:   Jingga Bakar (#D9683B)
+ * Supports real-time ghost preview for incoming order size AND proposed cap changes.
  */
 export function ExposureBar({
   limit,
@@ -98,7 +100,12 @@ export function ExposureBar({
   const previewAccepted = limit > 0 ? Math.min(incoming, room) : 0;
   const previewTrimmed = limit > 0 ? Math.max(0, incoming - room) : incoming;
 
-  const scale = Math.max(limit, used + (previewTrimmed > 0 ? Math.min(previewTrimmed, Math.max(15, limit * 0.2)) : previewAccepted), proposedLimit ?? 0, 1);
+  const scale = Math.max(
+    limit,
+    used + (previewTrimmed > 0 ? Math.min(previewTrimmed, Math.max(15, limit * 0.2)) : previewAccepted),
+    proposedLimit ?? 0,
+    1,
+  );
   const pct = (n: number) => `${Math.min(100, Math.max(0, (n / scale) * 100))}%`;
 
   const filledIn = limit > 0 ? Math.min(filled, limit) : filled;
@@ -113,51 +120,51 @@ export function ExposureBar({
         aria-label={`Filled ${filled}, open ${open}, limit ${limit} contracts${over ? `, ${over} above the limit` : ''}`}
         className={cx('relative', compact ? 'h-2.5' : 'h-4')}
       >
-        <div className="flex h-full overflow-hidden rounded-full bg-void/90 ring-1 ring-line-2/70 shadow-[inset_0_1px_2px_rgb(0_0_0/0.6)]">
-          {/* 1. Filled exposure */}
+        <div className="flex h-full overflow-hidden rounded-full bg-raised ring-1 ring-line-2/70 shadow-(--shadow-inset)">
+          {/* 1. Filled exposure (Estuary Teal) */}
           <div
             className="bg-bid transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{ width: pct(filledIn) }}
           />
-          {/* 2. Live open bids */}
+          {/* 2. Live open bids (Biru Tinta) */}
           <div
-            className="bg-accent transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            className="bg-open-bar transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
             style={{ width: pct(openIn) }}
           />
           {/* 3. Live ghost preview of accepted portion of incoming order */}
           {previewAccepted > 0 ? (
             <div
               title={`Preview +${previewAccepted} accepted`}
-              className="bg-bid/35 ring-1 ring-inset ring-bid/60 transition-[width] duration-200"
+              className="bg-bid/25 ring-1 ring-inset ring-bid/60 transition-[width] duration-200"
               style={{
                 width: pct(previewAccepted),
                 backgroundImage:
-                  'repeating-linear-gradient(-45deg, transparent, transparent 4px, rgb(52 211 153 / 0.28) 4px, rgb(52 211 153 / 0.28) 8px)',
+                  'repeating-linear-gradient(-45deg, transparent, transparent 4px, color-mix(in oklab, var(--bid) 32%, transparent) 4px, color-mix(in oklab, var(--bid) 32%, transparent) 8px)',
               }}
             />
           ) : null}
-          {/* 4. Over-cap or Auto-Trimmed overflow */}
+          {/* 4. Over-cap or Auto-Trimmed overflow (Jingga Bakar) */}
           {over > 0 ? (
             <div className="bg-ask transition-[width] duration-300" style={{ width: pct(over) }} />
           ) : previewTrimmed > 0 && limit > 0 ? (
             <div
               title={`${previewTrimmed} will be auto-trimmed by ExposureGuard`}
-              className="bg-warn/35 transition-[width] duration-200"
+              className="bg-ask/25 transition-[width] duration-200"
               style={{
                 width: pct(Math.min(previewTrimmed, Math.max(15, limit * 0.2))),
                 backgroundImage:
-                  'repeating-linear-gradient(-45deg, transparent, transparent 4px, rgb(245 158 11 / 0.35) 4px, rgb(245 158 11 / 0.35) 8px)',
+                  'repeating-linear-gradient(-45deg, transparent, transparent 4px, color-mix(in oklab, var(--ask) 38%, transparent) 4px, color-mix(in oklab, var(--ask) 38%, transparent) 8px)',
               }}
             />
           ) : null}
         </div>
 
-        {/* Active Cap Marker */}
+        {/* Active Cap Marker — Jingga Bakar ("Garis di tengah") */}
         {limit > 0 ? (
           <div
             title={`Active Max Cap: ${limit}`}
-            className="pointer-events-none absolute -inset-y-1 w-[2px] rounded-full bg-fg shadow-[0_0_10px_rgb(255_255_255/0.75)] transition-[left] duration-300"
-            style={{ left: `calc(${pct(limit)} - 1px)` }}
+            className="pointer-events-none absolute -inset-y-1 w-[3px] rounded-full bg-cap-line ring-2 ring-canvas transition-[left] duration-300"
+            style={{ left: `calc(${pct(limit)} - 1.5px)` }}
           />
         ) : null}
 
@@ -165,7 +172,7 @@ export function ExposureBar({
         {proposedLimit != null && proposedLimit !== limit ? (
           <div
             title={`Proposed Cap: ${proposedLimit}`}
-            className="pointer-events-none absolute -inset-y-1.5 w-0.5 border-l-2 border-dashed border-warn transition-[left] duration-200"
+            className="pointer-events-none absolute -inset-y-1.5 w-0.5 border-l-2 border-dashed border-fg transition-[left] duration-200"
             style={{ left: `calc(${pct(proposedLimit)} - 1px)` }}
           />
         ) : null}
@@ -174,18 +181,23 @@ export function ExposureBar({
       {!compact ? (
         <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px]">
           <Legend color="bg-bid" label="Filled" value={filled} />
-          <Legend color="bg-accent" label="Open Bids" value={open} />
-          {previewAccepted > 0 ? <Legend color="bg-bid/50 ring-1 ring-bid" label="Order Preview" value={`+${previewAccepted}`} /> : null}
-          {previewTrimmed > 0 && limit > 0 ? <Legend color="bg-warn" label="Auto-Trim" value={previewTrimmed} /> : null}
+          <Legend color="bg-open-bar" label="Open Bids" value={open} />
+          <Legend color="bg-cap-line" label="Max Cap" value={limit} />
+          {previewAccepted > 0 ? (
+            <Legend color="bg-bid/40 ring-1 ring-bid" label="Order Preview" value={`+${previewAccepted}`} />
+          ) : null}
+          {previewTrimmed > 0 && limit > 0 ? <Legend color="bg-ask" label="Auto-Trim" value={previewTrimmed} /> : null}
           {over > 0 ? <Legend color="bg-ask" label="Over Cap" value={over} /> : null}
-          {proposedLimit != null && proposedLimit !== limit ? <Legend color="bg-warn" label="Target Cap" value={proposedLimit} /> : null}
-          <span className="num ml-auto text-[11.5px] font-medium text-fg-2">
+          {proposedLimit != null && proposedLimit !== limit ? (
+            <Legend color="bg-fg" label="Target Cap" value={proposedLimit} />
+          ) : null}
+          <span className="num ml-auto text-[11.5px] font-bold text-fg-2">
             {limit > 0 ? (
               <>
                 <strong className="text-fg">{utilPct}%</strong> utilized ({used}/{limit})
               </>
             ) : (
-              <span className="text-warn">Cap unset · Fail-closed</span>
+              <span className="text-ask-fg">Cap unset · Fail-closed</span>
             )}
           </span>
         </div>
@@ -199,7 +211,7 @@ function Legend({ color, label, value }: { color: string; label: string; value: 
     <span className="inline-flex items-center gap-1.5 text-fg-3">
       <span className={cx('size-2 rounded-[3px]', color)} aria-hidden />
       <span>{label}</span>
-      <strong className="num font-semibold text-fg-2">{value}</strong>
+      <strong className="num font-bold text-fg">{value}</strong>
     </span>
   );
 }
@@ -242,7 +254,7 @@ export function TxLink({ chainId, hash, tag, copy }: { chainId: number; hash: st
           target="_blank"
           rel="noopener noreferrer"
           title={`${hash} on ${CHAIN[chainId].name}`}
-          className="inline-flex items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 transition-colors duration-150 hover:border-line-2 hover:bg-raised-2 hover:text-fg"
+          className="inline-flex items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 transition-colors duration-150 hover:border-line-2 hover:bg-raised hover:text-fg"
         >
           {text}
           <ArrowUpRight size={11} className="text-fg-3" aria-hidden />
@@ -268,16 +280,16 @@ export function LoopStepper({ steps }: { steps: Step[] }) {
             <span
               className={cx(
                 'absolute top-6 bottom-0 left-[11px] w-px transition-colors duration-300',
-                s.state === 'done' ? 'bg-bid/55' : s.state === 'running' ? 'bg-warn/50' : 'bg-line-2',
+                s.state === 'done' ? 'bg-bid/55' : s.state === 'running' ? 'bg-warn/55' : 'bg-line-2',
               )}
               aria-hidden
             />
           ) : null}
           <span
             className={cx(
-              'mt-0.5 flex size-6 flex-none items-center justify-center rounded-full border text-[11px] font-semibold transition-all duration-300',
-              s.state === 'done' && 'border-bid/60 bg-bid/15 text-bid-fg shadow-[0_0_12px_rgb(16_185_129/0.2)]',
-              s.state === 'running' && 'border-warn/70 bg-warn/15 text-warn shadow-[0_0_12px_rgb(245_158_11/0.25)]',
+              'mt-0.5 flex size-6 flex-none items-center justify-center rounded-full border text-[11px] font-bold transition-all duration-300',
+              s.state === 'done' && 'border-bid/55 bg-bid/12 text-bid-fg',
+              s.state === 'running' && 'border-warn/65 bg-warn/14 text-ask-fg',
               s.state === 'todo' && 'border-line-2 bg-raised text-fg-3',
             )}
           >
@@ -289,8 +301,8 @@ export function LoopStepper({ steps }: { steps: Step[] }) {
           </span>
           <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-[12.5px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-semibold text-fg">{s.title}</span>
-              <span className="rounded-md border border-line bg-raised px-1.5 py-0.5 text-[10px] font-medium text-fg-3">
+              <span className="font-bold text-fg">{s.title}</span>
+              <span className="rounded-md border border-line bg-raised px-1.5 py-0.5 text-[10px] font-bold text-fg-3">
                 {CHAIN[s.chainId].name}
               </span>
             </div>
@@ -299,7 +311,7 @@ export function LoopStepper({ steps }: { steps: Step[] }) {
               {s.hash ? (
                 <TxLink chainId={s.chainId} hash={s.hash} copy />
               ) : (
-                <span className={cx('text-[11.5px]', s.state === 'running' ? 'font-medium text-warn' : 'text-fg-3')}>
+                <span className={cx('text-[11.5px]', s.state === 'running' ? 'font-bold text-ask-fg' : 'text-fg-3')}>
                   {s.state === 'running' ? 'Awaiting block confirmation…' : 'Idle'}
                 </span>
               )}
@@ -330,19 +342,19 @@ export function LimitStatus({ status, seconds }: { status: 'unset' | 'pending' |
   }
   return (
     <Tag tone="bid" className="gap-1.5 normal-case">
-      <span className="size-1.5 rounded-full bg-bid-fg" aria-hidden />
+      <span className="size-1.5 rounded-full bg-bid" aria-hidden />
       Enforced{seconds != null ? <span className="num">· ~{seconds}s</span> : null}
     </Tag>
   );
 }
 
 const DECISION_TONE = {
-  trimmed: 'accent',
+  trimmed: 'warn',
   rejected: 'ask',
   reserved: 'bid',
   released: 'neutral',
   fill: 'bid',
-  limit: 'accent',
+  limit: 'solid',
 } as const;
 
 const DECISION_WORD = {
@@ -373,7 +385,7 @@ export function Empty({
         <Tray size={18} aria-hidden />
       </span>
       <div className="flex max-w-[44ch] flex-col gap-1">
-        {title ? <p className="text-[13.5px] font-semibold text-fg">{title}</p> : null}
+        {title ? <p className="font-display text-[14px] font-bold text-fg">{title}</p> : null}
         <p className="text-[12.5px] leading-relaxed text-fg-3">{children}</p>
       </div>
       {action ? <div className="mt-1 flex flex-wrap items-center justify-center gap-2">{action}</div> : null}
@@ -385,13 +397,13 @@ export function ApiDown({ retry }: { retry: () => void }) {
   return (
     <div
       role="status"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-2 bg-raised/90 px-3.5 py-2 text-[12px] text-fg-2"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-2 bg-canvas px-3.5 py-2 text-[12px] text-fg-2 shadow-(--shadow-panel)"
     >
       <div className="flex items-center gap-2">
-        <WarningCircle size={15} className="shrink-0 text-warn" aria-hidden />
+        <WarningCircle size={15} className="shrink-0 text-ask-fg" aria-hidden />
         <span>
-          <strong className="font-medium text-fg">Indexer offline:</strong> Historical event tables require{' '}
-          <code className="rounded bg-void px-1.5 py-0.5 font-mono text-[11px] text-accent">npm run indexer</code>. Live on-chain RPC reads &amp; trading remain active.
+          <strong className="font-bold text-fg">Indexer offline:</strong> Historical tables require{' '}
+          <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-fg">npm run indexer</code>. Live on-chain RPC reads &amp; trading remain active.
         </span>
       </div>
       <Button variant="ghost" size="xs" onClick={retry}>
@@ -428,14 +440,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             key={t.id}
             role={t.tone === 'warn' ? 'alert' : 'status'}
             className={cx(
-              'rise pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-canvas/95 p-3.5 text-[12.5px] leading-snug backdrop-blur-xl shadow-[0_22px_48px_-14px_rgb(0_0_0/0.9)]',
-              t.tone === 'warn' ? 'border-warn/45 text-warn' : 'border-accent/35 text-fg',
+              'rise pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-canvas/96 p-3.5 text-[12.5px] leading-snug backdrop-blur-xl shadow-(--shadow-elevated)',
+              t.tone === 'warn' ? 'border-warn/50 text-ask-fg' : 'border-accent/40 text-fg',
             )}
           >
             {t.tone === 'warn' ? (
-              <WarningCircle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+              <WarningCircle size={16} className="mt-0.5 shrink-0 text-ask-fg" aria-hidden />
             ) : (
-              <CheckCircle size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+              <CheckCircle size={16} className="mt-0.5 shrink-0 text-bid-fg" aria-hidden />
             )}
             <span className="min-w-0 flex-1">{t.text}</span>
             <button

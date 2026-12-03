@@ -1,39 +1,101 @@
 /* ==========================================================================
-   reTrade — Institutional Cross-Chain Risk & Perpetual Terminal Design System
-   NOTE: Centralized Brand & Palette Tokens live in :root below so swapping
-   to a new brand color palette updates every panel, badge, button, and chart.
+   reTrade · Estuary Brand Design System
+   Official Palette:
+     Biru Tinta (Ink Navy)      #20394B
+     Estuary Teal               #007C76
+     Jingga Bakar (Terracotta)  #D9683B
+   Typography:
+     Display & Headings         Inika
+     UI & Tabular Figures       Oxygen
+     Hashes & Addresses         Geist Mono
    ========================================================================== */
 @import "tailwindcss";
 
 :root,
+[data-theme="light"] {
+  /* --- Estuary Editorial Light Surfaces (Warm Ivory Paper) --- */
+  --void: #f7f4ee;
+  --canvas: #ffffff;
+  --raised: #f0ece3;
+  --raised-2: #e6e0d4;
+  --raised-3: #d8d0c1;
+
+  /* --- Structural Hairlines (Tinted with Biru Tinta #20394B) --- */
+  --line-subtle: rgb(32 57 75 / 0.075);
+  --line: rgb(32 57 75 / 0.13);
+  --line-2: rgb(32 57 75 / 0.23);
+  --specular: rgb(255 255 255 / 0.9);
+
+  /* --- Estuary Ink Typography Scale --- */
+  --fg: #20394b;
+  --fg-2: #4a6274;
+  --fg-3: #718696;
+
+  /* --- Estuary Brand & Trading Semantics --- */
+  --accent: #007c76;
+  --accent-fg: #ffffff;
+  --bid: #007c76;
+  --bid-fg: #006661;
+  --bid-ink: #ffffff;
+  --ask: #d9683b;
+  --ask-deep: #b84f26;
+  --ask-fg: #bf5228;
+  --warn: #d9683b;
+  --open-bar: #20394b;
+  --cap-line: #d9683b;
+
+  /* --- Chart & Elevation Tokens --- */
+  --chart-grid: rgba(32, 57, 75, 0.075);
+  --chart-crosshair: rgba(32, 57, 75, 0.34);
+  --chart-border: rgba(32, 57, 75, 0.14);
+  --shadow-panel: 0 10px 26px -18px rgb(32 57 75 / 0.18), 0 1px 2px rgb(32 57 75 / 0.05);
+  --shadow-elevated: 0 22px 46px -16px rgb(32 57 75 / 0.22), 0 2px 8px rgb(32 57 75 / 0.06);
+  --shadow-inset: inset 0 1px 2px rgb(32 57 75 / 0.08);
+  --bezel-bg: rgb(32 57 75 / 0.035);
+
+  color-scheme: light;
+}
+
 [data-theme="dark"] {
-  /* --- Surface Hierarchy (Cool Obsidian / Machined Slate) --- */
-  --void: #06080c;
-  --canvas: #0b0e14;
-  --raised: #111620;
-  --raised-2: #171e2b;
-  --raised-3: #1f293a;
+  /* --- Estuary Dark Ink Surfaces (Derived from Biru Tinta #20394B) --- */
+  --void: #0c1720;
+  --canvas: #12222f;
+  --raised: #182d3d;
+  --raised-2: #20394b;
+  --raised-3: #2a495f;
 
-  /* --- Structural Hairlines & Refraction --- */
-  --line-subtle: rgb(255 255 255 / 0.05);
-  --line: rgb(255 255 255 / 0.085);
-  --line-2: rgb(255 255 255 / 0.16);
-  --specular: rgb(255 255 255 / 0.055);
+  /* --- Structural Hairlines --- */
+  --line-subtle: rgb(247 244 238 / 0.06);
+  --line: rgb(247 244 238 / 0.11);
+  --line-2: rgb(247 244 238 / 0.19);
+  --specular: rgb(255 255 255 / 0.06);
 
-  /* --- Typography Ink Scale --- */
-  --fg: #f4f7fb;
-  --fg-2: #9ba5b7;
-  --fg-3: #647084;
+  /* --- Warm Ivory Ink Scale --- */
+  --fg: #f7f4ee;
+  --fg-2: #b4c3cf;
+  --fg-3: #7d95a6;
 
-  /* --- Brand & Trading Semantic Palette (Ready for Custom Brand Swap) --- */
-  --accent: #2dd4bf;
-  --accent-fg: #031714;
-  --bid: #10b981;
-  --bid-fg: #34d399;
-  --ask: #f43f5e;
-  --ask-deep: #be123c;
-  --ask-fg: #fb7185;
-  --warn: #f59e0b;
+  /* --- Estuary Brand & Trading Semantics (High Contrast on Ink Navy) --- */
+  --accent: #14a69e;
+  --accent-fg: #041c1a;
+  --bid: #0e968f;
+  --bid-fg: #3cd4cb;
+  --bid-ink: #041c1a;
+  --ask: #d9683b;
+  --ask-deep: #b84f26;
+  --ask-fg: #ef8a61;
+  --warn: #e67d4c;
+  --open-bar: #6c98b5;
+  --cap-line: #e67d4c;
+
+  /* --- Chart & Elevation Tokens --- */
+  --chart-grid: rgba(247, 244, 238, 0.055);
+  --chart-crosshair: rgba(247, 244, 238, 0.28);
+  --chart-border: rgba(247, 244, 238, 0.11);
+  --shadow-panel: 0 14px 32px -18px rgb(0 0 0 / 0.72);
+  --shadow-elevated: 0 24px 48px -16px rgb(0 0 0 / 0.88);
+  --shadow-inset: inset 0 1px 2px rgb(0 0 0 / 0.45);
+  --bezel-bg: rgb(247 244 238 / 0.03);
 
   color-scheme: dark;
 }
@@ -60,6 +122,9 @@
   --color-bid-fg: var(--bid-fg);
   --color-ask-fg: var(--ask-fg);
   --color-warn: var(--warn);
+  --color-open-bar: var(--open-bar);
+  --color-cap-line: var(--cap-line);
+  --font-display: var(--font-display), Georgia, serif;
   --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-figures), ui-monospace, "SF Mono", Menlo, monospace;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -83,20 +148,25 @@
     min-height: 100dvh;
     background-color: var(--void);
     background-image:
-      radial-gradient(64rem 28rem at 18% -8%, color-mix(in oklab, var(--accent) 8%, transparent), transparent 70%),
-      radial-gradient(52rem 24rem at 85% -10%, color-mix(in oklab, var(--bid) 6%, transparent), transparent 72%);
+      radial-gradient(62rem 26rem at 14% -6%, color-mix(in oklab, var(--accent) 7%, transparent), transparent 72%),
+      radial-gradient(50rem 22rem at 88% -8%, color-mix(in oklab, var(--warn) 6%, transparent), transparent 72%);
     background-repeat: no-repeat;
   }
 
-  /* Ultra-subtle fixed film grain to break digital flatness without scroll repaints */
+  /* Subtle editorial paper / matte grain overlay */
   body::before {
     content: "";
     position: fixed;
     inset: 0;
     z-index: 50;
     pointer-events: none;
-    opacity: 0.022;
+    opacity: 0.018;
     background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display);
   }
 
   ::selection {
@@ -105,7 +175,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid color-mix(in oklab, var(--accent) 80%, white);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
@@ -122,14 +192,15 @@
 
 @layer components {
   .display {
-    letter-spacing: -0.028em;
-    font-weight: 600;
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    font-weight: 700;
     color: var(--fg);
     text-wrap: balance;
   }
 
   .num {
-    font-family: var(--font-numbers), var(--font-sans);
+    font-family: var(--font-sans);
     font-variant-numeric: tabular-nums;
     font-variant-ligatures: none;
   }
@@ -137,14 +208,14 @@
   .label {
     font-family: var(--font-sans);
     font-size: 10.5px;
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.055em;
     line-height: 1.25;
     text-transform: uppercase;
     color: var(--fg-3);
   }
 
-  /* Machined Primary Surface Panel */
+  /* Primary Surface Panel */
   .panel {
     display: flex;
     min-width: 0;
@@ -153,25 +224,23 @@
     overflow: hidden;
     border: 1px solid var(--line);
     border-radius: 14px;
-    background: linear-gradient(180deg, color-mix(in oklab, var(--raised) 32%, var(--canvas)) 0%, var(--canvas) 100%);
-    box-shadow:
-      inset 0 1px 0 var(--specular),
-      0 12px 28px -18px rgb(0 0 0 / 0.75);
+    background: var(--canvas);
+    box-shadow: var(--shadow-panel);
   }
 
-  /* Double-Bezel ("Doppelrand") Outer Hardware Tray */
+  /* Double-Bezel ("Doppelrand") Framed Hardware Enclosure */
   .bezel-shell {
     border-radius: 18px;
     padding: 4px;
-    background: rgb(255 255 255 / 0.025);
+    background: var(--bezel-bg);
     border: 1px solid var(--line-subtle);
-    box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.85);
+    box-shadow: var(--shadow-panel);
   }
 
   .bezel-core {
     border-radius: 14px;
     border: 1px solid var(--line);
-    background: linear-gradient(180deg, color-mix(in oklab, var(--raised) 38%, var(--canvas)) 0%, var(--canvas) 100%);
+    background: var(--canvas);
     box-shadow: inset 0 1px 0 var(--specular);
   }
 
@@ -179,9 +248,7 @@
     border: 1px solid var(--line-2);
     border-radius: 14px;
     background: var(--canvas);
-    box-shadow:
-      inset 0 1px 0 var(--specular),
-      0 22px 48px -18px rgb(0 0 0 / 0.92);
+    box-shadow: var(--shadow-elevated);
   }
 
   .scroll {
@@ -190,7 +257,7 @@
     scrollbar-color: var(--raised-3) transparent;
   }
 
-  /* Custom Pro Range Slider (replaces raw browser range input) */
+  /* Custom Estuary Pro Range Slider (accented in Jingga Bakar / Teal) */
   input[type="range"].pro-slider {
     -webkit-appearance: none;
     appearance: none;
@@ -213,16 +280,16 @@
     width: 18px;
     height: 18px;
     border-radius: 999px;
-    background: var(--accent);
+    background: var(--cap-line);
     border: 2px solid var(--canvas);
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 55%, transparent), 0 4px 12px rgb(0 0 0 / 0.6);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--cap-line) 55%, transparent), 0 3px 10px rgb(32 57 75 / 0.35);
     cursor: grab;
     transition: transform 160ms var(--ease-spring), box-shadow 160ms var(--ease-spring);
   }
 
   input[type="range"].pro-slider::-webkit-slider-thumb:hover {
     transform: scale(1.12);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 28%, transparent), 0 4px 14px rgb(0 0 0 / 0.75);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--cap-line) 24%, transparent), 0 4px 12px rgb(32 57 75 / 0.45);
   }
 
   input[type="range"].pro-slider::-webkit-slider-thumb:active {
@@ -234,21 +301,21 @@
     width: 18px;
     height: 18px;
     border-radius: 999px;
-    background: var(--accent);
+    background: var(--cap-line);
     border: 2px solid var(--canvas);
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 55%, transparent), 0 4px 12px rgb(0 0 0 / 0.6);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--cap-line) 55%, transparent), 0 3px 10px rgb(32 57 75 / 0.35);
     cursor: grab;
     transition: transform 160ms var(--ease-spring);
   }
 }
 
 @keyframes flash-row {
-  from { background-color: color-mix(in oklab, var(--accent) 20%, transparent); }
+  from { background-color: color-mix(in oklab, var(--accent) 16%, transparent); }
 }
 @keyframes flash-num {
   from {
     color: var(--accent);
-    background-color: color-mix(in oklab, var(--accent) 16%, transparent);
+    background-color: color-mix(in oklab, var(--accent) 14%, transparent);
   }
 }
 @keyframes rise {

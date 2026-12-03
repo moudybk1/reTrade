@@ -600,7 +600,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     ] as const);
 
   const chartTabs = (
-    <div role="tablist" aria-label="Chart view" className="flex items-center gap-1 rounded-lg bg-void/75 p-0.5">
+    <div role="tablist" aria-label="Chart view" className="flex items-center gap-1 rounded-lg border border-line bg-void p-0.5">
       {(
         [
           { id: 'price', label: 'Price Chart' },
@@ -617,8 +617,8 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
             aria-selected={on}
             onClick={() => setChartMode(t.id)}
             className={cx(
-              'rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors',
-              on ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg-2',
+              'rounded-md px-2.5 py-1 text-[11.5px] font-bold transition-colors',
+              on ? 'bg-canvas text-fg shadow-xs' : 'text-fg-3 hover:text-fg-2',
             )}
           >
             {t.label}
@@ -658,11 +658,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
       {/* SLIM INTERACTIVE CROSS-CHAIN WORKFLOW RIBBON (Zero vertical bloat!) */}
       {showGuide ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas/90 px-3 py-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas px-3 py-2 shadow-(--shadow-panel)">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent/12 px-2.5 py-1 text-[11px] font-semibold text-accent">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-fg px-2.5 py-1 text-[11px] font-bold text-canvas">
               <Lightning size={13} weight="fill" aria-hidden />
-              Interactive Flow
+              Quick Flow
             </span>
 
             <button
@@ -671,11 +671,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
               className={cx(
                 'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[12px] transition-all',
                 railMode === 'cap'
-                  ? 'border-accent/45 bg-accent/10 font-semibold text-fg'
+                  ? 'border-cap-line/50 bg-cap-line/10 font-bold text-fg'
                   : 'border-line bg-raised/60 text-fg-2 hover:border-line-2 hover:text-fg',
               )}
             >
-              <span className="flex size-4 items-center justify-center rounded-full bg-accent/20 text-[10px] font-bold text-accent">1</span>
+              <span className="flex size-4 items-center justify-center rounded-full bg-cap-line/20 text-[10px] font-bold text-ask-fg">1</span>
               <span>Set Cap on Base</span>
               <Tag tone={limitStatus === 'applied' ? 'bid' : 'warn'}>
                 {ready ? (limitStatus === 'unset' ? 'Unset' : `${limit}`) : '…'}
@@ -690,7 +690,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
               className={cx(
                 'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[12px] transition-all',
                 railMode === 'trade'
-                  ? 'border-bid/45 bg-bid/10 font-semibold text-fg'
+                  ? 'border-bid/45 bg-bid/10 font-bold text-fg'
                   : 'border-line bg-raised/60 text-fg-2 hover:border-line-2 hover:text-fg',
               )}
             >
@@ -709,7 +709,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
               }}
               className="inline-flex items-center gap-2 rounded-lg border border-line bg-raised/60 px-2.5 py-1 text-[12px] text-fg-2 transition-all hover:border-line-2 hover:text-fg"
             >
-              <span className="flex size-4 items-center justify-center rounded-full bg-raised-3 text-[10px] font-bold text-fg">3</span>
+              <span className="flex size-4 items-center justify-center rounded-full bg-fg/15 text-[10px] font-bold text-fg">3</span>
               <span>Simulate Fill / Cancel</span>
               <Tag tone={liveList.length > 0 ? 'accent' : 'neutral'}>{liveList.length} live</Tag>
             </button>
@@ -758,11 +758,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       Flow
                     </Button>
                   ) : null}
-                  <div className="rounded-xl border border-line bg-void/65 px-3 py-1.5 text-right">
-                    <span className="block text-[9.5px] font-semibold tracking-wider text-fg-3 uppercase">Available Room</span>
+                  <div className="rounded-xl border border-line bg-void px-3 py-1.5 text-right">
+                    <span className="font-display block text-[11px] text-fg-3">Available capacity</span>
                     <Num
                       value={ready ? `${room.toString()} qty` : '—'}
-                      className={cx('text-[17px] font-bold', room > 0n ? 'text-bid-fg' : 'text-warn')}
+                      className={cx('text-[17px] font-bold', room > 0n ? 'text-bid-fg' : 'text-ask-fg')}
                     />
                   </div>
                   <Button
@@ -817,27 +817,27 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       className={cx(
                         'group flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-all duration-150',
                         active
-                          ? 'border-accent/45 bg-accent/10 shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]'
-                          : 'border-line bg-raised/50 hover:border-line-2 hover:bg-raised',
+                          ? 'border-accent/50 bg-accent/8 shadow-xs'
+                          : 'border-line bg-void/60 hover:border-line-2 hover:bg-raised',
                       )}
                     >
                       <div className="flex min-w-0 items-center gap-2">
                         <span
                           className={cx(
                             'flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors',
-                            active ? 'border-accent/40 bg-accent/15 text-accent' : 'border-line bg-void/70 text-fg-3 group-hover:text-fg-2',
+                            active ? 'border-accent/40 bg-accent/15 text-bid-fg' : 'border-line bg-canvas text-fg-3 group-hover:text-fg-2',
                           )}
                         >
                           <Icon size={14} aria-hidden />
                         </span>
                         <div className="min-w-0">
-                          <span className="block truncate text-[12px] font-semibold text-fg">{info.label}</span>
+                          <span className="block truncate text-[12px] font-bold text-fg">{info.label}</span>
                           <span className="block truncate text-[10.5px] text-fg-3">{info.desc}</span>
                         </div>
                       </div>
                       <div className="num shrink-0 text-right text-[11px]">
-                        <div className="font-semibold text-bid-fg">{s.filled} filled</div>
-                        <div className="text-accent">{s.open} open</div>
+                        <div className="font-bold text-bid-fg">{s.filled} filled</div>
+                        <div className="font-bold text-fg-2">{s.open} open</div>
                       </div>
                     </button>
                   );
@@ -900,7 +900,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
           {/* 3. LIVE ORDERS, GUARD DECISIONS & 3-HOP AUDIT DOCK */}
           <section ref={ordersSectionRef} className="panel overflow-hidden">
-            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line bg-void/30 px-3.5 py-1.5">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-line bg-raised/45 px-3.5 py-1.5">
               <div role="tablist" aria-label="Orders and activity" className="flex items-center gap-1 overflow-x-auto">
                 {(
                   [
@@ -920,8 +920,8 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       aria-selected={active}
                       onClick={() => setBottomTab(t.id)}
                       className={cx(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-semibold whitespace-nowrap transition-colors',
-                        active ? 'bg-raised-2 text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]' : 'text-fg-3 hover:bg-raised/60 hover:text-fg-2',
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-colors',
+                        active ? 'bg-fg text-canvas shadow-xs' : 'text-fg-2 hover:bg-raised hover:text-fg',
                       )}
                     >
                       {t.label}
@@ -929,7 +929,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         <span
                           className={cx(
                             'num rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold',
-                            Number(t.badge) > 0 ? 'bg-accent/20 text-accent' : 'bg-void text-fg-3',
+                            active
+                              ? 'bg-canvas/20 text-canvas'
+                              : Number(t.badge) > 0
+                                ? 'bg-accent/15 text-bid-fg'
+                                : 'bg-raised-2 text-fg-3',
                           )}
                         >
                           {t.badge}
@@ -1474,11 +1478,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
         </div>
 
         {/* RIGHT STICKY DOUBLE-BEZEL EXECUTION & RISK GOVERNANCE TICKET */}
-        <div className="bezel-shell lg:sticky lg:top-[114px]">
+        <div className="bezel-shell lg:sticky lg:top-[116px]">
           <aside className="bezel-core overflow-hidden">
-            {/* Dual-Mode Hardware Switcher */}
-            <div className="border-b border-line bg-void/55 p-2">
-              <div role="tablist" aria-label="Action ticket mode" className="grid grid-cols-2 gap-1.5 rounded-xl bg-raised p-1">
+            {/* Dual-Mode Hardware Switcher (Estuary Teal Execution vs Jingga Bakar Risk Cap) */}
+            <div className="border-b border-line bg-raised/45 p-2">
+              <div role="tablist" aria-label="Action ticket mode" className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-void p-1">
                 <button
                   type="button"
                   role="tab"
@@ -1487,7 +1491,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   className={cx(
                     'flex flex-col items-center justify-center rounded-lg py-2 text-center transition-all duration-150',
                     railMode === 'trade'
-                      ? 'bg-bid/15 text-bid-fg ring-1 ring-bid/40 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]'
+                      ? 'bg-canvas text-bid-fg ring-1 ring-bid/45 shadow-xs'
                       : 'text-fg-3 hover:text-fg-2',
                   )}
                 >
@@ -1502,7 +1506,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   className={cx(
                     'flex flex-col items-center justify-center rounded-lg py-2 text-center transition-all duration-150',
                     railMode === 'cap'
-                      ? 'bg-accent/15 text-accent ring-1 ring-accent/40 shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]'
+                      ? 'bg-canvas text-ask-fg ring-1 ring-cap-line/50 shadow-xs'
                       : 'text-fg-3 hover:text-fg-2',
                   )}
                 >
@@ -1535,10 +1539,10 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                             setQtyInput(STRATEGY_INFO[k].defaultQty);
                           }}
                           className={cx(
-                            'flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[12px] font-semibold transition-all',
+                            'flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[12px] font-bold transition-all',
                             active
-                              ? 'border-accent/50 bg-accent/12 text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]'
-                              : 'border-line bg-raised/60 text-fg-3 hover:border-line-2 hover:text-fg-2',
+                              ? 'border-accent/55 bg-accent/10 text-fg shadow-xs'
+                              : 'border-line bg-void/60 text-fg-3 hover:border-line-2 hover:text-fg-2',
                           )}
                         >
                           <Icon size={14} className={active ? 'text-accent' : 'text-fg-3'} aria-hidden />
@@ -1889,7 +1893,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
             )}
 
             {/* Compact Guard Engine Status Footer */}
-            <div className="flex items-center justify-between gap-2 border-t border-line bg-void/55 px-4 py-2.5 text-[11.5px]">
+            <div className="flex items-center justify-between gap-2 border-t border-line bg-raised/45 px-4 py-2.5 text-[11.5px]">
               <span className="inline-flex items-center gap-1.5 text-fg-3">
                 <ShieldCheck size={14} className={paused ? 'text-warn' : 'text-bid-fg'} aria-hidden />
                 Guard: <strong className={paused ? 'text-warn' : 'text-bid-fg'}>{paused ? 'Paused' : 'Active'}</strong>

@@ -5,27 +5,27 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 export { cx };
 
 /* ==========================================================================
-   Tactile Machined Buttons
+   Estuary Tactile Buttons
    ========================================================================== */
 
 const BTN =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap transition-[background-color,color,border-color,transform,box-shadow,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-bold whitespace-nowrap transition-[background-color,color,border-color,transform,box-shadow,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100';
 
 const VARIANT = {
   primary:
-    'bg-accent text-accent-fg font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_6px_20px_-6px_color-mix(in_oklab,var(--accent)_50%,transparent)] not-disabled:hover:brightness-108',
+    'bg-accent text-accent-fg shadow-[0_6px_18px_-6px_color-mix(in_oklab,var(--accent)_52%,transparent)] not-disabled:hover:brightness-106',
   buy:
-    'bg-bid text-[#031811] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.32),0_8px_22px_-6px_color-mix(in_oklab,var(--bid)_55%,transparent)] not-disabled:hover:brightness-108',
+    'bg-bid text-(--bid-ink) shadow-[0_8px_20px_-6px_color-mix(in_oklab,var(--bid)_55%,transparent)] not-disabled:hover:brightness-106',
   ghost:
-    'border border-line-2 bg-raised/90 text-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.05)] not-disabled:hover:border-accent/45 not-disabled:hover:bg-raised-2',
+    'border border-line-2 bg-canvas text-fg shadow-[0_1px_2px_rgb(32_57_75/0.06)] not-disabled:hover:border-accent/55 not-disabled:hover:bg-raised',
   subtle:
-    'border border-line bg-canvas/80 text-fg-2 not-disabled:hover:border-line-2 not-disabled:hover:bg-raised not-disabled:hover:text-fg',
+    'border border-line bg-raised/75 text-fg-2 not-disabled:hover:border-line-2 not-disabled:hover:bg-raised-2 not-disabled:hover:text-fg',
   quiet:
     'text-fg-2 not-disabled:hover:bg-raised not-disabled:hover:text-fg',
   danger:
     'border border-ask/45 bg-ask/10 text-ask-fg not-disabled:hover:border-ask not-disabled:hover:bg-ask-deep not-disabled:hover:text-white',
   inverse:
-    'bg-accent-fg text-accent not-disabled:hover:opacity-90',
+    'bg-fg text-canvas not-disabled:hover:opacity-92',
 } as const;
 
 const SIZE = {
@@ -56,11 +56,11 @@ export function ButtonLink({ variant = 'primary', size = 'md', className, ...p }
 
 const TONE = {
   neutral: 'border-line-2/80 bg-raised text-fg-2',
-  accent: 'border-accent/35 bg-accent/12 text-accent',
-  solid: 'border-transparent bg-fg text-canvas font-semibold',
-  bid: 'border-bid/35 bg-bid/12 text-bid-fg',
+  accent: 'border-accent/35 bg-accent/10 text-bid-fg',
+  solid: 'border-transparent bg-fg text-canvas font-bold',
+  bid: 'border-bid/35 bg-bid/10 text-bid-fg',
   ask: 'border-ask/40 bg-ask/12 text-ask-fg',
-  warn: 'border-warn/40 bg-warn/12 text-warn',
+  warn: 'border-warn/40 bg-warn/12 text-ask-fg',
 } as const;
 
 export function Tag({
@@ -75,7 +75,7 @@ export function Tag({
   return (
     <span
       className={cx(
-        'inline-flex h-5 items-center gap-1 rounded-md border px-2 capitalize text-[11px] font-medium leading-none whitespace-nowrap',
+        'inline-flex h-5 items-center gap-1 rounded-md border px-2 capitalize text-[11px] font-bold leading-none whitespace-nowrap',
         TONE[tone],
         className,
       )}
@@ -86,67 +86,63 @@ export function Tag({
 }
 
 /* ==========================================================================
-   CENTRALIZED BRAND IDENTITY (Drop-in replacement ready for new Brand Logo)
+   OFFICIAL reTrade ESTUARY BRAND IDENTITY
+   "Dua arus, satu batas"
+   - Upper arrow & wordmark: #20394B (Biru tinta)
+   - Lower arrow:            #007C76 (Estuary Teal)
+   - Center cap bar:         #D9683B (Jingga bakar)
+   Guideline: Transparent on light surfaces; light backdrop pill on dark mode.
    ========================================================================== */
 
-export const DUSK_SUN = 'M10 30A22 22 0 0 1 54 30Z';
-export const DUSK_BARS: [number, number, number, number][] = [
-  [10.7, 33.5, 42.6, 0.9],
-  [13.9, 40.5, 36.21, 0.6],
-  [21.81, 47.5, 20.37, 0.35],
-];
+const ARROW_PATH = 'M5 49V43C5 22 21 9 41 9H59V2L78 17L59 32V25H42C30 25 21 33 21 44V49Z';
+const LIMIT_BAR_PATH = 'M32 43h42l-8 14H24Z';
 
-function DuskShapes() {
-  return (
-    <>
-      <path d={DUSK_SUN} />
-      {DUSK_BARS.map(([x, y, w, o]) => (
-        <rect key={y} x={x} y={y} width={w} height={4} rx={2} opacity={o} />
-      ))}
-    </>
-  );
-}
-
-export function Mark({ size = 22, className }: { size?: number; className?: string }) {
+export function Mark({ size = 26, className }: { size?: number; className?: string }) {
   return (
     <span
       className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-accent/12 p-1 shadow-[inset_0_1px_0_rgb(255_255_255/0.12)]',
+        'inline-flex shrink-0 items-center justify-center rounded-lg dark:bg-[#F7F4EE] dark:p-1',
         className,
       )}
-      style={{ width: size + 8, height: size + 8 }}
       aria-hidden
     >
-      <svg width={size - 2} height={size - 2} viewBox="8 6 48 48" fill="var(--accent)">
-        <DuskShapes />
+      <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="reTrade">
+        <path fill="#20394B" d={ARROW_PATH} />
+        <path fill="#007C76" transform="rotate(180 50 50)" d={ARROW_PATH} />
+        <path fill="#D9683B" d={LIMIT_BAR_PATH} />
       </svg>
     </span>
   );
 }
 
-export function BrandWordmark({ href = '/' }: { href?: string }) {
+export function BrandWordmark({ href = '/', height = 26 }: { href?: string; height?: number }) {
+  const width = Math.round((417 / 100) * height);
   return (
     <Link
       href={href}
-      className="group inline-flex items-center gap-2.5 transition-opacity duration-200 hover:opacity-95"
+      className="group inline-flex items-center rounded-lg transition-opacity duration-200 hover:opacity-90 dark:bg-[#F7F4EE] dark:px-2.5 dark:py-1 dark:shadow-xs"
       aria-label="reTrade home"
     >
-      <Mark size={20} />
-      <div className="flex items-center gap-2">
-        <span className="text-[16px] font-bold tracking-[-0.03em] text-fg">reTrade</span>
-        <span className="hidden rounded-md border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-[9.5px] font-semibold tracking-[0.08em] text-accent uppercase sm:inline-flex">
-          Guard
-        </span>
-      </div>
+      <svg width={width} height={height} viewBox="0 0 417 100" role="img" aria-label="reTrade">
+        <path fill="#20394B" d={ARROW_PATH} />
+        <path fill="#007C76" transform="rotate(180 50 50)" d={ARROW_PATH} />
+        <path fill="#D9683B" d={LIMIT_BAR_PATH} />
+        <g fill="#20394B" transform="translate(120 78) scale(.084)">
+          <path d="M326.0 -412Q324.0 -417 306.0 -417.0Q288.0 -417 244.0 -390Q240.0 -194 239.0 -96L317.0 -86Q317.0 -43 294.0 0H45.0L36.0 -55Q98.0 -78 126.0 -85L115.0 -409Q63.0 -413 28.0 -424L35.0 -496Q62.0 -508 230.0 -512Q239.0 -503 239.0 -477Q327.0 -520 350.5 -520.0Q374.0 -520 408.5 -508.5Q443.0 -497 461.0 -484V-467Q461.0 -385 441.0 -315Q424.0 -308 396.0 -308.0Q368.0 -308 344.0 -311Q341.0 -324 326.0 -412Z" />
+          <path d="M711.0 -86Q745.0 -86 849.0 -133Q871.0 -101 882.0 -59Q827.0 -25 774.5 -6.5Q722.0 12 700.0 12Q579.0 12 516.5 -55.0Q454.0 -122 454.0 -245.5Q454.0 -369 516.0 -444.5Q578.0 -520 700.0 -520Q797.0 -520 848.0 -457.0Q899.0 -394 899.0 -293Q899.0 -272 875.0 -245L587.0 -250Q589.0 -170 617.0 -128.0Q645.0 -86 711.0 -86ZM691.0 -437Q653.0 -437 620.0 -422Q597.0 -374 591.0 -333Q669.0 -336 768.0 -337Q763.0 -437 691.0 -437Z" />
+          <path d="M927.0 -518Q911.0 -587 911.0 -627.0Q911.0 -667 914.0 -700H1495.0Q1499.0 -652 1499.0 -635Q1499.0 -592 1483.0 -518Q1454.0 -510 1388.0 -510L1365.0 -611H1280.0Q1279.0 -573 1271.0 -96L1343.0 -87Q1343.0 -41 1320.0 0H1077.0L1068.0 -55Q1137.0 -81 1155.0 -84Q1155.0 -88 1143.0 -610H1044.0L1022.0 -512Q963.0 -512 927.0 -518Z" />
+          <path d="M1803.0 -412Q1801.0 -417 1783.0 -417.0Q1765.0 -417 1721.0 -390Q1717.0 -194 1716.0 -96L1794.0 -86Q1794.0 -43 1771.0 0H1522.0L1513.0 -55Q1575.0 -78 1603.0 -85L1592.0 -409Q1540.0 -413 1505.0 -424L1512.0 -496Q1539.0 -508 1707.0 -512Q1716.0 -503 1716.0 -477Q1804.0 -520 1827.5 -520.0Q1851.0 -520 1885.5 -508.5Q1920.0 -497 1938.0 -484V-467Q1938.0 -385 1918.0 -315Q1901.0 -308 1873.0 -308.0Q1845.0 -308 1821.0 -311Q1818.0 -324 1803.0 -412Z" />
+          <path d="M2110.0 12Q2025.0 12 1978.5 -23.0Q1932.0 -58 1932.0 -141Q1932.0 -220 1987.0 -270Q2019.0 -299 2076.0 -304.0Q2133.0 -309 2233.0 -309V-325Q2233.0 -386 2213.5 -414.5Q2194.0 -443 2145.0 -443Q2120.0 -443 2100.0 -433L2076.0 -346L2002.0 -348Q1977.0 -386 1975.0 -469Q1995.0 -479 2069.0 -499.5Q2143.0 -520 2164.0 -520Q2272.0 -520 2321.0 -475.5Q2370.0 -431 2370.0 -334.5Q2370.0 -238 2361.0 -80Q2418.0 -75 2449.0 -63Q2450.0 -51 2450.0 -34L2449.0 -12Q2377.0 12 2304.0 12Q2285.0 12 2276.0 11Q2261.0 -19 2258.0 -61H2253.0Q2234.0 -43 2186.5 -15.5Q2139.0 12 2110.0 12ZM2247.0 -137 2242.0 -229Q2163.0 -225 2123.0 -214Q2060.0 -201 2060.0 -135Q2060.0 -102 2080.5 -86.5Q2101.0 -71 2127.0 -71.0Q2153.0 -71 2189.0 -94.5Q2225.0 -118 2247.0 -137Z" />
+          <path d="M2874.0 -743Q2893.0 -743 2898.0 -742Q2898.0 -690 2885.0 -651Q2881.0 -543 2875.5 -343.5Q2870.0 -144 2868.0 -80Q2927.0 -72 2956.0 -63V-15Q2893.0 12 2783.0 12Q2777.0 1 2767.0 -42Q2675.0 8 2634.0 12Q2532.0 12 2481.5 -62.0Q2431.0 -136 2431.0 -252.5Q2431.0 -369 2482.0 -448.5Q2533.0 -528 2633.0 -528Q2688.0 -528 2749.0 -494L2744.0 -640Q2697.0 -645 2665.0 -655Q2665.0 -680 2672.0 -727Q2731.0 -743 2874.0 -743ZM2649.0 -430Q2563.0 -430 2563.0 -264Q2563.0 -169 2597.0 -121Q2616.0 -93 2646.0 -93Q2697.0 -93 2761.0 -128L2752.0 -386Q2695.0 -430 2649.0 -430Z" />
+          <path d="M3222.0 -86Q3256.0 -86 3360.0 -133Q3382.0 -101 3393.0 -59Q3338.0 -25 3285.5 -6.5Q3233.0 12 3211.0 12Q3090.0 12 3027.5 -55.0Q2965.0 -122 2965.0 -245.5Q2965.0 -369 3027.0 -444.5Q3089.0 -520 3211.0 -520Q3308.0 -520 3359.0 -457.0Q3410.0 -394 3410.0 -293Q3410.0 -272 3386.0 -245L3098.0 -250Q3100.0 -170 3128.0 -128.0Q3156.0 -86 3222.0 -86ZM3202.0 -437Q3164.0 -437 3131.0 -422Q3108.0 -374 3102.0 -333Q3180.0 -336 3279.0 -337Q3274.0 -437 3202.0 -437Z" />
+        </g>
+      </svg>
     </Link>
   );
 }
 
-export const LETTERS =
-  'M5.46875 0.0H17.7734375V-30.76171875C17.7734375 -38.134765625 22.509765625 -42.138671875 28.076171875 -42.138671875C33.544921875 -42.138671875 37.451171875 -38.4765625 37.451171875 -32.861328125V0.0H49.4140625V-31.640625C49.4140625 -37.79296875 53.271484375 -42.138671875 59.521484375 -42.138671875C64.794921875 -42.138671875 69.091796875 -39.111328125 69.091796875 -32.275390625V0.0H81.4453125V-34.033203125C81.4453125 -46.142578125 73.92578125 -52.587890625 64.16015625 -52.587890625C56.640625 -52.587890625 50.48828125 -48.779296875 47.75390625 -42.822265625C45.60546875 -48.73046875 39.892578125 -52.587890625 32.91015625 -52.587890625C26.416015625 -52.587890625 20.5078125 -49.267578125 17.3828125 -42.626953125V-51.5625H5.46875Z M111.880859375 1.171875C127.06640625 1.171875 137.3203125 -9.716796875 137.3203125 -25.732421875C137.3203125 -41.748046875 127.06640625 -52.734375 111.880859375 -52.734375C96.6953125 -52.734375 86.44140625 -41.748046875 86.44140625 -25.732421875C86.44140625 -9.716796875 96.6953125 1.171875 111.880859375 1.171875ZM111.880859375 -9.130859375C103.921875 -9.130859375 98.892578125 -15.4296875 98.892578125 -25.732421875C98.892578125 -36.083984375 103.970703125 -42.431640625 111.880859375 -42.431640625C119.7421875 -42.431640625 124.8203125 -36.03515625 124.8203125 -25.732421875C124.8203125 -15.478515625 119.791015625 -9.130859375 111.880859375 -9.130859375Z M154.62109375 -29.150390625C154.62109375 -37.939453125 159.455078125 -41.796875 165.900390625 -41.796875C172.4921875 -41.796875 176.30078125 -37.841796875 176.30078125 -30.2734375V0.0H188.654296875V-32.2265625C188.654296875 -45.458984375 181.037109375 -52.587890625 170.24609375 -52.587890625C163.166015625 -52.587890625 157.94140625 -49.462890625 154.42578125 -43.65234375V-51.5625H142.31640625V0.0H154.62109375Z M216.013671875 1.025390625C222.751953125 1.025390625 228.416015625 -1.904296875 231.638671875 -7.861328125H231.736328125V0.0H243.845703125V-72.75390625H231.541015625V-44.23828125H231.443359375C228.123046875 -49.90234375 222.60546875 -52.587890625 215.916015625 -52.587890625C202.68359375 -52.587890625 193.69921875 -41.69921875 193.69921875 -25.830078125C193.69921875 -9.765625 202.537109375 1.025390625 216.013671875 1.025390625ZM218.89453125 -9.27734375C211.27734375 -9.27734375 206.150390625 -15.13671875 206.150390625 -25.830078125C206.150390625 -36.474609375 211.27734375 -42.3828125 218.89453125 -42.3828125C226.951171875 -42.3828125 232.224609375 -35.83984375 232.224609375 -25.830078125C232.224609375 -15.771484375 226.951171875 -9.27734375 218.89453125 -9.27734375Z M267.005859375 0.830078125C275.404296875 0.830078125 279.75 -2.685546875 282.19140625 -7.275390625H282.38671875V0.0H294.49609375V-35.15625C294.49609375 -45.8984375 286.537109375 -52.587890625 273.109375 -52.587890625C259.6328125 -52.587890625 251.234375 -45.80078125 250.6484375 -35.546875H262.513671875C262.85546875 -39.892578125 266.859375 -43.017578125 272.865234375 -43.017578125C278.7734375 -43.017578125 282.2890625 -39.892578125 282.2890625 -35.498046875V-35.107421875C282.2890625 -31.591796875 279.017578125 -31.4453125 269.447265625 -30.37109375C258.802734375 -29.248046875 249.18359375 -26.3671875 249.18359375 -14.6484375C249.18359375 -4.345703125 256.751953125 0.830078125 267.005859375 0.830078125ZM270.033203125 -8.30078125C264.662109375 -8.30078125 261.1953125 -10.693359375 261.1953125 -14.74609375C261.1953125 -19.43359375 265.6875 -21.337890625 270.9609375 -22.119140625C276.0390625 -22.900390625 280.82421875 -23.681640625 282.337890625 -24.658203125V-19.091796875C282.337890625 -13.0859375 278.08984375 -8.30078125 270.033203125 -8.30078125Z M302.8125 20.41015625H310.869140625C318.33984375 20.41015625 323.41796875 16.552734375 326.494140625 8.49609375L349.541015625 -51.5625H336.650390625L327.2265625 -24.70703125C325.908203125 -20.8984375 324.6875 -17.08984375 323.515625 -13.28125C322.34375 -17.08984375 321.07421875 -20.8984375 319.8046875 -24.70703125L310.33203125 -51.5625H297.294921875L317.16796875 -0.29296875L315.263671875 4.6875C313.798828125 8.740234375 312.236328125 10.400390625 308.916015625 10.400390625H302.8125Z';
-
-export function Wordmark({ href = '/', size = 20 }: { href?: string; size?: number }) {
-  return <BrandWordmark href={href} />;
+export function Wordmark({ href = '/', size = 26 }: { href?: string; size?: number }) {
+  return <BrandWordmark href={href} height={size} />;
 }
 
 /* ==========================================================================
@@ -173,9 +169,9 @@ export function Panel({
   return (
     <section id={id} className={cx('panel', className)}>
       {title || aside ? (
-        <header className="flex min-h-11 flex-none flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line bg-void/30 px-4 py-2.5 sm:px-5">
+        <header className="flex min-h-11 flex-none flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line bg-raised/45 px-4 py-2.5 sm:px-5">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            {title ? <h2 className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-fg">{title}</h2> : null}
+            {title ? <h2 className="font-display truncate text-[14px] font-bold tracking-[-0.01em] text-fg">{title}</h2> : null}
             {subtitle ? <span className="hidden truncate text-[12px] text-fg-3 sm:inline">{subtitle}</span> : null}
           </div>
           {aside ? <div className="flex flex-none items-center gap-2 text-[12px] text-fg-2">{aside}</div> : null}
@@ -204,14 +200,14 @@ export function Field({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={htmlFor} className="text-[12px] font-medium text-fg-2">
+        <label htmlFor={htmlFor} className="text-[12px] font-bold text-fg-2">
           {label}
         </label>
         {labelRight}
       </div>
       {children}
       {error ? (
-        <p role="alert" className="text-[11.5px] font-medium text-ask-fg">
+        <p role="alert" className="text-[11.5px] font-bold text-ask-fg">
           {error}
         </p>
       ) : hint ? (
@@ -222,10 +218,10 @@ export function Field({
 }
 
 export const INPUT =
-  'h-10 w-full rounded-xl border border-line-2 bg-void/80 px-3.5 text-[14px] text-fg shadow-[inset_0_1px_2px_rgb(0_0_0/0.45)] placeholder:text-fg-3 transition-[border-color,background-color,box-shadow] duration-150 focus:border-accent focus:bg-raised focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_16%,transparent)] focus:outline-none';
+  'h-10 w-full rounded-xl border border-line-2 bg-void/75 px-3.5 text-[14px] text-fg shadow-(--shadow-inset) placeholder:text-fg-3 transition-[border-color,background-color,box-shadow] duration-150 focus:border-accent focus:bg-canvas focus:shadow-[0_0_0_3px_color-mix(in_oklab,var(--accent)_18%,transparent)] focus:outline-none';
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx('rounded-lg bg-raised-2/70 motion-safe:animate-pulse', className)} aria-hidden />;
+  return <div className={cx('rounded-lg bg-raised-2/75 motion-safe:animate-pulse', className)} aria-hidden />;
 }
 
 export function Notice({
@@ -240,10 +236,10 @@ export function Notice({
   className?: string;
 }) {
   const t = {
-    neutral: 'border-line-2 bg-raised/90 text-fg-2',
+    neutral: 'border-line-2 bg-raised/80 text-fg-2',
     bid: 'border-bid/35 bg-bid/10 text-bid-fg',
     accent: 'border-accent/35 bg-accent/10 text-fg',
-    warn: 'border-warn/40 bg-warn/10 text-warn',
+    warn: 'border-warn/40 bg-warn/10 text-ask-fg',
     ask: 'border-ask/45 bg-ask/12 text-ask-fg',
   }[tone];
   return (

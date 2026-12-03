@@ -316,9 +316,9 @@ export default function MarketsPage() {
                     <td className="w-36 px-3 py-3.5">
                       {m.ready && m.status !== 'unset' ? (
                         <div className="flex flex-col gap-1">
-                          <div className="flex h-2 overflow-hidden rounded-full bg-void ring-1 ring-line">
+                          <div className="flex h-2 overflow-hidden rounded-full bg-raised ring-1 ring-line">
                             <div className="bg-bid" style={{ width: `${fPct}%` }} />
-                            <div className="bg-accent" style={{ width: `${oPct}%` }} />
+                            <div className="bg-open-bar" style={{ width: `${oPct}%` }} />
                           </div>
                           <span className="num text-[11px] text-fg-3">{util}% utilized</span>
                         </div>
@@ -357,7 +357,7 @@ function KpiTile({
 }) {
   const c = { default: 'text-fg', bid: 'text-bid-fg', accent: 'text-accent' }[tone];
   return (
-    <div className="flex flex-col justify-between rounded-xl border border-line bg-canvas px-3.5 py-2.5 shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]">
+    <div className="flex flex-col justify-between rounded-xl border border-line bg-canvas px-3.5 py-2.5 shadow-(--shadow-panel)">
       <span className="label">{label}</span>
       <span className={cx('num mt-1 inline-flex items-center gap-1.5 text-[15px] font-bold', c)}>
         {icon}
