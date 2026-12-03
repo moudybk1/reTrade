@@ -1,4 +1,4 @@
-// Deploys the four contracts in the order from docs/01-spesifikasi-build.md and writes
+// Deploys the four contracts in the order from docs/01-build-spec.md and writes
 // deployments.json. Same code path for the testnets and for local anvil (LOCAL=1).
 //
 //   npm run build:contracts && npm run deploy

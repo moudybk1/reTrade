@@ -1,215 +1,59 @@
-# API
+# API Specification
 
-Monday Guard punya tiga permukaan API: ABI kontrak (satu-satunya yang bisa mengubah keadaan), REST API indexer (hanya baca), dan antarmuka internal runner. Tidak ada endpoint HTTP yang menulis: semua perubahan adalah transaksi on-chain dari wallet trader atau key operator.
+**reTrade** exposes three interfaces: on-chain smart contract ABIs (the sole write surface), the read-only Indexer REST API (`:4000/api/v1`), and Next.js live market-data proxy routes (`:3000/api/*`).
 
-## 8.1 ABI kontrak
+## 1. Smart Contract ABIs (Write Surface)
 
-### LimitRegistry (Base Sepolia)
-
-| Tanda tangan | Akses | Keterangan |
+### `LimitRegistry` (Base Sepolia `84532`)
+| Signature | Access | Description |
 | --- | --- | --- |
-| `setLimit(bytes32 market, uint256 maxLong)` | Siapa saja, untuk dirinya | Menaikkan nonce, mengeluarkan `LimitSet` |
-| `limits(address trader, bytes32 market) returns (uint256 maxLong, uint256 nonce, uint256 updatedAt)` | Baca | Batas terakhir di registry |
-| `event LimitSet(address indexed trader, bytes32 indexed market, uint256 maxLong, uint256 nonce, uint256 timestamp)` | - | Dipantau Reactive |
+| `setLimit(bytes32 market, uint256 maxLong)` | Any caller (for `msg.sender`) | Increments monotonic nonce and emits `LimitSet` |
+| `limits(address trader, bytes32 market)` | View | Returns `(maxLong, nonce, updatedAt)` |
 
-### DemoVenue (Unichain Sepolia)
-
-| Tanda tangan | Akses | Keterangan |
+### `ExposureGuard` (Unichain Sepolia `1301`)
+| Signature | Access | Description |
 | --- | --- | --- |
-| `placeBid(bytes32 market, uint256 price, uint256 qty) returns (uint256 orderId)` | Siapa saja | Maker adalah pemanggil |
-| `fill(uint256 orderId, uint256 qty) returns (uint256 filledTotal)` | Siapa saja | Taker demo; dipotong ke sisa order |
-| `cancel(uint256 orderId) returns (uint256 filledTotal)` | Maker | Aman dipanggil dua kali |
-| `venueCancel(uint256 orderId)` | Admin | Meniru pembatalan dari sisi venue |
-| `orders(uint256) returns (address maker, bytes32 market, uint256 price, uint256 qty, uint256 filled, bool open)` | Baca | - |
-| `event OrderPlaced(uint256 indexed orderId, address indexed maker, bytes32 indexed market, uint256 price, uint256 qty, uint256 timestamp)` | - | Untuk indexer |
-| `event OrderFilled(uint256 indexed orderId, address indexed maker, uint256 fillQty, uint256 filledTotal, uint256 timestamp)` | - | Dipantau Reactive |
-| `event OrderCancelled(uint256 indexed orderId, address indexed maker, uint256 filledTotal, uint256 timestamp)` | - | Dipantau Reactive |
+| `placeBid(bytes32 market, uint8 strategy, uint256 price, uint256 qty)` | Owner or Operator | Computes remaining room, trims if needed, forwards to `DemoVenue`, or emits `Rejected` |
+| `cancelBid(uint256 orderId)` | Owner or Operator | Cancels order on `DemoVenue` and immediately settles fills & releases open room |
+| `enforce(bytes32 market)` | Permissionless | Cancels up to 8 excess newest live bids when `filled + open > limit` |
+| `onLimitSet(address rvmId, bytes32 market, uint256 maxLong, uint256 nonce)` | Callback Proxy (`rvmId` verified) | Applies monotonic cap update and runs `_enforce(market)` |
+| `onFill(address rvmId, uint256 orderId, uint256 filledTotal)` | Callback Proxy (`rvmId` verified) | Idempotently moves filled delta from `open` to `filled` |
+| `onCancel(address rvmId, uint256 orderId, uint256 filledTotal)` | Callback Proxy (`rvmId` verified) | Settles any unseen fills and releases remaining open reservation |
+| `pause()` / `unpause()` | Owner | Blocks/resumes `placeBid` while keeping callbacks and cancels active |
+| `withdraw(address payable to, uint256 amount)` | Owner | Withdraws unused callback gas balance |
+| `books(bytes32 market)` | View | Returns `(limit, limitNonce, filled, open)` |
 
-Error: `NotMaker`, `NotAdmin`, `NotOpen`, `ZeroQty`.
-
-### ExposureGuard (Unichain Sepolia)
-
-| Tanda tangan | Akses | Keterangan |
+### `DemoVenue` (Unichain Sepolia `1301`)
+| Signature | Access | Description |
 | --- | --- | --- |
-| `placeBid(bytes32 market, uint8 strategy, uint256 price, uint256 qty) returns (uint256 orderId, uint256 accepted)` | Operator atau owner | `(0, 0)` berarti ditolak |
-| `cancelBid(uint256 orderId)` | Operator atau owner | - |
-| `onLimitSet(address reactive, bytes32 market, uint256 maxLong, uint256 nonce, uint256 originTimestamp)` | Callback proxy | - |
-| `onFill(address reactive, uint256 orderId, uint256 filledTotal, uint256 originTimestamp)` | Callback proxy | - |
-| `onCancel(address reactive, uint256 orderId, uint256 filledTotal, uint256 originTimestamp)` | Callback proxy | - |
-| `enforce(bytes32 market)` | Siapa saja | Hanya membatalkan jika buku melebihi batas |
-| `setOperator(address)` | Owner | - |
-| `coverDebt()` | Siapa saja | Melunasi utang callback dari saldo kontrak |
-| `books(bytes32 market) returns (uint256 limit, uint256 limitNonce, uint256 filled, uint256 open)` | Baca | Keadaan eksposur |
-| `remaining(bytes32 market) returns (uint256)` | Baca | Sisa jatah |
-| `reservations(uint256 orderId) returns (bytes32 market, uint8 strategy, uint256 reserved, uint256 filledSeen, bool live)` | Baca | - |
-| `orderCount(bytes32)`, `orderIdAt(bytes32, uint256)` | Baca | Menelusuri order per market |
+| `fill(uint256 orderId, uint256 qty)` | Public (testnet taker) | Increments `filled` and emits `OrderFilled` |
+| `venueCancel(uint256 orderId)` | Admin | Cancels an open order and emits `OrderCancelled` |
 
-| Event | Field |
-| --- | --- |
-| `Reserved` | `market` (indexed), `strategy` (indexed), `orderId` (indexed), `requested`, `accepted`, `remainingAfter`, `timestamp` |
-| `Rejected` | `market` (indexed), `strategy` (indexed), `requested`, `limit`, `filled`, `open`, `timestamp` |
-| `LimitApplied` | `market` (indexed), `maxLong`, `nonce`, `originTimestamp`, `timestamp` |
-| `FillApplied` | `orderId` (indexed), `market` (indexed), `filledTotal`, `originTimestamp`, `timestamp` |
-| `Released` | `orderId` (indexed), `market` (indexed), `releasedQty`, `reason`, `timestamp` |
+---
 
-Error: `NotOwner`, `NotOperator`, `UnknownOrder`, `ZeroQty`, ditambah `NotAuthorized` dan `CallbackNotAuthorized` dari library Reactive.
+## 2. Indexer REST API (Read-Only, `http://localhost:4000/api/v1`)
 
-### ExposureReactive (Reactive Lasna)
+All numeric contract amounts are returned as base-10 strings; timestamps are Unix seconds. Rate limit: `180 req/min` per IP.
 
-| Tanda tangan | Akses | Keterangan |
+| Endpoint | Query Params | Description |
 | --- | --- | --- |
-| `react(LogRecord log)` | System contract | Satu callback per event yang lolos dedup |
-| `coverDebt()` | Siapa saja | - |
-| `lastLimitNonce(bytes32)`, `lastFilledTotal(uint256)`, `cancelForwarded(uint256)` | Baca | State dedup |
-| `reactions()`, `callbacksRequested()` | Baca | Penghitung |
-| `event Forwarded(uint8 indexed kind, uint256 indexed ref, uint256 value, uint256 originChainId, uint256 originTxHash)` | - | `kind` 1 batas, 2 fill, 3 cancel. Menyambung kaki loop untuk indexer |
+| `GET /health` | — | Indexer lag (`lagSec`), last synced block per chain, pending loops, and contract native balances |
+| `GET /config` | — | Chain metadata, deployed contract addresses, active markets, and trader address |
+| `GET /markets` | — | Live exposure summary (`limit`, `filled`, `open`, `remaining`, `limitStatus`, `liveOrders`) for all active markets |
+| `GET /markets/:market/exposure` | — | Detailed exposure book + per-strategy breakdown (`mm`, `twap`, `agentic`) + sync metadata |
+| `GET /markets/:market/limits` | `limit`, `cursor` | Paginated history of Base Sepolia `LimitSet` publications and Unichain callbacks |
+| `GET /markets/:market/orders` | `status` (`live\|filled\|released`), `strategy`, `limit`, `cursor` | Paginated order list for a market |
+| `GET /orders/:orderId` | — | Single order record plus its decision timeline |
+| `GET /markets/:market/events` | `type`, `strategy`, `limit`, `cursor` | Paginated guard decisions (`reserved`, `trimmed`, `rejected`, `released`, `fill`, `limit`) with exposure snapshots |
+| `GET /loops` | `kind` (`limit\|fill\|cancel`), `status`, `market`, `limit`, `cursor` | 3-hop cross-chain Reactive proof ledger (`origin`, `reactive`, `callback`, `latencySec`) |
+| `GET /loops/:id` | — | Single 3-hop loop record |
+| `GET /stats/latency` | — | Aggregate `count`, `medianSec`, `p95Sec`, and `maxSec` per Reactive path |
 
-## 8.2 REST API indexer
+---
 
-Basis: `/api/v1`. Semua respons JSON, hanya `GET`. Angka kontrak dikirim sebagai string desimal; waktu sebagai detik Unix.
+## 3. Web Live Market-Data Routes (`http://localhost:3000/api/*`)
 
-| Endpoint | Mengembalikan |
-| --- | --- |
-| `GET /health` | Status, blok terakhir per chain, jumlah loop menunggu |
-| `GET /config` | Chain, alamat kontrak, daftar market, URL explorer |
-| `GET /markets/{market}/exposure` | Batas, terisi, terbuka, sisa, status batas, rincian per strategi |
-| `GET /markets/{market}/limits` | Riwayat batas dengan latensi |
-| `GET /markets/{market}/orders` | Order; filter `status`, `strategy` |
-| `GET /orders/{orderId}` | Satu order dengan semua keputusannya |
-| `GET /markets/{market}/events` | Keputusan guard; filter `type`, `strategy` |
-| `GET /loops` | Loop; filter `kind`, `status` |
-| `GET /loops/{id}` | Satu loop dengan tiga kakinya |
-| `GET /stats/latency` | Jumlah, median, p95, maksimum per jalur |
-| `GET /stream` | Server-sent events: `exposure`, `decision`, `loop` |
-
-`{market}` adalah simbol (`BTC-PERP`) atau id heksadesimal 32 byte.
-
-### Aturan umum
-
-| Aturan | Nilai |
-| --- | --- |
-| Paginasi | `?limit=` (bawaan 50, maksimum 200) dan `?cursor=`; respons memuat `nextCursor` atau `null` |
-| Urutan | Terbaru dulu |
-| Cache | `Cache-Control: no-store` untuk eksposur dan loop; 60 detik untuk `/config` |
-| CORS | Hanya origin web Monday Guard |
-| Batas laju | 60 permintaan per menit per IP; kelebihan dijawab 429 |
-| Validasi | Parameter divalidasi dengan skema; nilai tak dikenal dijawab 400 |
-
-### Contoh respons
-
-Nilai di contoh adalah bentuk data, bukan hasil nyata.
-
-```json
-GET /api/v1/markets/BTC-PERP/exposure
-{
-  "market": { "id": "0x...", "symbol": "BTC-PERP" },
-  "limit": "100",
-  "filled": "70",
-  "open": "20",
-  "remaining": "10",
-  "limitStatus": "applied",
-  "registry": { "maxLong": "100", "nonce": "3" },
-  "guard": { "limit": "100", "nonce": "3", "appliedAt": 1796100000, "latencySec": 2 },
-  "byStrategy": [
-    { "strategy": "mm", "open": "20", "filled": "0" },
-    { "strategy": "twap", "open": "0", "filled": "0" },
-    { "strategy": "agentic", "open": "0", "filled": "70" }
-  ],
-  "asOfBlock": { "unichainSepolia": 123456, "baseSepolia": 654321 }
-}
-```
-
-```json
-GET /api/v1/loops?kind=limit&limit=1
-{
-  "items": [
-    {
-      "id": "limit:0x...:3",
-      "kind": "limit",
-      "status": "complete",
-      "origin": { "chainId": 84532, "txHash": "0x...", "timestamp": 1796100000 },
-      "reactive": { "chainId": 5318007, "txHash": "0x...", "timestamp": 1796100001 },
-      "callback": { "chainId": 1301, "txHash": "0x...", "timestamp": 1796100002 },
-      "latencySec": 2
-    }
-  ],
-  "nextCursor": null
-}
-```
-
-```json
-GET /api/v1/markets/BTC-PERP/events?type=trimmed&limit=1
-{
-  "items": [
-    {
-      "id": "1301:0x...:4",
-      "type": "trimmed",
-      "strategy": "twap",
-      "orderId": "3",
-      "requested": "25",
-      "accepted": "10",
-      "snapshot": { "limit": "100", "filled": "70", "open": "20", "remainingBefore": "10" },
-      "sentence": "TWAP asked for 25. Guard accepted 10.",
-      "txHash": "0x...",
-      "timestamp": 1796100100
-    }
-  ],
-  "nextCursor": null
-}
-```
-
-### Nilai enum
-
-| Field | Nilai |
-| --- | --- |
-| `strategy` | `mm` (1), `twap` (2), `agentic` (3) |
-| `type` keputusan | `reserved`, `trimmed`, `rejected`, `released`, `fill`, `limit` |
-| `limitStatus` | `unset`, `pending`, `applied` |
-| Status order | `live`, `filled`, `released` |
-| `kind` loop | `limit`, `fill`, `cancel` |
-| Status loop | `pending`, `complete`, `stale` (lebih dari 10 menit tanpa callback) |
-| `reason` release | `operator` (1), `limit_lowered` (2), `venue` (3) |
-
-### Error
-
-```json
-{ "error": { "code": "market_not_found", "message": "Unknown market: ETH-PERP" } }
-```
-
-| HTTP | `code` | Kapan |
+| Endpoint | Query Params | Description |
 | --- | --- | --- |
-| 400 | `invalid_parameter` | Parameter gagal validasi |
-| 404 | `market_not_found`, `order_not_found`, `loop_not_found` | Sumber tidak ada |
-| 429 | `rate_limited` | Melebihi batas laju |
-| 503 | `indexer_behind` | Indexer tertinggal lebih dari 60 detik; data tetap dikirim di field `stale` |
-| 500 | `internal_error` | Lainnya; tanpa detail internal |
-
-## 8.3 Antarmuka runner
-
-Runner tidak membuka port. Ia dijalankan dari baris perintah dan hanya berbicara ke RPC.
-
-```ts
-type Strategy = 'mm' | 'twap' | 'agentic';
-
-interface SubmitResult {
-  status: 'reserved' | 'trimmed' | 'rejected';
-  orderId: bigint | null;
-  requested: bigint;
-  accepted: bigint;
-  remainingAfter: bigint;
-  txHash: `0x${string}`;
-}
-
-interface GuardClient {
-  submit(strategy: Strategy, price: bigint, qty: bigint): Promise<SubmitResult>;
-  cancel(orderId: bigint): Promise<{ released: bigint; txHash: `0x${string}` }>;
-  exposure(): Promise<{ limit: bigint; filled: bigint; open: bigint; remaining: bigint }>;
-}
-```
-
-| Perintah | Fungsi |
-| --- | --- |
-| `pnpm demo` | Menjalankan skenario terima MVP dan menulis `LOOP.md` |
-| `pnpm runner` | Menjalankan tiga strategi terus-menerus lewat guard |
-| `pnpm taker --order <id> --qty <n>` | Mengisi satu order |
-| `pnpm latency --path limit --count 10` | Menjalankan loop berulang dan mencetak median dan maksimum |
+| `GET /api/candles` | `coin` (`BTC\|ETH\|SOL`), `interval` (`1m\|5m\|15m\|1h\|4h\|1d`) | Live OHLCV candlesticks, `lastPrice`, and `changePct` proxied from Hyperliquid `candleSnapshot` |
+| `GET /api/book` | `coin` (`BTC\|ETH\|SOL`) | Live top-10 L2 bids & asks with cumulative totals, `mid`, `spread`, and `spreadPct` proxied from Hyperliquid `l2Book` |

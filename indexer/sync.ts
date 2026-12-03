@@ -1,5 +1,5 @@
 // Reads events from the three chains into raw_logs, then folds them into the derived
-// tables (docs/09-database.md, "Dari event ke tabel"). Only this file writes to the database.
+// tables (docs/09-database.md, "Event-to-table mapping"). Only this file writes to the database.
 import { decodeEventLog, pad, toHex } from 'viem';
 import type { Abi } from 'viem';
 import { guardAbi, reactiveAbi, registryAbi, venueAbi } from '../shared/abi.ts';
