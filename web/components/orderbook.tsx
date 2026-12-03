@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { STRATEGY_LABEL } from '@/lib/api';
-import type { Exposure } from '@/lib/api';
+import type { Exposure, OrderRow } from '@/lib/api';
 import { Skeleton, cx } from './ui';
 
 type Level = { px: number; sz: number; total: number };
@@ -13,9 +13,9 @@ type BookPayload = { coin: string; bids: Level[]; asks: Level[]; mid: number; sp
 
 const STRATEGY_ICON = { mm: Scales, twap: Timer, agentic: Robot } as const;
 const STRATEGY_ROLE = {
-  mm: 'Continuous resting bids',
-  twap: 'Time-sliced batches',
-  agentic: 'Directional AI trades',
+  mm: 'Continuous resting liquidity bids',
+  twap: 'Time-sliced accumulation',
+  agentic: 'Autonomous AI execution',
 } as const;
 
 function fmtPx(n: number): string {
@@ -30,13 +30,23 @@ function fmtSz(n: number): string {
   return n.toFixed(3);
 }
 
+/**
+ * Dedicated Live L2 Order Book + Bot Split Column alongside the Candlestick Chart.
+ * Clicking any price row snaps the Limit Price into the Order Ticket.
+ */
 export function OrderBookColumn({
   coin,
   exposure,
+  openOrders = [],
+  activeStrategy,
+  onSelectStrategy,
   onPickPrice,
 }: {
   coin: string;
   exposure?: Exposure;
+  openOrders?: OrderRow[];
+  activeStrategy?: 'mm' | 'twap' | 'agentic';
+  onSelectStrategy?: (s: 'mm' | 'twap' | 'agentic') => void;
   onPickPrice: (roundedPrice: string) => void;
 }) {
   const [tab, setTab] = useState<'book' | 'bots'>('book');
@@ -52,8 +62,8 @@ export function OrderBookColumn({
     },
   });
 
-  const asks = [...(q.data?.asks ?? [])].reverse(); // lowest ask sits directly above spread
-  const bids = q.data?.bids ?? [];
+  const asks = [...(q.data?.asks ?? []).slice(0, 8)].reverse();
+  const bids = (q.data?.bids ?? []).slice(0, 8);
   const maxAsk = asks[0]?.total ?? 1;
   const maxBid = bids[bids.length - 1]?.total ?? 1;
   const maxDepth = Math.max(maxAsk, maxBid, 0.0001);
@@ -62,23 +72,32 @@ export function OrderBookColumn({
   const used = Number(exposure?.filled ?? 0) + Number(exposure?.open ?? 0);
   const denom = Math.max(limit, used, 1);
 
+  const userBidPrices = new Set(openOrders.map((o) => Math.round(Number(o.price))));
+
+  const strategies =
+    exposure?.byStrategy ??
+    ([
+      { strategy: 'mm', filled: '0', open: '0' },
+      { strategy: 'twap', filled: '0', open: '0' },
+      { strategy: 'agentic', filled: '0', open: '0' },
+    ] as const);
+
   return (
-    <aside className="flex min-h-0 flex-col bg-canvas">
-      {/* Tabs header */}
-      <div className="flex h-10 flex-none items-center justify-between border-b border-line px-3">
-        <div role="tablist" aria-label="Market book or bots" className="flex h-full items-stretch gap-3">
+    <aside className="flex min-h-0 flex-col border-t border-line bg-canvas xl:border-t-0 xl:border-l">
+      {/* Compact Header */}
+      <div className="flex min-h-11 flex-none items-center justify-between border-b border-line bg-void/30 px-3">
+        <div role="tablist" aria-label="Order book or bot split" className="flex h-full items-center gap-1 rounded-lg bg-void/70 p-0.5">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'book'}
             onClick={() => setTab('book')}
             className={cx(
-              'relative inline-flex items-center text-[12px] font-medium transition-colors',
-              tab === 'book' ? 'text-fg' : 'text-fg-3 hover:text-fg-2',
+              'rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors',
+              tab === 'book' ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg-2',
             )}
           >
             Order Book
-            {tab === 'book' ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" /> : null}
           </button>
           <button
             type="button"
@@ -86,40 +105,40 @@ export function OrderBookColumn({
             aria-selected={tab === 'bots'}
             onClick={() => setTab('bots')}
             className={cx(
-              'relative inline-flex items-center text-[12px] font-medium transition-colors',
-              tab === 'bots' ? 'text-fg' : 'text-fg-3 hover:text-fg-2',
+              'rounded-md px-2.5 py-1 text-[11.5px] font-semibold transition-colors',
+              tab === 'bots' ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg-2',
             )}
           >
-            Bots (3)
-            {tab === 'bots' ? <span className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" /> : null}
+            Bot Split
           </button>
         </div>
-        <span className="text-[10px] font-medium tracking-wider text-fg-3 uppercase">
-          {tab === 'book' ? 'Click px' : 'Shared cap'}
+        <span className="text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
+          {tab === 'book' ? 'Click Px' : 'Shared'}
         </span>
       </div>
 
       {tab === 'book' ? (
-        <div className="flex flex-1 flex-col text-[11px]">
-          {/* Column headers */}
-          <div className="grid grid-cols-3 px-3 py-1.5 text-[10px] font-medium tracking-wider text-fg-3 uppercase">
+        <div className="flex flex-1 flex-col text-[11.5px]">
+          <div className="grid grid-cols-3 border-b border-line-subtle px-3 py-1.5 text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
             <span>Price</span>
-            <span className="text-right">Size ({coin})</span>
+            <span className="text-right">Size</span>
             <span className="text-right">Total</span>
           </div>
 
           {q.isLoading ? (
-            <div className="flex flex-col gap-1.5 px-3 py-2">
-              {Array.from({ length: 16 }, (_, i) => <Skeleton key={i} className="h-4" />)}
+            <div className="flex flex-col gap-1.5 px-3 py-2.5">
+              {Array.from({ length: 14 }, (_, i) => (
+                <Skeleton key={i} className="h-4" />
+              ))}
             </div>
           ) : q.isError || (!asks.length && !bids.length) ? (
             <div className="flex flex-1 items-center justify-center p-4 text-center text-[12px] text-fg-3">
-              Live L2 order book unavailable.
+              Live L2 order book temporarily unavailable.
             </div>
           ) : (
             <div className="flex flex-1 flex-col justify-between">
-              {/* Asks (Red / Coral) */}
-              <div className="flex flex-col">
+              {/* Asks */}
+              <div className="flex flex-col pt-1">
                 {asks.map((l) => {
                   const pct = Math.min(100, (l.total / maxDepth) * 100);
                   return (
@@ -127,10 +146,10 @@ export function OrderBookColumn({
                       key={`a-${l.px}`}
                       type="button"
                       onClick={() => onPickPrice(String(Math.max(1, Math.round(l.px))))}
-                      className="relative grid grid-cols-3 px-3 py-[3px] text-left transition-colors hover:bg-raised-2/60"
+                      className="relative grid grid-cols-3 px-3 py-[3.5px] text-left transition-colors hover:bg-raised-2/70"
                     >
                       <span
-                        className="pointer-events-none absolute inset-y-0 right-0 bg-ask/14"
+                        className="pointer-events-none absolute inset-y-[1px] right-0 rounded-l-xs bg-ask/14 transition-[width] duration-300"
                         style={{ width: `${pct}%` }}
                         aria-hidden
                       />
@@ -142,33 +161,35 @@ export function OrderBookColumn({
                 })}
               </div>
 
-              {/* Spread / Mid Bar */}
-              <div className="my-1 flex items-center justify-between border-y border-line bg-void/65 px-3 py-1.5">
-                <span className="num text-[13px] font-semibold text-fg">
-                  ${q.data ? fmtPx(q.data.mid) : '—'}
-                </span>
-                <span className="num text-[10px] text-fg-3">
+              {/* Mid & Spread Pill */}
+              <div className="my-1 flex items-center justify-between border-y border-line bg-void/75 px-3 py-1.5">
+                <span className="num text-[13px] font-bold text-fg">${q.data ? fmtPx(q.data.mid) : '—'}</span>
+                <span className="num rounded bg-raised px-1.5 py-0.5 text-[10px] font-medium text-fg-3">
                   Spread {q.data ? `${q.data.spreadPct.toFixed(3)}%` : '—'}
                 </span>
               </div>
 
-              {/* Bids (Green / Bid) */}
+              {/* Bids */}
               <div className="flex flex-col pb-1.5">
                 {bids.map((l) => {
                   const pct = Math.min(100, (l.total / maxDepth) * 100);
+                  const hasOwn = userBidPrices.has(Math.round(l.px));
                   return (
                     <button
                       key={`b-${l.px}`}
                       type="button"
                       onClick={() => onPickPrice(String(Math.max(1, Math.round(l.px))))}
-                      className="relative grid grid-cols-3 px-3 py-[3px] text-left transition-colors hover:bg-raised-2/60"
+                      className="relative grid grid-cols-3 px-3 py-[3.5px] text-left transition-colors hover:bg-raised-2/70"
                     >
                       <span
-                        className="pointer-events-none absolute inset-y-0 right-0 bg-bid/14"
+                        className="pointer-events-none absolute inset-y-[1px] right-0 rounded-l-xs bg-bid/14 transition-[width] duration-300"
                         style={{ width: `${pct}%` }}
                         aria-hidden
                       />
-                      <span className="num relative font-medium text-bid-fg">{fmtPx(l.px)}</span>
+                      <span className="num relative inline-flex items-center gap-1 font-medium text-bid-fg">
+                        {hasOwn ? <span className="size-1.5 rounded-full bg-accent" title="Active bot bid near this level" /> : null}
+                        {fmtPx(l.px)}
+                      </span>
                       <span className="num relative text-right text-fg-2">{fmtSz(l.sz)}</span>
                       <span className="num relative text-right text-fg-3">{fmtSz(l.total)}</span>
                     </button>
@@ -179,52 +200,55 @@ export function OrderBookColumn({
           )}
         </div>
       ) : (
-        <div className="flex flex-1 flex-col gap-3 p-3.5 text-[12px]">
-          <p className="text-[11px] leading-relaxed text-fg-3">
-            All 3 automated strategies share one on-chain cap on ExposureGuard.
-          </p>
-          {!exposure ? (
-            <div className="flex flex-col gap-2">
-              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-16" />)}
-            </div>
-          ) : (
-            <div className="flex flex-col divide-y divide-line border-y border-line">
-              {exposure.byStrategy.map((s) => {
-                const Icon = STRATEGY_ICON[s.strategy];
-                const sf = Number(s.filled);
-                const so = Number(s.open);
-                const fPct = Math.min(100, (sf / denom) * 100);
-                const oPct = Math.min(100 - fPct, (so / denom) * 100);
-                return (
-                  <div key={s.strategy} className="flex flex-col gap-2 py-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-fg">
-                        <Icon size={14} className="text-accent" aria-hidden />
-                        {STRATEGY_LABEL[s.strategy]}
-                      </span>
-                      <span className="num text-[11px] font-semibold text-fg">{sf + so}</span>
-                    </div>
-                    <p className="text-[11px] text-fg-3">{STRATEGY_ROLE[s.strategy]}</p>
-                    <div className="flex h-1.5 overflow-hidden rounded-full bg-raised-2">
-                      <div className="bg-bid" style={{ width: `${fPct}%` }} />
-                      <div className="bg-accent" style={{ width: `${oPct}%` }} />
-                    </div>
-                    <div className="num flex items-center justify-between text-[11px] text-fg-3">
-                      <span className="text-bid-fg">{s.filled} filled</span>
-                      <span className="text-accent">{s.open} open</span>
-                    </div>
+        <div className="flex flex-1 flex-col justify-between gap-3 p-3 text-[12px]">
+          <div className="flex flex-col gap-2">
+            {strategies.map((s) => {
+              const Icon = STRATEGY_ICON[s.strategy];
+              const sf = Number(s.filled);
+              const so = Number(s.open);
+              const fPct = Math.min(100, (sf / denom) * 100);
+              const oPct = Math.min(100 - fPct, (so / denom) * 100);
+              const selected = activeStrategy === s.strategy;
+              return (
+                <button
+                  key={s.strategy}
+                  type="button"
+                  onClick={() => onSelectStrategy?.(s.strategy)}
+                  className={cx(
+                    'flex flex-col gap-2 rounded-xl border p-2.5 text-left transition-all',
+                    selected ? 'border-accent/45 bg-accent/8' : 'border-line bg-raised/55 hover:border-line-2 hover:bg-raised',
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-fg">
+                      <Icon size={14} className={selected ? 'text-accent' : 'text-fg-3'} aria-hidden />
+                      {STRATEGY_LABEL[s.strategy]}
+                    </span>
+                    <span className="num text-[11.5px] font-bold text-fg">{sf + so} qty</span>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                  <p className="text-[11px] text-fg-3">{STRATEGY_ROLE[s.strategy]}</p>
+                  <div className="flex h-1.5 overflow-hidden rounded-full bg-void ring-1 ring-line">
+                    <div className="bg-bid transition-all duration-300" style={{ width: `${fPct}%` }} />
+                    <div className="bg-accent transition-all duration-300" style={{ width: `${oPct}%` }} />
+                  </div>
+                  <div className="num flex items-center justify-between text-[10.5px]">
+                    <span className="text-bid-fg">{s.filled} filled</span>
+                    <span className="text-accent">{s.open} open</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          <p className="rounded-lg border border-line-subtle bg-void/50 px-2.5 py-2 text-[10.5px] leading-relaxed text-fg-3">
+            Click any bot card above to simulate orders under its strategy ID.
+          </p>
         </div>
       )}
     </aside>
   );
 }
 
-/** Side-by-side L2 Depth view embedded cleanly inside the Chart Deck tabs (never confused with user's own DemoVenue bids). */
+/** Full-width side-by-side L2 Depth Deck inside Chart Tabs (ideal for deep inspection & smaller viewports). */
 export function OrderBookDeck({
   coin,
   leftSlot,
@@ -252,7 +276,7 @@ export function OrderBookDeck({
 
   return (
     <div className="flex flex-col bg-canvas">
-      <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line px-3">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line bg-void/30 px-3.5 py-1">
         <div className="flex items-center gap-3">{leftSlot}</div>
         <div className="flex items-center gap-3 text-[11px] text-fg-3">
           {q.data ? (
@@ -260,30 +284,38 @@ export function OrderBookDeck({
               Mid <strong className="text-fg">${fmtPx(q.data.mid)}</strong> · Spread {q.data.spreadPct.toFixed(3)}%
             </span>
           ) : null}
-          <span className="hidden sm:inline">Click any price to autofill Limit Price</span>
+          <span className="hidden sm:inline">Click any row to snap Limit Price</span>
         </div>
       </div>
 
       <div className="scroll flex flex-col" style={{ height }}>
         {q.isLoading ? (
           <div className="grid grid-cols-2 gap-3 p-4">
-            <div className="flex flex-col gap-1.5">{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-6" />)}</div>
-            <div className="flex flex-col gap-1.5">{Array.from({ length: 10 }, (_, i) => <Skeleton key={i} className="h-6" />)}</div>
+            <div className="flex flex-col gap-1.5">
+              {Array.from({ length: 10 }, (_, i) => (
+                <Skeleton key={i} className="h-6" />
+              ))}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              {Array.from({ length: 10 }, (_, i) => (
+                <Skeleton key={i} className="h-6" />
+              ))}
+            </div>
           </div>
         ) : q.isError || (!bids.length && !asks.length) ? (
           <div className="flex flex-1 items-center justify-center p-6 text-[13px] text-fg-3">
-            Live market depth feed unavailable right now.
+            Live market depth feed temporarily unavailable.
           </div>
         ) : (
           <div className="grid flex-1 grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-x md:divide-y-0">
-            {/* Bids (Left, Green) */}
+            {/* Bids */}
             <div className="flex flex-col">
-              <div className="grid grid-cols-3 border-b border-line bg-void/40 px-4 py-2 text-[10px] font-medium tracking-wider text-fg-3 uppercase">
+              <div className="grid grid-cols-3 border-b border-line bg-void/40 px-4 py-2 text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
                 <span>Total ({coin})</span>
                 <span className="text-right">Size</span>
                 <span className="text-right text-bid-fg">Bid Price</span>
               </div>
-              <div className="flex flex-col divide-y divide-line/50">
+              <div className="flex flex-col divide-y divide-line-subtle">
                 {bids.map((l) => {
                   const pct = Math.min(100, (l.total / maxDepth) * 100);
                   return (
@@ -303,14 +335,14 @@ export function OrderBookDeck({
               </div>
             </div>
 
-            {/* Asks (Right, Rose) */}
+            {/* Asks */}
             <div className="flex flex-col">
-              <div className="grid grid-cols-3 border-b border-line bg-void/40 px-4 py-2 text-[10px] font-medium tracking-wider text-fg-3 uppercase">
+              <div className="grid grid-cols-3 border-b border-line bg-void/40 px-4 py-2 text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
                 <span className="text-ask-fg">Ask Price</span>
                 <span className="text-right">Size</span>
                 <span className="text-right">Total ({coin})</span>
               </div>
-              <div className="flex flex-col divide-y divide-line/50">
+              <div className="flex flex-col divide-y divide-line-subtle">
                 {asks.map((l) => {
                   const pct = Math.min(100, (l.total / maxDepth) * 100);
                   return (

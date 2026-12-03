@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowsClockwise, Crosshair } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import {
   AreaSeries,
@@ -13,45 +14,151 @@ import {
   createChart,
 } from 'lightweight-charts';
 import type { IChartApi, IPriceLine, UTCTimestamp } from 'lightweight-charts';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { STRATEGY_LABEL, clock } from '@/lib/api';
 import type { Decision, Loop, OrderRow } from '@/lib/api';
 import { Button, Panel, Skeleton, Tag, cx } from './ui';
 
-const DUSK_CHART_OPTIONS = {
-  layout: {
-    background: { type: ColorType.Solid, color: '#0d0f13' },
-    textColor: '#8d96a8',
-    fontFamily: 'var(--font-numbers), ui-sans-serif, system-ui, sans-serif',
-    fontSize: 11,
-    attributionLogo: false,
-  },
-  grid: {
-    vertLines: { color: 'rgba(255, 255, 255, 0.035)' },
-    horzLines: { color: 'rgba(255, 255, 255, 0.045)' },
-  },
-  crosshair: {
-    mode: CrosshairMode.Normal,
-    vertLine: { color: 'rgba(45, 212, 191, 0.4)', width: 1 as const, style: LineStyle.Dashed, labelBackgroundColor: '#1c212c' },
-    horzLine: { color: 'rgba(45, 212, 191, 0.4)', width: 1 as const, style: LineStyle.Dashed, labelBackgroundColor: '#1c212c' },
-  },
-  rightPriceScale: {
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-  },
-  timeScale: {
-    borderColor: 'rgba(255, 255, 255, 0.08)',
-    timeVisible: true,
-    secondsVisible: false,
-  },
-};
+/**
+ * Reads semantic CSS custom properties at mount time so swapping `:root` brand tokens
+ * in `globals.css` automatically updates TradingView candlesticks, crosshairs, and lines.
+ */
+function readThemePalette() {
+  if (typeof window === 'undefined') {
+    return {
+      canvas: '#0b0e14',
+      raised2: '#171e2b',
+      fg: '#f4f7fb',
+      fg2: '#9ba5b7',
+      accent: '#2dd4bf',
+      bid: '#10b981',
+      ask: '#f43f5e',
+      warn: '#f59e0b',
+    };
+  }
+  const s = getComputedStyle(document.documentElement);
+  const pick = (name: string, fallback: string) => s.getPropertyValue(name).trim() || fallback;
+  return {
+    canvas: pick('--canvas', '#0b0e14'),
+    raised2: pick('--raised-2', '#171e2b'),
+    fg: pick('--fg', '#f4f7fb'),
+    fg2: pick('--fg-2', '#9ba5b7'),
+    accent: pick('--accent', '#2dd4bf'),
+    bid: pick('--bid', '#10b981'),
+    ask: pick('--ask', '#f43f5e'),
+    warn: pick('--warn', '#f59e0b'),
+  };
+}
+
+function makeChartOptions(p: ReturnType<typeof readThemePalette>) {
+  return {
+    layout: {
+      background: { type: ColorType.Solid, color: p.canvas },
+      textColor: p.fg2,
+      fontFamily: 'var(--font-numbers), ui-sans-serif, system-ui, sans-serif',
+      fontSize: 11,
+      attributionLogo: false,
+    },
+    grid: {
+      vertLines: { color: 'rgba(255, 255, 255, 0.03)' },
+      horzLines: { color: 'rgba(255, 255, 255, 0.04)' },
+    },
+    crosshair: {
+      mode: CrosshairMode.Normal,
+      vertLine: {
+        color: 'rgba(255, 255, 255, 0.22)',
+        width: 1 as const,
+        style: LineStyle.Dashed,
+        labelBackgroundColor: p.raised2,
+      },
+      horzLine: {
+        color: 'rgba(255, 255, 255, 0.22)',
+        width: 1 as const,
+        style: LineStyle.Dashed,
+        labelBackgroundColor: p.raised2,
+      },
+    },
+    rightPriceScale: {
+      borderColor: 'rgba(255, 255, 255, 0.07)',
+    },
+    timeScale: {
+      borderColor: 'rgba(255, 255, 255, 0.07)',
+      timeVisible: true,
+      secondsVisible: false,
+    },
+  };
+}
+
+function withAlpha(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length === 6) {
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+  }
+  return `rgba(45, 212, 191, ${alpha})`;
+}
+
+// ============================================================================
+// 0. Crisp Inline SVG Sparkline (for Multi-Market Cards)
+// ============================================================================
+
+export function MiniSparkline({
+  values,
+  positive = true,
+  width = 120,
+  height = 36,
+  className,
+}: {
+  values: number[];
+  positive?: boolean;
+  width?: number;
+  height?: number;
+  className?: string;
+}) {
+  const gradId = useId();
+  if (values.length < 2) {
+    return <div className={cx('rounded bg-raised/50', className)} style={{ width, height }} aria-hidden />;
+  }
+
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const pad = 3;
+  const pts = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * width;
+    const y = height - pad - ((v - min) / span) * (height - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  const lineD = `M${pts.join(' L')}`;
+  const areaD = `${lineD} L${width},${height} L0,${height} Z`;
+  const stroke = positive ? 'var(--bid-fg)' : 'var(--ask-fg)';
+
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className={cx('overflow-visible', className)} aria-hidden>
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={stroke} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={stroke} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={areaD} fill={`url(#${gradId})`} />
+      <path d={lineD} fill="none" stroke={stroke} strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
 
 // ============================================================================
 // 1. Live Perpetual Candlestick + Volume + Open-Bid Overlay (TradingView LWC)
 // ============================================================================
 
-type Candle = { t: number; o: number; h: number; l: number; c: number; v: number };
-type CandlePayload = { coin: string; interval: string; candles: Candle[]; lastPrice: number; changePct: number };
+export type Candle = { t: number; o: number; h: number; l: number; c: number; v: number };
+export type CandlePayload = { coin: string; interval: string; candles: Candle[]; lastPrice: number; changePct: number };
 const INTERVALS = ['1m', '5m', '15m', '1h', '4h', '1d'] as const;
 
 function fmtPrice(n: number): string {
@@ -66,7 +173,7 @@ export function LivePriceChart({
   openOrders = [],
   onSelectPrice,
   embedded = false,
-  height = 360,
+  height = 380,
   leftSlot,
 }: {
   coin: string;
@@ -96,23 +203,23 @@ export function LivePriceChart({
     },
   });
 
-  // Initialize TradingView Lightweight Chart instance once
   useEffect(() => {
     const el = hostRef.current;
     if (!el) return;
+    const pal = readThemePalette();
 
     const chart = createChart(el, {
-      ...DUSK_CHART_OPTIONS,
+      ...makeChartOptions(pal),
       width: el.clientWidth,
       height,
     });
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: '#10b981',
-      downColor: '#f43f5e',
+      upColor: pal.bid,
+      downColor: pal.ask,
       borderVisible: false,
-      wickUpColor: '#10b981',
-      wickDownColor: '#f43f5e',
+      wickUpColor: pal.bid,
+      wickDownColor: pal.ask,
     });
 
     const volSeries = chart.addSeries(HistogramSeries, {
@@ -120,7 +227,7 @@ export function LivePriceChart({
       priceScaleId: '',
     });
     volSeries.priceScale().applyOptions({
-      scaleMargins: { top: 0.8, bottom: 0 },
+      scaleMargins: { top: 0.82, bottom: 0 },
     });
 
     chart.subscribeCrosshairMove((param) => {
@@ -151,13 +258,13 @@ export function LivePriceChart({
     };
   }, [height]);
 
-  // Push live candle data when coin / interval / feed updates
   useEffect(() => {
     const candles = q.data?.candles;
     const cs = candleSeriesRef.current;
     const vs = volSeriesRef.current;
     const chart = chartRef.current;
     if (!candles || !cs || !vs || !chart) return;
+    const pal = readThemePalette();
 
     const byTime = new Map<number, Candle>();
     for (const c of candles) byTime.set(c.t, c);
@@ -177,17 +284,17 @@ export function LivePriceChart({
       candles.map((c) => ({
         time: c.t as UTCTimestamp,
         value: c.v,
-        color: c.c >= c.o ? 'rgba(16, 185, 129, 0.24)' : 'rgba(244, 63, 94, 0.24)',
+        color: c.c >= c.o ? withAlpha(pal.bid, 0.22) : withAlpha(pal.ask, 0.22),
       })),
     );
 
     chart.timeScale().fitContent();
   }, [q.data]);
 
-  // Overlay live DemoVenue open bids as horizontal price lines on the candlestick chart
   useEffect(() => {
     const cs = candleSeriesRef.current;
     if (!cs) return;
+    const pal = readThemePalette();
     for (const line of orderLinesRef.current) cs.removePriceLine(line);
     orderLinesRef.current = [];
 
@@ -197,7 +304,7 @@ export function LivePriceChart({
       const rem = BigInt(o.accepted) - BigInt(o.filled);
       const line = cs.createPriceLine({
         price,
-        color: '#2dd4bf',
+        color: pal.accent,
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
@@ -215,7 +322,7 @@ export function LivePriceChart({
 
   const controls = (
     <div className="flex items-center gap-1.5">
-      <div role="tablist" aria-label="Chart timeframe" className="flex items-center gap-0.5 rounded border border-line bg-void/70 p-0.5">
+      <div role="tablist" aria-label="Chart timeframe" className="flex items-center gap-0.5 rounded-lg border border-line bg-void/75 p-0.5">
         {INTERVALS.map((iv) => (
           <button
             key={iv}
@@ -224,25 +331,32 @@ export function LivePriceChart({
             aria-selected={interval === iv}
             onClick={() => setInterval(iv)}
             className={cx(
-              'rounded px-2 py-0.5 text-[11px] font-medium transition-colors',
-              interval === iv ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg',
+              'rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors',
+              interval === iv ? 'bg-raised-2 text-fg' : 'text-fg-3 hover:text-fg-2',
             )}
           >
             {iv}
           </button>
         ))}
       </div>
-      <Button variant="quiet" size="xs" onClick={() => chartRef.current?.timeScale().fitContent()}>
-        Fit
+      <Button
+        variant="quiet"
+        size="xs"
+        title="Fit chart to viewport"
+        onClick={() => chartRef.current?.timeScale().fitContent()}
+        className="px-2"
+      >
+        <ArrowsClockwise size={12} aria-hidden />
       </Button>
       {onSelectPrice && lastPrice > 0 ? (
         <Button
-          variant="ghost"
+          variant="subtle"
           size="xs"
-          title="Set order ticket price to live mark price"
+          title="Snap order limit price to live mark price"
           onClick={() => onSelectPrice(String(Math.max(1, Math.round(lastPrice))))}
         >
-          Use Mark
+          <Crosshair size={12} className="text-accent" aria-hidden />
+          Snap Mark
         </Button>
       ) : null}
     </div>
@@ -256,8 +370,8 @@ export function LivePriceChart({
           <Skeleton className="h-full w-full" />
         </div>
       ) : q.isError ? (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/90 p-4 text-[13px] text-fg-3">
-          Live market feed unavailable right now. Manual DemoVenue orders still work.
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/92 p-4 text-[12.5px] text-fg-3">
+          Live market candle feed temporarily unavailable. On-chain DemoVenue orders remain active.
         </div>
       ) : null}
     </div>
@@ -266,21 +380,32 @@ export function LivePriceChart({
   if (embedded) {
     return (
       <div className="flex flex-col bg-canvas">
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line px-3">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line bg-void/30 px-3.5 py-1">
           <div className="flex flex-wrap items-center gap-3">
             {leftSlot}
             {active ? (
-              <span className="hidden items-center gap-2.5 text-[11px] text-fg-3 md:inline-flex">
-                <span>O <span className="num text-fg-2">{fmtPrice(active.o)}</span></span>
-                <span>H <span className="num text-fg-2">{fmtPrice(active.h)}</span></span>
-                <span>L <span className="num text-fg-2">{fmtPrice(active.l)}</span></span>
-                <span>C <span className={cx('num', active.c >= active.o ? 'text-bid-fg' : 'text-ask-fg')}>{fmtPrice(active.c)}</span></span>
+              <span className="hidden items-center gap-2.5 border-l border-line pl-3 text-[11px] text-fg-3 md:inline-flex">
+                <span>
+                  O <span className="num font-medium text-fg-2">{fmtPrice(active.o)}</span>
+                </span>
+                <span>
+                  H <span className="num font-medium text-fg-2">{fmtPrice(active.h)}</span>
+                </span>
+                <span>
+                  L <span className="num font-medium text-fg-2">{fmtPrice(active.l)}</span>
+                </span>
+                <span>
+                  C{' '}
+                  <span className={cx('num font-semibold', active.c >= active.o ? 'text-bid-fg' : 'text-ask-fg')}>
+                    {fmtPrice(active.c)}
+                  </span>
+                </span>
               </span>
             ) : null}
             {openOrders.length > 0 ? (
-              <span className="hidden items-center gap-1 text-[11px] text-accent xl:inline-flex">
-                <span className="inline-block h-px w-3 border-t border-dashed border-accent" aria-hidden />
-                {openOrders.length} open {openOrders.length === 1 ? 'bid' : 'bids'} plotted
+              <span className="hidden items-center gap-1.5 rounded-md border border-accent/25 bg-accent/8 px-2 py-0.5 text-[10.5px] font-medium text-accent 2xl:inline-flex">
+                <span className="inline-block h-px w-2.5 border-t border-dashed border-accent" aria-hidden />
+                {openOrders.length} bid{openOrders.length === 1 ? '' : 's'} on chart
               </span>
             ) : null}
           </div>
@@ -301,14 +426,6 @@ export function LivePriceChart({
             <span className={cx('num text-[12px] font-medium', up ? 'text-bid-fg' : 'text-ask-fg')}>
               {up ? '+' : ''}
               {changePct.toFixed(2)}%
-            </span>
-          ) : null}
-          {active ? (
-            <span className="hidden items-center gap-2.5 text-[11px] text-fg-3 xl:inline-flex">
-              <span>O <span className="num text-fg-2">{fmtPrice(active.o)}</span></span>
-              <span>H <span className="num text-fg-2">{fmtPrice(active.h)}</span></span>
-              <span>L <span className="num text-fg-2">{fmtPrice(active.l)}</span></span>
-              <span>C <span className={cx('num', active.c >= active.o ? 'text-bid-fg' : 'text-ask-fg')}>{fmtPrice(active.c)}</span></span>
             </span>
           ) : null}
         </div>
@@ -342,7 +459,7 @@ export function ExposureTimelineChart({
   currentFilled,
   currentOpen,
   embedded = false,
-  height = 230,
+  height = 340,
   leftSlot,
 }: {
   symbol: string;
@@ -367,7 +484,6 @@ export function ExposureTimelineChart({
       let opn = Number(d.snapshot.open ?? 0);
       if (d.type === 'reserved' || d.type === 'trimmed') opn += Number(d.accepted ?? 0);
       else if (d.type === 'released') opn = Math.max(0, opn - Number(d.accepted ?? 0));
-      // Ensure strictly ascending UTCTimestamp even when multiple events share one block
       const t = d.timestamp > prevT ? d.timestamp : prevT + 1;
       prevT = t;
       return { time: t, ts: d.timestamp, limit: lim, filled: fil, open: opn, type: d.type, sentence: d.sentence };
@@ -383,7 +499,7 @@ export function ExposureTimelineChart({
           filled: currentFilled,
           open: currentOpen,
           type: 'limit',
-          sentence: `Current state: Cap ${currentLimit}, Filled ${currentFilled}, Open ${currentOpen}.`,
+          sentence: `Live on-chain book: Cap ${currentLimit}, Filled ${currentFilled}, Open ${currentOpen}.`,
         });
       }
     }
@@ -393,41 +509,42 @@ export function ExposureTimelineChart({
   useEffect(() => {
     const el = hostRef.current;
     if (!el || points.length < 2) return;
+    const pal = readThemePalette();
 
     const map = new Map<number, TimelinePoint>();
     for (const p of points) map.set(p.time, p);
     pointByTimeRef.current = map;
 
     const chart = createChart(el, {
-      ...DUSK_CHART_OPTIONS,
+      ...makeChartOptions(pal),
       width: el.clientWidth,
       height,
-      timeScale: { ...DUSK_CHART_OPTIONS.timeScale, secondsVisible: true },
+      timeScale: { ...makeChartOptions(pal).timeScale, secondsVisible: true },
     });
 
     const totalArea = chart.addSeries(AreaSeries, {
       lineType: LineType.WithSteps,
-      lineColor: '#2dd4bf',
+      lineColor: pal.accent,
       lineWidth: 2,
-      topColor: 'rgba(45, 212, 191, 0.28)',
-      bottomColor: 'rgba(45, 212, 191, 0.02)',
+      topColor: withAlpha(pal.accent, 0.28),
+      bottomColor: withAlpha(pal.accent, 0.02),
       priceLineVisible: false,
       lastValueVisible: false,
     });
 
     const filledArea = chart.addSeries(AreaSeries, {
       lineType: LineType.WithSteps,
-      lineColor: '#10b981',
+      lineColor: pal.bid,
       lineWidth: 2,
-      topColor: 'rgba(16, 185, 129, 0.34)',
-      bottomColor: 'rgba(16, 185, 129, 0.04)',
+      topColor: withAlpha(pal.bid, 0.34),
+      bottomColor: withAlpha(pal.bid, 0.04),
       priceLineVisible: false,
       lastValueVisible: false,
     });
 
     const capLine = chart.addSeries(LineSeries, {
       lineType: LineType.WithSteps,
-      color: '#f4f6fa',
+      color: pal.fg,
       lineWidth: 2,
       lineStyle: LineStyle.Dashed,
       priceLineVisible: false,
@@ -461,20 +578,51 @@ export function ExposureTimelineChart({
   const active = hovered ?? points[points.length - 1] ?? null;
   const legend = (
     <div className="flex items-center gap-3 text-[11px]">
-      <span className="flex items-center gap-1.5 text-fg-2"><span className="h-0.5 w-3 bg-fg" />Max Cap</span>
-      <span className="flex items-center gap-1.5 text-fg-2"><span className="size-2 rounded-[2px] bg-bid" />Filled</span>
-      <span className="flex items-center gap-1.5 text-fg-2"><span className="size-2 rounded-[2px] bg-accent" />Open</span>
+      <span className="flex items-center gap-1.5 text-fg-2">
+        <span className="h-0.5 w-3 border-t-2 border-dashed border-fg" />
+        Max Cap
+      </span>
+      <span className="flex items-center gap-1.5 text-fg-2">
+        <span className="size-2 rounded-[2px] bg-bid" />
+        Filled
+      </span>
+      <span className="flex items-center gap-1.5 text-fg-2">
+        <span className="size-2 rounded-[2px] bg-accent" />
+        Open
+      </span>
     </div>
   );
 
+  const roomNow = Math.max(0, currentLimit - currentFilled - currentOpen);
+
   const inner =
     points.length < 2 ? (
-      <div className="flex items-center justify-center p-4 text-[13px] text-fg-3" style={{ height: height + 36 }}>
-        Place orders or adjust caps on {symbol} to build the on-chain Exposure vs Cap timeline.
+      <div className="flex flex-col items-center justify-center gap-4 p-6 text-center" style={{ height: height + 36 }}>
+        <div className="grid w-full max-w-md grid-cols-4 gap-2 rounded-xl border border-line bg-raised/60 p-3">
+          <div>
+            <span className="label block">Cap</span>
+            <strong className="num text-[16px] text-fg">{currentLimit}</strong>
+          </div>
+          <div>
+            <span className="label block">Filled</span>
+            <strong className="num text-[16px] text-bid-fg">{currentFilled}</strong>
+          </div>
+          <div>
+            <span className="label block">Open</span>
+            <strong className="num text-[16px] text-accent">{currentOpen}</strong>
+          </div>
+          <div>
+            <span className="label block">Room</span>
+            <strong className="num text-[16px] text-fg">{roomNow}</strong>
+          </div>
+        </div>
+        <p className="max-w-[42ch] text-[12.5px] text-fg-3">
+          Submit orders or update caps on <strong className="text-fg-2">{symbol}</strong> (with the indexer running) to plot the stepped block-by-block exposure curve.
+        </p>
       </div>
     ) : (
       <div className="flex flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-void/45 px-3 py-1.5 text-[12px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-void/45 px-3.5 py-1.5 text-[12px]">
           <span className="min-w-0 truncate text-fg-2">
             {active ? (
               <>
@@ -485,9 +633,15 @@ export function ExposureTimelineChart({
           </span>
           {active ? (
             <span className="num flex shrink-0 items-center gap-3 text-[12px]">
-              <span className="text-fg-3">Cap <strong className="text-fg">{active.limit}</strong></span>
-              <span className="text-fg-3">Filled <strong className="text-bid-fg">{active.filled}</strong></span>
-              <span className="text-fg-3">Open <strong className="text-accent">{active.open}</strong></span>
+              <span className="text-fg-3">
+                Cap <strong className="text-fg">{active.limit}</strong>
+              </span>
+              <span className="text-fg-3">
+                Filled <strong className="text-bid-fg">{active.filled}</strong>
+              </span>
+              <span className="text-fg-3">
+                Open <strong className="text-accent">{active.open}</strong>
+              </span>
             </span>
           ) : null}
         </div>
@@ -498,7 +652,7 @@ export function ExposureTimelineChart({
   if (embedded) {
     return (
       <div className="flex flex-col bg-canvas">
-        <div className="flex min-h-10 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line px-3">
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-line bg-void/30 px-3.5 py-1">
           <div className="flex items-center gap-3">{leftSlot}</div>
           {legend}
         </div>
@@ -510,7 +664,7 @@ export function ExposureTimelineChart({
   return (
     <Panel
       title={`${symbol} Exposure vs Shared Cap`}
-      subtitle="Interactive on-chain timeline · scroll to zoom, drag to pan"
+      subtitle="Interactive stepped on-chain timeline"
       aside={legend}
       bodyClassName="p-0"
     >
@@ -539,23 +693,29 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
       return { time: t, loop: l };
     });
     const vals = done.map((l) => Math.max(0, l.latencySec ?? 0)).sort((a, b) => a - b);
-    const med = vals.length === 0 ? 0 : vals.length % 2 ? vals[(vals.length - 1) / 2] : (vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2;
+    const med =
+      vals.length === 0
+        ? 0
+        : vals.length % 2
+          ? vals[(vals.length - 1) / 2]
+          : (vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2;
     return { points: pts, medianSec: med };
   }, [loops]);
 
   useEffect(() => {
     const el = hostRef.current;
     if (!el || points.length === 0) return;
+    const pal = readThemePalette();
 
     const map = new Map<number, Loop>();
     for (const p of points) map.set(p.time, p.loop);
     byTimeRef.current = map;
 
     const chart = createChart(el, {
-      ...DUSK_CHART_OPTIONS,
+      ...makeChartOptions(pal),
       width: el.clientWidth,
-      height: 190,
-      timeScale: { ...DUSK_CHART_OPTIONS.timeScale, secondsVisible: true },
+      height: 200,
+      timeScale: { ...makeChartOptions(pal).timeScale, secondsVisible: true },
     });
 
     const hist = chart.addSeries(HistogramSeries, {
@@ -567,14 +727,14 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
     hist.setData(
       points.map((p) => ({
         time: p.time as UTCTimestamp,
-        value: Math.max(0.1, p.loop.latencySec ?? 0),
-        color: p.loop.kind === 'limit' ? '#2dd4bf' : p.loop.kind === 'fill' ? '#10b981' : '#8d96a8',
+        value: Math.max(0.15, p.loop.latencySec ?? 0),
+        color: p.loop.kind === 'limit' ? pal.accent : p.loop.kind === 'fill' ? pal.bid : pal.fg2,
       })),
     );
 
     hist.createPriceLine({
       price: medianSec,
-      color: '#f59e0b',
+      color: pal.warn,
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,
@@ -606,20 +766,29 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
 
   return (
     <Panel
-      title="Cross-Chain Loop Latency"
-      subtitle="Every bar is one verified 3-hop Reactive callback (seconds)"
+      title="Cross-Chain Settlement Latency"
+      subtitle="Verified 3-hop Reactive callback speed per loop (seconds)"
       aside={
         <div className="flex items-center gap-3 text-[11px]">
-          <span className="flex items-center gap-1.5 text-fg-2"><span className="size-2 rounded-[2px] bg-accent" />Limit</span>
-          <span className="flex items-center gap-1.5 text-fg-2"><span className="size-2 rounded-[2px] bg-bid" />Fill</span>
-          <span className="flex items-center gap-1.5 text-fg-2"><span className="size-2 rounded-[2px] bg-fg-2" />Cancel</span>
+          <span className="flex items-center gap-1.5 text-fg-2">
+            <span className="size-2 rounded-[2px] bg-accent" />
+            Limit
+          </span>
+          <span className="flex items-center gap-1.5 text-fg-2">
+            <span className="size-2 rounded-[2px] bg-bid" />
+            Fill
+          </span>
+          <span className="flex items-center gap-1.5 text-fg-2">
+            <span className="size-2 rounded-[2px] bg-fg-2" />
+            Cancel
+          </span>
         </div>
       }
       bodyClassName="p-0"
     >
       {points.length === 0 ? (
-        <div className="flex h-[150px] items-center justify-center p-4 text-[13px] text-fg-3">
-          No completed cross-chain loops yet.
+        <div className="flex h-[160px] items-center justify-center p-4 text-[12.5px] text-fg-3">
+          Completed cross-chain Reactive loops will appear here once indexed.
         </div>
       ) : (
         <div className="flex flex-col">
@@ -631,12 +800,14 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
                 <Tag tone={active.kind === 'limit' ? 'accent' : active.kind === 'fill' ? 'bid' : 'neutral'}>{active.kind}</Tag>
                 <span className="num font-semibold text-bid-fg">{active.latencySec} s</span>
               </div>
-            ) : <span />}
+            ) : (
+              <span />
+            )}
             <span className="num text-fg-3">
               Median <strong className="text-fg">{medianSec} s</strong> · {points.length} loops
             </span>
           </div>
-          <div ref={hostRef} className="h-[190px] w-full" />
+          <div ref={hostRef} className="h-[200px] w-full" />
         </div>
       )}
     </Panel>

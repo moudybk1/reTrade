@@ -1,11 +1,12 @@
 'use client';
 
 import { CaretDown, Check } from '@phosphor-icons/react';
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useReadContracts } from 'wagmi';
 import { useApi } from '@/lib/api';
 import type { MarketSummary } from '@/lib/api';
-import { MARKET, MARKETS } from '@/lib/config';
+import { ADDRESS, BASE, DEPLOYED, MARKET, MARKETS, TRADER, UNICHAIN, guardAbi, registryAbi } from '@/lib/config';
 import type { MarketInfo, MarketSymbol } from '@/lib/config';
 import { cx } from './ui';
 
@@ -44,10 +45,92 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   return <Context.Provider value={{ market, setMarket }}>{children}</Context.Provider>;
 }
 
-const BADGE_PX = { xs: 18, sm: 24, md: 32, lg: 36 } as const;
+export type OnChainMarketBook = {
+  symbol: MarketSymbol;
+  limit: bigint;
+  filled: bigint;
+  open: bigint;
+  remaining: bigint;
+  regMax: bigint;
+  regNonce: bigint;
+  guardNonce: bigint;
+  limitStatus: 'unset' | 'pending' | 'applied';
+  ready: boolean;
+};
+
+/**
+ * Direct On-Chain Multi-Market Reader (Base Sepolia + Unichain Sepolia).
+ * Ensures every market strip, dropdown, and overview page displays live cap & exposure
+ * immediately from RPC — even when the optional local SQLite indexer is offline.
+ */
+export function useOnChainMarkets(pollMs = 4000): Record<MarketSymbol, OnChainMarketBook> {
+  const contracts = useMemo(
+    () =>
+      MARKETS.flatMap((m) => [
+        {
+          address: ADDRESS.registry,
+          abi: registryAbi,
+          functionName: 'limits' as const,
+          args: [TRADER, m.id] as const,
+          chainId: BASE,
+        },
+        {
+          address: ADDRESS.guard,
+          abi: guardAbi,
+          functionName: 'books' as const,
+          args: [m.id] as const,
+          chainId: UNICHAIN,
+        },
+      ]),
+    [],
+  );
+
+  const { data } = useReadContracts({
+    contracts,
+    query: { enabled: DEPLOYED, refetchInterval: pollMs },
+  });
+
+  return useMemo(() => {
+    const out = {} as Record<MarketSymbol, OnChainMarketBook>;
+    MARKETS.forEach((m, idx) => {
+      const regRes = data?.[idx * 2]?.result as readonly [bigint, bigint, bigint] | undefined;
+      const bookRes = data?.[idx * 2 + 1]?.result as readonly [bigint, bigint, bigint, bigint] | undefined;
+      const ready = regRes !== undefined && bookRes !== undefined;
+      const [regMax, regNonce] = regRes ?? [0n, 0n];
+      const [limit, guardNonce, filled, open] = bookRes ?? [0n, 0n, 0n, 0n];
+      const used = filled + open;
+      const remaining = limit > used ? limit - used : 0n;
+      const limitStatus = regNonce === 0n ? 'unset' : regNonce > guardNonce ? 'pending' : 'applied';
+
+      out[m.symbol] = {
+        symbol: m.symbol,
+        limit,
+        filled,
+        open,
+        remaining,
+        regMax,
+        regNonce,
+        guardNonce,
+        limitStatus,
+        ready,
+      };
+    });
+    return out;
+  }, [data]);
+}
+
+const BADGE_PX = { xs: 18, sm: 24, md: 30, lg: 38 } as const;
 
 /** Authentic crisp SVG crypto brand logos for BTC, ETH, and SOL (zero external CDN dependency). */
-export function AssetBadge({ symbol, size = 'md', className }: { symbol: MarketSymbol; size?: keyof typeof BADGE_PX; className?: string }) {
+export function AssetBadge({
+  symbol,
+  size = 'md',
+  className,
+}: {
+  symbol: MarketSymbol;
+  size?: keyof typeof BADGE_PX;
+  className?: string;
+}) {
   const uid = useId();
   const px = BADGE_PX[size];
 
@@ -79,11 +162,10 @@ export function AssetBadge({ symbol, size = 'md', className }: { symbol: MarketS
     );
   }
 
-  // SOL-PERP
   const gradId = `sol-${uid}`;
   return (
     <svg width={px} height={px} viewBox="0 0 32 32" className={cx('flex-none', className)} aria-hidden>
-      <circle cx="16" cy="16" r="15.5" fill="#0B1018" stroke="rgba(255,255,255,0.14)" />
+      <circle cx="16" cy="16" r="15.5" fill="#0B1018" stroke="rgba(255,255,255,0.16)" />
       <defs>
         <linearGradient id={gradId} x1="7" y1="24" x2="25" y2="8" gradientUnits="userSpaceOnUse">
           <stop offset="0%" stopColor="#9945FF" />
@@ -99,8 +181,12 @@ export function AssetBadge({ symbol, size = 'md', className }: { symbol: MarketS
   );
 }
 
-/** Pro terminal asset selector used inside the dedicated Market Instrument Bar (not the navbar). */
-export function InstrumentSelector() {
+/** Pro terminal asset selector with live on-chain utilization meters inside the dropdown. */
+export function InstrumentSelector({
+  onChainBooks,
+}: {
+  onChainBooks?: Record<MarketSymbol, OnChainMarketBook>;
+}) {
   const { market, setMarket } = useMarket();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -127,15 +213,22 @@ export function InstrumentSelector() {
         aria-expanded={open}
         aria-label="Switch perpetual market"
         onClick={() => setOpen(!open)}
-        className="group flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-raised"
+        className={cx(
+          'group flex items-center gap-2.5 rounded-xl border px-2.5 py-1.5 text-left transition-all duration-150',
+          open ? 'border-accent/45 bg-raised-2' : 'border-line bg-raised/65 hover:border-line-2 hover:bg-raised',
+        )}
       >
-        <AssetBadge symbol={market.symbol} />
+        <AssetBadge symbol={market.symbol} size="sm" />
         <div className="flex flex-col leading-tight">
-          <span className="flex items-center gap-1.5 text-[14px] font-semibold text-fg">
+          <span className="flex items-center gap-1.5 text-[14px] font-bold tracking-[-0.015em] text-fg">
             {market.symbol}
-            <CaretDown size={13} className={cx('text-fg-3 transition-transform duration-150', open && 'rotate-180 text-fg')} aria-hidden />
+            <CaretDown
+              size={12}
+              className={cx('text-fg-3 transition-transform duration-200', open && 'rotate-180 text-accent')}
+              aria-hidden
+            />
           </span>
-          <span className="text-[11px] text-fg-3">{market.name} Perpetual</span>
+          <span className="text-[10.5px] font-medium text-fg-3">{market.name} Perp</span>
         </div>
       </button>
 
@@ -143,17 +236,30 @@ export function InstrumentSelector() {
         <div
           role="listbox"
           aria-label="Select perpetual market"
-          className="absolute left-0 z-50 mt-2 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-line-2 bg-canvas shadow-[0_20px_50px_-14px_rgb(0_0_0/0.9)]"
+          className="panel-elevated absolute left-0 z-50 mt-2 w-[360px] max-w-[calc(100vw-1.5rem)] overflow-hidden"
         >
-          <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-line bg-raised/60 px-3.5 py-2 text-[10px] font-medium tracking-wider text-fg-3 uppercase">
-            <span>Market</span>
-            <span className="w-16 text-right">Cap</span>
+          <div className="grid grid-cols-[1fr_auto_auto] gap-3 border-b border-line bg-raised/70 px-3.5 py-2 text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
+            <span>Perpetual Book</span>
+            <span className="w-16 text-right">Max Cap</span>
             <span className="w-20 text-right">Room Left</span>
           </div>
-          <div className="divide-y divide-line p-1">
+          <div className="divide-y divide-line-subtle p-1.5">
             {MARKETS.map((m) => {
               const active = m.symbol === market.symbol;
               const s = summaries.data?.items.find((x) => x.symbol === m.symbol);
+              const oc = onChainBooks?.[m.symbol];
+
+              const status = oc?.ready ? oc.limitStatus : s?.limitStatus;
+              const limStr = oc?.ready ? oc.limit.toString() : s?.limit;
+              const remStr = oc?.ready ? oc.remaining.toString() : s?.remaining;
+              const usedNum = oc?.ready
+                ? Number(oc.filled + oc.open)
+                : s
+                  ? Number(s.filled) + Number(s.open)
+                  : 0;
+              const limNum = Number(limStr ?? 0);
+              const util = limNum > 0 ? Math.min(100, Math.round((usedNum / limNum) * 100)) : 0;
+
               return (
                 <button
                   key={m.symbol}
@@ -165,36 +271,44 @@ export function InstrumentSelector() {
                     setOpen(false);
                   }}
                   className={cx(
-                    'grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors',
-                    active ? 'bg-raised-2' : 'hover:bg-raised',
+                    'grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors',
+                    active ? 'bg-raised-2 ring-1 ring-accent/30' : 'hover:bg-raised',
                   )}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <AssetBadge symbol={m.symbol} size="sm" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[13px] font-semibold text-fg">{m.symbol}</span>
                         {active ? <Check size={12} className="text-accent" aria-hidden /> : null}
                       </div>
-                      <span className="text-[11px] text-fg-3">
-                        {s ? (s.limitStatus === 'unset' ? 'No cap set' : `${s.liveOrders} open ${s.liveOrders === 1 ? 'bid' : 'bids'}`) : m.name}
-                      </span>
+                      <div className="mt-0.5 flex items-center gap-2 text-[11px] text-fg-3">
+                        <span>{m.name}</span>
+                        {status && status !== 'unset' && limNum > 0 ? (
+                          <span className="inline-flex items-center gap-1">
+                            <span className="h-1 w-10 overflow-hidden rounded-full bg-void">
+                              <span className="block h-full bg-accent" style={{ width: `${util}%` }} />
+                            </span>
+                            <span className="num text-[10px]">{util}%</span>
+                          </span>
+                        ) : null}
+                      </div>
                     </div>
                   </div>
-                  <span className="num w-16 text-right text-[13px] text-fg-2">
-                    {s ? (s.limitStatus === 'unset' ? '—' : s.limit) : '…'}
+                  <span className="num w-16 text-right text-[12.5px] font-medium text-fg-2">
+                    {status ? (status === 'unset' ? '—' : limStr) : '…'}
                   </span>
                   <span
                     className={cx(
-                      'num w-20 text-right text-[13px] font-semibold',
-                      !s || s.limitStatus === 'unset'
+                      'num w-20 text-right text-[12.5px] font-semibold',
+                      !status || status === 'unset'
                         ? 'text-fg-3'
-                        : Number(s.remaining) === 0
+                        : Number(remStr) === 0
                           ? 'text-warn'
                           : 'text-bid-fg',
                     )}
                   >
-                    {s ? (s.limitStatus === 'unset' ? 'Unset' : s.remaining) : '…'}
+                    {status ? (status === 'unset' ? 'Unset' : remStr) : '…'}
                   </span>
                 </button>
               );

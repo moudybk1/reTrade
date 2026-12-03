@@ -1,10 +1,18 @@
 'use client';
 
-import { ArrowUpRight, Check, Copy } from '@phosphor-icons/react';
+import {
+  ArrowUpRight,
+  Check,
+  CheckCircle,
+  Copy,
+  Tray,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { CHAIN, explorer } from '@/lib/config';
-import { Button, Notice, Tag, cx } from './ui';
+import { Button, Tag, cx } from './ui';
 
 /** A figure that flashes when it changes, never on first paint. */
 export function Num({ value, className }: { value: string | number; className?: string }) {
@@ -14,7 +22,7 @@ export function Num({ value, className }: { value: string | number; className?: 
     prev.current = value;
   });
   return (
-    <span key={String(value)} className={cx('num', changed && 'flash-num', className)}>
+    <span key={String(value)} className={cx('num rounded-xs', changed && 'flash-num', className)}>
       {value}
     </span>
   );
@@ -50,8 +58,8 @@ export function Stat({
         <Num
           value={value}
           className={cx(
-            'rounded-sm font-semibold tracking-[-0.02em]',
-            size === 'lg' ? 'text-[34px] leading-9 sm:text-[38px] sm:leading-10' : 'text-[26px] leading-8 sm:text-[28px]',
+            'font-semibold tracking-[-0.025em]',
+            size === 'lg' ? 'text-[32px] leading-9 sm:text-[36px]' : 'text-[24px] leading-7 sm:text-[26px]',
             STAT_TONE[tone],
           )}
         />
@@ -62,26 +70,40 @@ export function Stat({
   );
 }
 
-/** Filled (bid), then open (accent), against the limit line. Anything past the limit is ask. */
+/**
+ * Interactive Multi-Segment Shared Exposure Gauge:
+ * - Filled (emerald) + Open Bids (accent) against Max Cap marker.
+ * - Supports live ghost preview for incoming order (`previewOrderQty`) AND proposed cap (`proposedLimit`).
+ */
 export function ExposureBar({
   limit,
   filled,
   open,
   proposedLimit,
+  previewOrderQty,
+  compact = false,
   className,
 }: {
   limit: number;
   filled: number;
   open: number;
   proposedLimit?: number | null;
+  previewOrderQty?: number | null;
+  compact?: boolean;
   className?: string;
 }) {
   const used = filled + open;
-  const scale = Math.max(limit, used, proposedLimit ?? 0, 1);
+  const incoming = previewOrderQty != null && previewOrderQty > 0 ? previewOrderQty : 0;
+  const room = Math.max(0, limit - used);
+  const previewAccepted = limit > 0 ? Math.min(incoming, room) : 0;
+  const previewTrimmed = limit > 0 ? Math.max(0, incoming - room) : incoming;
+
+  const scale = Math.max(limit, used + (previewTrimmed > 0 ? Math.min(previewTrimmed, Math.max(15, limit * 0.2)) : previewAccepted), proposedLimit ?? 0, 1);
   const pct = (n: number) => `${Math.min(100, Math.max(0, (n / scale) * 100))}%`;
-  const filledIn = Math.min(filled, limit);
-  const openIn = Math.max(0, Math.min(used, limit) - filledIn);
-  const over = Math.max(0, used - limit);
+
+  const filledIn = limit > 0 ? Math.min(filled, limit) : filled;
+  const openIn = limit > 0 ? Math.max(0, Math.min(used, limit) - filledIn) : open;
+  const over = limit > 0 ? Math.max(0, used - limit) : 0;
   const utilPct = limit > 0 ? Math.round((used / limit) * 100) : used > 0 ? 100 : 0;
 
   return (
@@ -89,46 +111,95 @@ export function ExposureBar({
       <div
         role="img"
         aria-label={`Filled ${filled}, open ${open}, limit ${limit} contracts${over ? `, ${over} above the limit` : ''}`}
-        className="relative h-3.5"
+        className={cx('relative', compact ? 'h-2.5' : 'h-4')}
       >
-        <div className="flex h-full overflow-hidden rounded-md bg-raised-2 ring-1 ring-line">
-          <div className="bg-bid transition-[width] duration-200 ease-out" style={{ width: pct(filledIn) }} />
-          <div className="bg-accent transition-[width] duration-200 ease-out" style={{ width: pct(openIn) }} />
-          <div className="bg-ask transition-[width] duration-200 ease-out" style={{ width: pct(over) }} />
+        <div className="flex h-full overflow-hidden rounded-full bg-void/90 ring-1 ring-line-2/70 shadow-[inset_0_1px_2px_rgb(0_0_0/0.6)]">
+          {/* 1. Filled exposure */}
+          <div
+            className="bg-bid transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ width: pct(filledIn) }}
+          />
+          {/* 2. Live open bids */}
+          <div
+            className="bg-accent transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ width: pct(openIn) }}
+          />
+          {/* 3. Live ghost preview of accepted portion of incoming order */}
+          {previewAccepted > 0 ? (
+            <div
+              title={`Preview +${previewAccepted} accepted`}
+              className="bg-bid/35 ring-1 ring-inset ring-bid/60 transition-[width] duration-200"
+              style={{
+                width: pct(previewAccepted),
+                backgroundImage:
+                  'repeating-linear-gradient(-45deg, transparent, transparent 4px, rgb(52 211 153 / 0.28) 4px, rgb(52 211 153 / 0.28) 8px)',
+              }}
+            />
+          ) : null}
+          {/* 4. Over-cap or Auto-Trimmed overflow */}
+          {over > 0 ? (
+            <div className="bg-ask transition-[width] duration-300" style={{ width: pct(over) }} />
+          ) : previewTrimmed > 0 && limit > 0 ? (
+            <div
+              title={`${previewTrimmed} will be auto-trimmed by ExposureGuard`}
+              className="bg-warn/35 transition-[width] duration-200"
+              style={{
+                width: pct(Math.min(previewTrimmed, Math.max(15, limit * 0.2))),
+                backgroundImage:
+                  'repeating-linear-gradient(-45deg, transparent, transparent 4px, rgb(245 158 11 / 0.35) 4px, rgb(245 158 11 / 0.35) 8px)',
+              }}
+            />
+          ) : null}
         </div>
+
+        {/* Active Cap Marker */}
         {limit > 0 ? (
           <div
-            title={`Active limit: ${limit}`}
-            className="absolute -inset-y-1 w-0.5 rounded-full bg-fg shadow-[0_0_8px_rgb(255_255_255/0.5)]"
+            title={`Active Max Cap: ${limit}`}
+            className="pointer-events-none absolute -inset-y-1 w-[2px] rounded-full bg-fg shadow-[0_0_10px_rgb(255_255_255/0.75)] transition-[left] duration-300"
             style={{ left: `calc(${pct(limit)} - 1px)` }}
           />
         ) : null}
+
+        {/* Proposed Cap Marker */}
         {proposedLimit != null && proposedLimit !== limit ? (
           <div
-            title={`Proposed limit: ${proposedLimit}`}
-            className="absolute -inset-y-1.5 w-0.5 border-l-2 border-dashed border-warn"
+            title={`Proposed Cap: ${proposedLimit}`}
+            className="pointer-events-none absolute -inset-y-1.5 w-0.5 border-l-2 border-dashed border-warn transition-[left] duration-200"
             style={{ left: `calc(${pct(proposedLimit)} - 1px)` }}
           />
         ) : null}
       </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-        <Legend color="bg-bid" label={`Filled ${filled}`} />
-        <Legend color="bg-accent" label={`Open ${open}`} />
-        {over ? <Legend color="bg-ask" label={`Over Cap ${over}`} /> : null}
-        {proposedLimit != null && proposedLimit !== limit ? <Legend color="bg-warn" label={`New Cap ${proposedLimit}`} /> : null}
-        <span className="label num ml-auto text-fg-2">
-          {limit > 0 ? `${utilPct}% of ${limit} cap` : 'No cap active'}
-        </span>
-      </div>
+
+      {!compact ? (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px]">
+          <Legend color="bg-bid" label="Filled" value={filled} />
+          <Legend color="bg-accent" label="Open Bids" value={open} />
+          {previewAccepted > 0 ? <Legend color="bg-bid/50 ring-1 ring-bid" label="Order Preview" value={`+${previewAccepted}`} /> : null}
+          {previewTrimmed > 0 && limit > 0 ? <Legend color="bg-warn" label="Auto-Trim" value={previewTrimmed} /> : null}
+          {over > 0 ? <Legend color="bg-ask" label="Over Cap" value={over} /> : null}
+          {proposedLimit != null && proposedLimit !== limit ? <Legend color="bg-warn" label="Target Cap" value={proposedLimit} /> : null}
+          <span className="num ml-auto text-[11.5px] font-medium text-fg-2">
+            {limit > 0 ? (
+              <>
+                <strong className="text-fg">{utilPct}%</strong> utilized ({used}/{limit})
+              </>
+            ) : (
+              <span className="text-warn">Cap unset · Fail-closed</span>
+            )}
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function Legend({ color, label }: { color: string; label: string }) {
+function Legend({ color, label, value }: { color: string; label: string; value: string | number }) {
   return (
-    <span className="label flex items-center gap-1.5 text-fg-2">
+    <span className="inline-flex items-center gap-1.5 text-fg-3">
       <span className={cx('size-2 rounded-[3px]', color)} aria-hidden />
-      {label}
+      <span>{label}</span>
+      <strong className="num font-semibold text-fg-2">{value}</strong>
     </span>
   );
 }
@@ -141,7 +212,7 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
     <Button
       variant="quiet"
       size="xs"
-      className="h-6 px-1.5"
+      className="h-6 w-6 p-0"
       aria-label={done ? 'Copied' : label}
       onClick={() =>
         navigator.clipboard.writeText(value).then(() => {
@@ -150,7 +221,7 @@ export function CopyButton({ value, label = 'Copy' }: { value: string; label?: s
         })
       }
     >
-      {done ? <Check size={13} className="text-bid-fg" /> : <Copy size={13} />}
+      {done ? <Check size={12} className="text-bid-fg" /> : <Copy size={12} />}
     </Button>
   );
 }
@@ -160,24 +231,26 @@ export function TxLink({ chainId, hash, tag, copy }: { chainId: number; hash: st
   const text = (
     <>
       {short(hash)}
-      {tag ? <span className="font-sans text-fg-3"> · {CHAIN[chainId].short}</span> : null}
+      {tag ? <span className="font-sans text-[10.5px] text-fg-3"> · {CHAIN[chainId].short}</span> : null}
     </>
   );
   return (
-    <span className="inline-flex items-center gap-0.5 font-mono text-[12px] whitespace-nowrap text-fg-2">
+    <span className="inline-flex items-center gap-0.5 font-mono text-[11.5px] whitespace-nowrap text-fg-2">
       {href ? (
         <a
           href={href}
           target="_blank"
           rel="noopener noreferrer"
           title={`${hash} on ${CHAIN[chainId].name}`}
-          className="inline-flex items-center gap-1 rounded px-1 py-0.5 transition-colors duration-150 hover:bg-raised-2 hover:text-fg"
+          className="inline-flex items-center gap-1 rounded-md border border-transparent px-1.5 py-0.5 transition-colors duration-150 hover:border-line-2 hover:bg-raised-2 hover:text-fg"
         >
           {text}
-          <ArrowUpRight size={12} aria-hidden />
+          <ArrowUpRight size={11} className="text-fg-3" aria-hidden />
         </a>
       ) : (
-        <span title={hash} className="px-1 py-0.5">{text}</span>
+        <span title={hash} className="px-1 py-0.5">
+          {text}
+        </span>
       )}
       {copy ? <CopyButton value={hash} label="Copy transaction hash" /> : null}
     </span>
@@ -190,36 +263,44 @@ export function LoopStepper({ steps }: { steps: Step[] }) {
   return (
     <ol className="flex flex-col">
       {steps.map((s, i) => (
-        <li key={s.title} className="relative flex gap-3.5 pb-5 last:pb-0">
+        <li key={s.title} className="relative flex gap-3 pb-4 last:pb-0">
           {i < steps.length - 1 ? (
             <span
-              className={cx('absolute top-6 bottom-0 left-[11px] w-px', s.state === 'done' ? 'bg-bid/50' : 'bg-line-2')}
+              className={cx(
+                'absolute top-6 bottom-0 left-[11px] w-px transition-colors duration-300',
+                s.state === 'done' ? 'bg-bid/55' : s.state === 'running' ? 'bg-warn/50' : 'bg-line-2',
+              )}
               aria-hidden
             />
           ) : null}
           <span
             className={cx(
-              'mt-0.5 flex size-6 flex-none items-center justify-center rounded-full border text-[11px] font-semibold',
-              s.state === 'done' && 'border-bid/60 bg-bid/15 text-bid-fg',
-              s.state === 'running' && 'border-warn/70 bg-warn/12 text-warn',
+              'mt-0.5 flex size-6 flex-none items-center justify-center rounded-full border text-[11px] font-semibold transition-all duration-300',
+              s.state === 'done' && 'border-bid/60 bg-bid/15 text-bid-fg shadow-[0_0_12px_rgb(16_185_129/0.2)]',
+              s.state === 'running' && 'border-warn/70 bg-warn/15 text-warn shadow-[0_0_12px_rgb(245_158_11/0.25)]',
               s.state === 'todo' && 'border-line-2 bg-raised text-fg-3',
             )}
           >
-            {s.state === 'done' ? <Check size={12} weight="bold" /> : <span className={cx('size-1.5 rounded-full bg-current', s.state === 'running' && 'live-dot')} />}
+            {s.state === 'done' ? (
+              <Check size={12} weight="bold" />
+            ) : (
+              <span className={cx('size-1.5 rounded-full bg-current', s.state === 'running' && 'live-dot')} />
+            )}
           </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1 text-[13px]">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-fg">{s.title}</span>
-              <span className="rounded bg-raised-2 px-1.5 py-0.5 text-[11px] text-fg-2">{CHAIN[s.chainId].name}</span>
-              <span className="sr-only">: {s.state === 'done' ? 'done' : s.state === 'running' ? 'in progress' : 'not started'}</span>
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-[12.5px]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-fg">{s.title}</span>
+              <span className="rounded-md border border-line bg-raised px-1.5 py-0.5 text-[10px] font-medium text-fg-3">
+                {CHAIN[s.chainId].name}
+              </span>
             </div>
-            {s.subtitle ? <p className="text-[12px] text-fg-3">{s.subtitle}</p> : null}
-            <div>
+            {s.subtitle ? <p className="text-[11.5px] text-fg-3">{s.subtitle}</p> : null}
+            <div className="mt-0.5">
               {s.hash ? (
                 <TxLink chainId={s.chainId} hash={s.hash} copy />
               ) : (
-                <span className={cx('text-[12px]', s.state === 'running' ? 'text-warn' : 'text-fg-3')}>
-                  {s.state === 'running' ? 'Waiting for confirmation…' : 'Not started'}
+                <span className={cx('text-[11.5px]', s.state === 'running' ? 'font-medium text-warn' : 'text-fg-3')}>
+                  {s.state === 'running' ? 'Awaiting block confirmation…' : 'Idle'}
                 </span>
               )}
             </div>
@@ -231,43 +312,92 @@ export function LoopStepper({ steps }: { steps: Step[] }) {
 }
 
 export function LimitStatus({ status, seconds }: { status: 'unset' | 'pending' | 'applied'; seconds?: number | null }) {
-  if (status === 'unset') return <Tag>No cap set</Tag>;
+  if (status === 'unset') {
+    return (
+      <Tag tone="warn" className="gap-1.5 normal-case">
+        <span className="size-1.5 rounded-full bg-warn" aria-hidden />
+        Cap Unset
+      </Tag>
+    );
+  }
   if (status === 'pending') {
     return (
       <Tag tone="warn" className="gap-1.5 normal-case">
         <span className="live-dot size-1.5 rounded-full bg-warn" aria-hidden />
-        Syncing across chains{seconds != null ? <span className="num">· {seconds} s</span> : null}
+        Syncing{seconds != null ? <span className="num">· {seconds}s</span> : null}
       </Tag>
     );
   }
   return (
     <Tag tone="bid" className="gap-1.5 normal-case">
       <span className="size-1.5 rounded-full bg-bid-fg" aria-hidden />
-      Active{seconds != null ? <span className="num">· {seconds} s sync</span> : null}
+      Enforced{seconds != null ? <span className="num">· ~{seconds}s</span> : null}
     </Tag>
   );
 }
 
-const DECISION_TONE = { trimmed: 'accent', rejected: 'ask', reserved: 'bid', released: 'neutral', fill: 'neutral', limit: 'bid' } as const;
-const DECISION_WORD = { trimmed: 'Trimmed', rejected: 'Rejected', reserved: 'Accepted', released: 'Released', fill: 'Filled', limit: 'Cap Set' } as const;
+const DECISION_TONE = {
+  trimmed: 'accent',
+  rejected: 'ask',
+  reserved: 'bid',
+  released: 'neutral',
+  fill: 'bid',
+  limit: 'accent',
+} as const;
+
+const DECISION_WORD = {
+  trimmed: 'Auto-Trimmed',
+  rejected: 'Rejected',
+  reserved: 'Accepted',
+  released: 'Released',
+  fill: 'Filled',
+  limit: 'Cap Synced',
+} as const;
+
 export function DecisionTag({ type }: { type: keyof typeof DECISION_TONE }) {
   return <Tag tone={DECISION_TONE[type]}>{DECISION_WORD[type]}</Tag>;
 }
 
-export function Empty({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function Empty({
+  title,
+  children,
+  action,
+}: {
+  title?: string;
+  children: ReactNode;
+  action?: ReactNode;
+}) {
   return (
-    <div className="flex flex-col items-start gap-3 p-6">
-      <p className="max-w-[46ch] text-[13px] text-fg-2">{children}</p>
-      {action}
+    <div className="flex flex-col items-center justify-center gap-3 px-6 py-10 text-center">
+      <span className="flex size-10 items-center justify-center rounded-xl border border-line bg-raised text-fg-3">
+        <Tray size={18} aria-hidden />
+      </span>
+      <div className="flex max-w-[44ch] flex-col gap-1">
+        {title ? <p className="text-[13.5px] font-semibold text-fg">{title}</p> : null}
+        <p className="text-[12.5px] leading-relaxed text-fg-3">{children}</p>
+      </div>
+      {action ? <div className="mt-1 flex flex-wrap items-center justify-center gap-2">{action}</div> : null}
     </div>
   );
 }
 
 export function ApiDown({ retry }: { retry: () => void }) {
   return (
-    <Notice tone="warn" action={<Button variant="ghost" size="xs" onClick={retry}>Retry</Button>}>
-      Can&apos;t reach the indexer API right now. On-chain contract reads still work directly from RPC.
-    </Notice>
+    <div
+      role="status"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-2 bg-raised/90 px-3.5 py-2 text-[12px] text-fg-2"
+    >
+      <div className="flex items-center gap-2">
+        <WarningCircle size={15} className="shrink-0 text-warn" aria-hidden />
+        <span>
+          <strong className="font-medium text-fg">Indexer offline:</strong> Historical event tables require{' '}
+          <code className="rounded bg-void px-1.5 py-0.5 font-mono text-[11px] text-accent">npm run indexer</code>. Live on-chain RPC reads &amp; trading remain active.
+        </span>
+      </div>
+      <Button variant="ghost" size="xs" onClick={retry}>
+        Reconnect
+      </Button>
+    </div>
   );
 }
 
@@ -284,13 +414,38 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setToasts((t) => [...t, { id, text, tone }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 5500);
   }, []);
+
+  const dismiss = useCallback((id: number) => {
+    setToasts((t) => t.filter((x) => x.id !== id));
+  }, []);
+
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2 lg:bottom-5">
+      <div className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-[min(400px,calc(100vw-2rem))] flex-col gap-2.5 lg:bottom-5">
         {toasts.map((t) => (
-          <div key={t.id} className="rise pointer-events-auto shadow-[0_18px_40px_-14px_rgb(0_0_0/0.85)]">
-            <Notice tone={t.tone}>{t.text}</Notice>
+          <div
+            key={t.id}
+            role={t.tone === 'warn' ? 'alert' : 'status'}
+            className={cx(
+              'rise pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-canvas/95 p-3.5 text-[12.5px] leading-snug backdrop-blur-xl shadow-[0_22px_48px_-14px_rgb(0_0_0/0.9)]',
+              t.tone === 'warn' ? 'border-warn/45 text-warn' : 'border-accent/35 text-fg',
+            )}
+          >
+            {t.tone === 'warn' ? (
+              <WarningCircle size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+            ) : (
+              <CheckCircle size={16} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+            )}
+            <span className="min-w-0 flex-1">{t.text}</span>
+            <button
+              type="button"
+              aria-label="Dismiss notification"
+              onClick={() => dismiss(t.id)}
+              className="rounded p-0.5 text-fg-3 transition-colors hover:bg-raised hover:text-fg"
+            >
+              <X size={13} aria-hidden />
+            </button>
           </div>
         ))}
       </div>
