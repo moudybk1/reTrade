@@ -34,7 +34,13 @@ async function refreshLiveMid() {
   }
 }
 
-type CachedSignal = { fetchedAt: number; trades: { side: 'Long' | 'Short'; valueUsd: number }[] };
+type CachedSignal = { fetchedAt: number; trades: { side: 'Long' | 'Short'; action?: string; valueUsd: number }[] };
+
+function isBullishFlow(side: 'Long' | 'Short', action = ''): boolean {
+  const a = action.toLowerCase();
+  const isReducing = a.includes('reduce') || a.includes('close');
+  return side === 'Long' ? !isReducing : isReducing;
+}
 
 async function readNansenBias(coin: string): Promise<'BULLISH' | 'BEARISH' | 'NEUTRAL' | null> {
   if (!NANSEN_KEY) return null;
@@ -59,11 +65,12 @@ async function readNansenBias(coin: string): Promise<'BULLISH' | 'BEARISH' | 'NE
         }),
       });
       if (res.ok) {
-        const raw = (await res.json()) as { data?: { side?: string; value_usd?: number }[] };
+        const raw = (await res.json()) as { data?: { side?: string; action?: string; value_usd?: number }[] };
         entry = {
           fetchedAt: Date.now(),
           trades: (raw.data ?? []).map((r) => ({
             side: String(r.side ?? '').toLowerCase().includes('short') ? 'Short' : 'Long',
+            action: String(r.action ?? ''),
             valueUsd: Number(r.value_usd ?? 0),
           })),
         };
@@ -75,14 +82,14 @@ async function readNansenBias(coin: string): Promise<'BULLISH' | 'BEARISH' | 'NE
     }
   }
   if (!entry || entry.trades.length === 0) return null;
-  let longUsd = 0;
-  let shortUsd = 0;
+  let buyUsd = 0;
+  let sellUsd = 0;
   for (const t of entry.trades) {
-    if (t.side === 'Long') longUsd += t.valueUsd;
-    else shortUsd += t.valueUsd;
+    if (isBullishFlow(t.side, t.action)) buyUsd += t.valueUsd;
+    else sellUsd += t.valueUsd;
   }
-  const tot = longUsd + shortUsd;
-  const pct = tot > 0 ? (longUsd / tot) * 100 : 50;
+  const tot = buyUsd + sellUsd;
+  const pct = tot > 0 ? (buyUsd / tot) * 100 : 50;
   return pct >= 58 ? 'BULLISH' : pct <= 42 ? 'BEARISH' : 'NEUTRAL';
 }
 

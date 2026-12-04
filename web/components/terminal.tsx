@@ -1589,7 +1589,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                               {nansenQuery.data.summary.bias}
                             </Tag>
                             <span className="num text-[12px] font-bold text-fg">
-                              {nansenQuery.data.summary.longPct}% Long / {100 - nansenQuery.data.summary.longPct}% Short
+                              {nansenQuery.data.summary.longPct}% Buy / {100 - nansenQuery.data.summary.longPct}% Sell
                             </span>
                           </div>
                         </div>

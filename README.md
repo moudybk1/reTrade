@@ -91,10 +91,12 @@ Re-measure anytime with `npm run latency -- --path limit|fill|cancel --count 10`
 
 ## Web Terminal Features
 
-- **Unified Pro Trading Terminal (`/`)**: Flat Shared Exposure Guard command strip, TradingView candlestick & volume chart with open-bid + Uniswap v4 LP range overlays, live side-by-side L2 Market Depth, stepped Exposure History chart, 3-mode execution ticket (`Bot Order` · `Delta Hedge` · `Risk Cap`), and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History.
-- **Uniswap v4 Delta-Neutral Engine (`/delta`)**: Concentrated liquidity delta curve across `[Pa, Pb]`, interactive Uniswap v4 swap shock simulator with live 3-hop Reactive rebalance trace, unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge), and `ExposureGuard`-bounded hedge execution.
+- **Unified Pro Trading Terminal (`/`)**: Flat Shared Exposure Guard command strip, TradingView candlestick & volume chart with open-bid + Uniswap v4 LP range overlays, live side-by-side L2 Market Depth, stepped Exposure History chart, 3-mode execution ticket (`Bot Order` · `Delta Hedge` · `Risk Cap`), and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History / **Smart Money (Nansen)**.
+- **Nansen Smart Money Signal Layer (`/api/nansen` + `runner/run.ts`)**: Server-side integration with `POST https://api.nansen.ai/api/v1/smart-money/perp-trades` restricted to `BTC`, `ETH`, and `SOL` with 15-minute disk+memory caching (`.nansen-cache.json`) and 60s refresh cooldown to minimize credit usage. Classifies true directional order flow (`Open/Add Long` + `Reduce/Close Short` = Buying pressure vs `Open/Add Short` + `Reduce/Close Long` = Selling pressure) and bridges signals directly to `Agentic AI` bids or `Base Sepolia` Risk Cap tightening.
+- **Uniswap v4 Delta-Neutral Engine (`/delta`)**: Concentrated liquidity delta curve across `[Pa, Pb]`, interactive Uniswap v4 swap shock simulator with live 3-hop Reactive rebalance trace, unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge), live `DeltaRebalanced` feed (`/api/v1/delta/rebalances`), and `ExposureGuard`-bounded hedge execution.
 - **Perpetual Markets Overview (`/markets`)**: Multi-market portfolio across `BTC-PERP`, `ETH-PERP`, and `SOL-PERP` with live mark prices, cap utilization, and 1-click Terminal / Delta / Cap navigation.
-- **Reactive Proof & Latency Explorer (`/loop`)**: Live 3-hop cross-chain transaction ledger (with verified `LOOP.md` testnet snapshot fallback when offline), interactive Risk Window Leakage benchmark, latency histogram, and verified contract addresses.
+- **Reactive Proof & Latency Explorer (`/loop`)**: Live 3-hop cross-chain transaction ledger (with verified testnet snapshot fallback when offline), interactive Risk Window Leakage benchmark, latency histogram, and verified contract addresses.
+- **Single-VPS Deployment Kit (`deploy/`)**: Ready-to-run `ecosystem.config.cjs` (PM2), `start-indexer.sh`, `Caddyfile` (auto-HTTPS), and `deploy-vps.sh`.
 
 ## Quick Start
 
