@@ -138,7 +138,7 @@ export default function LoopPage() {
             <Waves size={14} className="text-accent" aria-hidden />
             Delta Neutral
           </ButtonLink>
-          <ButtonLink href="/" variant="ghost" size="sm">
+          <ButtonLink href="/trade" variant="ghost" size="sm">
             Terminal
             <ArrowRight size={13} aria-hidden />
           </ButtonLink>

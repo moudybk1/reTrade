@@ -1,7 +1,7 @@
 'use client';
 
-import { TradingTerminal } from '@/components/terminal';
+import { LandingPage } from '@/components/landing';
 
 export default function HomePage() {
-  return <TradingTerminal />;
+  return <LandingPage />;
 }

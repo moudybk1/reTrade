@@ -38,7 +38,7 @@ export default function MarketsPage() {
     })),
   });
 
-  function openMarket(symbol: MarketSymbol, path: '/' | '/limit' | '/delta' = '/') {
+  function openMarket(symbol: MarketSymbol, path: '/trade' | '/limit' | '/delta' = '/trade') {
     setMarket(symbol);
     router.push(path);
   }
@@ -122,7 +122,7 @@ export default function MarketsPage() {
           return (
             <article
               key={m.symbol}
-              onClick={() => openMarket(m.symbol, '/')}
+              onClick={() => openMarket(m.symbol, '/trade')}
               className={cx(
                 'panel group flex h-full cursor-pointer flex-col justify-between gap-4 p-5 transition-all duration-200 hover:border-accent/45',
                 isCurrent && 'ring-1 ring-accent/35',
@@ -212,7 +212,7 @@ export default function MarketsPage() {
                     variant={isCurrent ? 'primary' : 'ghost'}
                     size="sm"
                     className="flex-1"
-                    onClick={() => openMarket(m.symbol, '/')}
+                    onClick={() => openMarket(m.symbol, '/trade')}
                   >
                     Open Terminal
                     <ArrowRight size={13} aria-hidden />
@@ -269,7 +269,7 @@ export default function MarketsPage() {
                 return (
                   <tr
                     key={m.symbol}
-                    onClick={() => openMarket(m.symbol, '/')}
+                    onClick={() => openMarket(m.symbol, '/trade')}
                     className={cx(
                       'cursor-pointer transition-colors hover:bg-raised/60',
                       isCurrent && 'bg-raised/35',
@@ -336,7 +336,7 @@ export default function MarketsPage() {
                     </td>
                     <td className="px-3 py-3.5">{m.ready ? <LimitStatus status={m.status} /> : <span className="text-fg-3">…</span>}</td>
                     <td className="px-5 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                      <Button variant={isCurrent ? 'primary' : 'ghost'} size="xs" onClick={() => openMarket(m.symbol, '/')}>
+                      <Button variant={isCurrent ? 'primary' : 'ghost'} size="xs" onClick={() => openMarket(m.symbol, '/trade')}>
                         Trade
                         <ArrowRight size={12} aria-hidden />
                       </Button>

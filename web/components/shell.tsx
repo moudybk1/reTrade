@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  ArrowRight,
   ArrowsLeftRight,
   Broadcast,
   CaretDown,
@@ -25,10 +26,10 @@ import type { Exposure, Health } from '@/lib/api';
 import { BASE, CHAIN, DEPLOYED, LOCAL, OPERATOR, REPO_URL, TRADER, UNICHAIN, wagmi } from '@/lib/config';
 import { LimitStatus, Num, ToastProvider, short, useToast } from './guard';
 import { InstrumentSelector, MarketProvider, useMarket, useOnChainMarkets } from './market';
-import { BrandWordmark, Button, Notice, Tag, cx } from './ui';
+import { BrandWordmark, Button, ButtonLink, Notice, Tag, cx } from './ui';
 
 const NAV = [
-  { href: '/', label: 'Terminal', icon: ChartLineUp, match: (p: string) => p === '/' || p === '/trade' || p === '/limit' },
+  { href: '/trade', label: 'Terminal', icon: ChartLineUp, match: (p: string) => p === '/trade' || p === '/limit' },
   { href: '/delta', label: 'Delta Neutral', icon: Waves, match: (p: string) => p === '/delta' },
   { href: '/markets', label: 'Markets', icon: SquaresFour, match: (p: string) => p === '/markets' },
   { href: '/loop', label: 'Reactive Proof', icon: GitBranch, match: (p: string) => p === '/loop' || p === '/history' },
@@ -58,7 +59,18 @@ export function Shell({ children }: { children: ReactNode }) {
 
 function ShellInner({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const isTerminal = path === '/' || path === '/trade';
+  const isLanding = path === '/';
+  const isTerminal = path === '/trade';
+
+  if (isLanding) {
+    return (
+      <div className="flex min-h-dvh flex-col">
+        <LandingHeader />
+        <main className="flex w-full flex-1 flex-col">{children}</main>
+        <Footer fullBleed={false} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-dvh flex-col pb-16 lg:pb-0">
@@ -84,6 +96,41 @@ function ShellInner({ children }: { children: ReactNode }) {
       <Footer fullBleed={isTerminal} />
       <MobileNav />
     </div>
+  );
+}
+
+/** Clean Editorial Landing Navigation Bar (shown on / before entering the app). */
+function LandingHeader() {
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-void/92 backdrop-blur-xl">
+      <div className="mx-auto flex h-[60px] w-full max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-8">
+          <BrandWordmark href="/" height={26} />
+          <nav aria-label="Landing" className="hidden items-center gap-6 text-[13px] font-bold text-fg-2 md:flex">
+            <a href="#architecture" className="transition-colors hover:text-fg">
+              Architecture
+            </a>
+            <a href="#modules" className="transition-colors hover:text-fg">
+              Modules
+            </a>
+            <a href="#markets-live" className="transition-colors hover:text-fg">
+              Live Markets
+            </a>
+            <Link href="/loop" className="transition-colors hover:text-fg">
+              Proofs
+            </Link>
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <ThemeToggle />
+          <ButtonLink href="/trade" variant="primary" size="sm" className="rounded-full px-4">
+            Launch App
+            <ArrowRight size={13} weight="bold" aria-hidden />
+          </ButtonLink>
+        </div>
+      </div>
+    </header>
   );
 }
 

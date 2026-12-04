@@ -852,7 +852,7 @@ export default function DeltaNeutralPage() {
             </Button>
 
             <div className="flex items-center justify-between border-t border-line pt-3 text-[11.5px] text-fg-3">
-              <Link href="/" className="inline-flex items-center gap-1 font-bold text-fg-2 hover:text-fg">
+              <Link href="/trade" className="inline-flex items-center gap-1 font-bold text-fg-2 hover:text-fg">
                 <SlidersHorizontal size={12} aria-hidden />
                 Open Terminal
               </Link>

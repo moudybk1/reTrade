@@ -33,7 +33,7 @@ export default function HistoryPage() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <ButtonLink href="/" variant="subtle" size="sm">
+          <ButtonLink href="/trade" variant="subtle" size="sm">
             <ArrowLeft size={14} aria-hidden />
             Terminal
           </ButtonLink>
@@ -124,7 +124,7 @@ export default function HistoryPage() {
                     Clear Filters
                   </Button>
                 ) : (
-                  <ButtonLink href="/" variant="ghost" size="xs">
+                  <ButtonLink href="/trade" variant="ghost" size="xs">
                     Open Terminal
                   </ButtonLink>
                 )
