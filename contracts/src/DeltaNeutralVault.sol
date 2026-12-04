@@ -19,7 +19,8 @@ interface IExposureGuardView {
 ///         - Recomputes concentrated-liquidity spot delta from (lowerTick, upperTick, currentTick)
 ///           deterministically on-chain and re-centers the offsetting perp short hedge back to
 ///           targetDelta (0 = delta neutral).
-///         - Never exceeds ExposureGuard's enforced market cap when sizing hedges.
+///         - Never exceeds ExposureGuard's enforced market cap when sizing hedges (no cap = no hedge).
+///         - Records the target shortHedge only: it places no perp orders itself.
 /// @dev Built against reactive-lib-omni v0.1.0 and Uniswap v4 PoolManager on Unichain Sepolia
 ///      (0x00b036b58a818b1bc34d502d3fe730db729e62ac) / Base Sepolia (0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408).
 contract DeltaNeutralVault is AbstractCallback {
@@ -271,7 +272,8 @@ contract DeltaNeutralVault is AbstractCallback {
         emit DeltaRebalanced(market, p.poolId, newTick, newSpot, prevHedge, nextHedge, originTimestamp, block.timestamp);
     }
 
-    /// @dev Desired hedge = max(0, spotDelta - targetDelta), capped by ExposureGuard's limit if set.
+    /// @dev Desired hedge = max(0, spotDelta - targetDelta), capped by ExposureGuard's limit.
+    ///      Fail-closed like ExposureGuard: a market with no cap set (cap 0) gets hedge 0.
     function _boundedHedge(bytes32 market, uint256 spotDelta, int256 targetDelta) internal view returns (uint256) {
         int256 desired = int256(spotDelta) - targetDelta;
         if (desired <= 0) return 0;
@@ -279,7 +281,7 @@ contract DeltaNeutralVault is AbstractCallback {
 
         if (address(guard) != address(0)) {
             (uint256 cap,,,) = guard.books(market);
-            if (cap > 0 && hedge > cap) {
+            if (hedge > cap) {
                 hedge = cap;
             }
         }

@@ -49,8 +49,8 @@ flowchart TB
 
 ## Uniswap v4 Delta-Neutral Extension
 
-In addition to the 4 core exposure-guard contracts, `contracts/src/` includes two optional Reactive contracts for low-latency Uniswap v4 liquidity hedging:
+In addition to the 4 core exposure-guard contracts, `contracts/src/` includes two optional contracts for Uniswap v4 liquidity hedging: one Reactive contract (`UniswapDeltaReactive`) and one destination callback contract (`DeltaNeutralVault`). **Neither is deployed on the testnets**: they are code + Foundry tests (`contracts/test/DeltaNeutral.t.sol`) only.
 
 - **`UniswapDeltaReactive` (Reactive Lasna)**: Subscribes to canonical Uniswap v4 `PoolManager.Swap` events on Unichain Sepolia (`0x00b036b58a818b1bc34d502d3fe730db729e62ac`) or Base Sepolia (`0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408`), drops sub-threshold noise ticks (`< minTickDelta`), and triggers `DeltaNeutralVault.onUniswapSwap()` in ~2 s.
-- **`DeltaNeutralVault` (Unichain Sepolia)**: Recomputes concentrated LP base-asset delta from `[lowerTick, upperTick]` and re-centers the offsetting perp short hedge to `targetDelta` (`0`), strictly bounded by `ExposureGuard.books(market).limit`.
-- Deployable alongside the core contracts via `deploy.ts --with-delta` and indexed automatically into `delta_rebalances` (`GET /api/v1/delta/rebalances`).
+- **`DeltaNeutralVault` (Unichain Sepolia)**: Recomputes concentrated LP base-asset delta from `[lowerTick, upperTick]` and records the target perp short hedge (`shortHedge`) for `targetDelta` (`0`), bounded by `ExposureGuard.books(market).limit` (cap 0 = hedge 0). It places no orders.
+- Deployable alongside the core contracts via `npm run deploy -- --with-delta`; once deployed, the indexer fills `delta_rebalances` (`GET /api/v1/delta/rebalances`). Until then that feed is empty and `/delta` is a client-side simulator.
