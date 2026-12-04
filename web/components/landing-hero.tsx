@@ -49,7 +49,7 @@ export function LandingHero() {
   }, []);
 
   return (
-    <section ref={root} className="relative flex min-h-[calc(100dvh-74px)] flex-col justify-center overflow-hidden">
+    <section ref={root} className="relative flex min-h-[calc(100dvh-76px)] flex-col justify-center overflow-hidden">
       <div className="mx-auto w-full max-w-[1480px] px-5 pt-10 pb-24 sm:px-8 lg:px-12">
         <div className="max-w-[820px]">
           <h1 className="hero-title text-fg">

@@ -101,28 +101,34 @@ function ShellInner({ children }: { children: ReactNode }) {
 }
 
 /**
- * Floating glass top bar. App: wordmark · page nav with a GSAP-sliding indicator · chain status · wallet.
- * Landing: wordmark · Launch App.
+ * Landing: full-width glass bar, content aligned with the hero column · wordmark · Launch App.
+ * App: floating glass bar · wordmark · page nav with a GSAP-sliding indicator · chain status · wallet.
  */
 function Header({ landing }: { landing: boolean }) {
+  if (landing) {
+    return (
+      <header className="glass-bar sticky top-0 z-30 border-x-0 border-t-0">
+        <div className="mx-auto flex h-[76px] w-full max-w-[1480px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+          <BrandWordmark href={SITE_URL + '/'} height={30} />
+          <ButtonLink href={appHref('/trade')} size="lg" className="rounded-full! px-5">
+            Launch App
+            <ArrowRight size={16} weight="bold" aria-hidden />
+          </ButtonLink>
+        </div>
+      </header>
+    );
+  }
   return (
     <header className="sticky top-0 z-30 px-2 pt-2 sm:px-3 sm:pt-3">
       <div className="glass-bar mx-auto flex h-[58px] w-full max-w-[1640px] items-center justify-between gap-3 rounded-2xl px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-5">
           <BrandWordmark href={SITE_URL + '/'} height={24} />
-          {landing ? null : <PrimaryNav />}
+          <PrimaryNav />
         </div>
-        {landing ? (
-          <ButtonLink href={appHref('/trade')} size="sm">
-            Launch App
-            <ArrowRight size={14} weight="bold" aria-hidden />
-          </ButtonLink>
-        ) : (
-          <div className="flex items-center gap-2">
-            {DEPLOYED ? <NetworkPill /> : null}
-            <WalletButton />
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          {DEPLOYED ? <NetworkPill /> : null}
+          <WalletButton />
+        </div>
       </div>
     </header>
   );
