@@ -17,7 +17,10 @@ import {
 } from '@phosphor-icons/react';
 import { useQueries } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { LandingHero } from '@/components/landing-hero';
 import type { CandlePayload } from '@/components/charts';
 import { ExposureBar, short } from '@/components/guard';
 import { AssetBadge, useMarket, useOnChainMarkets } from '@/components/market';
@@ -164,59 +167,90 @@ export function LandingPage() {
     });
   }
 
+  const pageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = pageRef.current;
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    gsap.registerPlugin(ScrollTrigger);
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray<HTMLElement>('[data-sr]').forEach((node) => {
+        gsap.from(node, {
+          y: 70,
+          opacity: 0,
+          rotateX: -10,
+          transformPerspective: 1000,
+          duration: 1.1,
+          ease: 'expo.out',
+          scrollTrigger: { trigger: node, start: 'top 88%', once: true },
+        });
+      });
+      gsap.utils.toArray<HTMLElement>('[data-sr-stagger]').forEach((group) => {
+        gsap.from(group.children, {
+          y: 60,
+          opacity: 0,
+          duration: 1,
+          ease: 'expo.out',
+          stagger: 0.09,
+          scrollTrigger: { trigger: group, start: 'top 85%', once: true },
+        });
+      });
+    }, el);
+    // 3D tilt on hover for module / chain cards
+    const cards = Array.from(el.querySelectorAll<HTMLElement>('[data-tilt]'));
+    const offs = cards.map((card) => {
+      card.classList.add('tilt-card');
+      const rx = gsap.quickTo(card, 'rotateX', { duration: 0.5, ease: 'power3.out' });
+      const ry = gsap.quickTo(card, 'rotateY', { duration: 0.5, ease: 'power3.out' });
+      gsap.set(card, { transformPerspective: 900 });
+      const move = (e: PointerEvent) => {
+        const r = card.getBoundingClientRect();
+        ry(((e.clientX - r.left) / r.width - 0.5) * 10);
+        rx(-((e.clientY - r.top) / r.height - 0.5) * 10);
+      };
+      const leave = () => {
+        rx(0);
+        ry(0);
+      };
+      card.addEventListener('pointermove', move);
+      card.addEventListener('pointerleave', leave);
+      return () => {
+        card.removeEventListener('pointermove', move);
+        card.removeEventListener('pointerleave', leave);
+      };
+    });
+    return () => {
+      offs.forEach((f) => f());
+      ctx.revert();
+    };
+  }, []);
+
   return (
-    <div className="flex flex-col">
+    <div ref={pageRef} className="flex flex-col">
+      <LandingHero />
       {/* =====================================================================
           HERO: Editorial Asymmetric Split + Interactive Shared Cap Simulator
           ===================================================================== */}
-      <section className="relative overflow-hidden border-b border-line">
-        <div className="mx-auto grid w-full max-w-[1380px] items-center gap-10 px-4 pt-12 pb-16 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:pt-20 lg:pb-24">
+      <section id="sandbox" className="relative overflow-hidden border-y border-line bg-void/45">
+        <div data-sr className="mx-auto grid w-full max-w-[1380px] items-center gap-10 px-4 pt-16 pb-16 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:pt-20 lg:pb-24">
           {/* Left Narrative Column */}
           <div className="flex flex-col items-start lg:col-span-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-line-2 bg-canvas px-3 py-1 text-[11px] font-bold tracking-[0.04em] text-fg-2 shadow-xs">
-              <span className="live-dot size-1.5 rounded-full bg-bid" aria-hidden />
-              <span>Base Sepolia · Reactive Lasna · Unichain Sepolia</span>
-            </div>
-
-            <h1 className="mt-6 text-[36px] leading-[1.08] font-bold tracking-[-0.035em] text-fg sm:text-[48px] lg:text-[54px]">
-              One on-chain risk cap.
+            <span className="eyebrow">01 · Try the guard</span>
+            <h2 className="mt-4 font-display text-[40px] leading-[0.95] font-medium tracking-[-0.045em] text-fg uppercase sm:text-[56px]">
+              Drag the cap.
               <br />
-              <span className="text-accent">Every trading bot.</span>
-            </h1>
-
-            <p className="mt-5 max-w-[54ch] text-[15.5px] leading-[1.65] text-fg-2 sm:text-[16.5px]">
-              <strong className="font-bold text-fg">reTrade</strong> enforces a single immutable long exposure ceiling across Market Maker, TWAP, and Agentic AI strategies—governed on Base, relayed autonomously in ~2 seconds via{' '}
-              <strong className="font-bold text-fg">Reactive Network</strong>, and executed on Unichain with zero centralized keepers.
+              <span className="text-mint">Watch bots obey.</span>
+            </h2>
+            <p className="mt-5 max-w-[50ch] text-[15.5px] leading-[1.7] text-fg-2">
+              This sandbox mirrors <code className="font-mono text-accent">ExposureGuard</code> exactly: oversized bids are
+              trimmed to the remaining room, zero room is rejected without reverting, and lowering the cap cancels the newest
+              open bids first. On testnet the same rules run on-chain in about two seconds.
             </p>
-
-            {/* Primary & Secondary CTAs */}
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <ButtonLink href="/trade" variant="primary" size="lg" className="h-12 rounded-full px-6 text-[14.5px]">
-                Launch Terminal
-                <span className="ml-1 inline-flex size-6 items-center justify-center rounded-full bg-white/18 dark:bg-black/20">
-                  <ArrowRight size={13} weight="bold" aria-hidden />
-                </span>
-              </ButtonLink>
-
-              <ButtonLink href="/delta" variant="ghost" size="lg" className="h-12 rounded-full px-5 text-[14px]">
-                <Waves size={16} className="text-accent" aria-hidden />
-                Uniswap v4 Delta Neutral
-              </ButtonLink>
-
-              <Link
-                href="/loop"
-                className="inline-flex items-center gap-1 px-2 py-2 text-[13px] font-bold text-fg-2 transition-colors hover:text-accent"
-              >
-                Verify 3-Hop Proofs
-                <ArrowUpRight size={14} aria-hidden />
-              </Link>
-            </div>
 
             {/* Verified Protocol Metrics Strip */}
             <dl className="mt-10 grid w-full max-w-[540px] grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-6 sm:grid-cols-4">
               <Metric k="Relay Speed" v="~2 s" sub="Cross-chain median" accent />
               <Metric k="Keeper Risk" v="0" sub="Pure on-chain callbacks" />
-              <Metric k="Invariant" v="18 / 18" sub="Foundry + fuzz tests" />
+              <Metric k="Invariant" v="24 / 24" sub="Foundry + fuzz tests" />
               <Metric k="Live Books" v="3 Perps" sub="BTC · ETH · SOL" />
             </dl>
           </div>
@@ -367,12 +401,12 @@ export function LandingPage() {
       {/* =====================================================================
           SECTION 2: Autonomous 3-Chain Relay Architecture
           ===================================================================== */}
-      <section id="architecture" className="border-b border-line bg-canvas py-16 lg:py-24">
+      <section id="architecture" className="border-b border-line bg-void/30 py-20 lg:py-28">
         <div className="mx-auto flex w-full max-w-[1380px] flex-col gap-10 px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+          <div data-sr className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div>
-              <span className="label text-accent">How Reactive Enforcement Works</span>
-              <h2 className="mt-2 text-[28px] leading-[1.15] font-bold tracking-[-0.025em] text-fg sm:text-[34px]">
+              <span className="eyebrow !text-accent">02 · How Reactive enforcement works</span>
+              <h2 className="mt-3 font-display text-[34px] leading-[0.98] font-medium tracking-[-0.045em] text-fg uppercase sm:text-[48px]">
                 Govern on Base. Enforced on Unichain.
               </h2>
             </div>
@@ -381,7 +415,7 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="grid items-stretch gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
+          <div data-sr-stagger className="grid items-stretch gap-4 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
             <ChainCard
               step="01"
               badge="Risk Governance"
@@ -428,11 +462,11 @@ export function LandingPage() {
       {/* =====================================================================
           SECTION 3: Four App Modules (Direct Entry Doors into the App)
           ===================================================================== */}
-      <section id="modules" className="border-b border-line py-16 lg:py-24">
+      <section id="modules" className="border-b border-line py-20 lg:py-28">
         <div className="mx-auto flex w-full max-w-[1380px] flex-col gap-10 px-4 sm:px-6 lg:px-8">
-          <div className="max-w-[60ch]">
-            <span className="label text-ask-fg">Inside the Application</span>
-            <h2 className="mt-2 text-[28px] leading-[1.15] font-bold tracking-[-0.025em] text-fg sm:text-[34px]">
+          <div data-sr className="max-w-[60ch]">
+            <span className="eyebrow !text-ask-fg">03 · Inside the application</span>
+            <h2 className="mt-3 font-display text-[34px] leading-[0.98] font-medium tracking-[-0.045em] text-fg uppercase sm:text-[48px]">
               Four live modules, one unified risk engine.
             </h2>
             <p className="mt-2.5 text-[14.5px] leading-relaxed text-fg-2">
@@ -440,7 +474,7 @@ export function LandingPage() {
             </p>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
+          <div data-sr-stagger className="grid gap-4 md:grid-cols-2">
             <ModuleCard
               href="/trade"
               icon={ChartLineUp}
@@ -484,12 +518,12 @@ export function LandingPage() {
       {/* =====================================================================
           SECTION 4: Live On-Chain Markets Telemetry Strip
           ===================================================================== */}
-      <section id="markets-live" className="border-b border-line bg-canvas py-16 lg:py-20">
+      <section id="markets-live" className="border-b border-line bg-void/30 py-20 lg:py-24">
         <div className="mx-auto flex w-full max-w-[1380px] flex-col gap-8 px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div data-sr className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <span className="label text-accent">Live Testnet Telemetry</span>
-              <h2 className="mt-2 text-[26px] leading-tight font-bold tracking-[-0.025em] text-fg sm:text-[30px]">
+              <span className="eyebrow !text-accent">04 · Live testnet telemetry</span>
+              <h2 className="mt-3 font-display text-[34px] leading-[0.98] font-medium tracking-[-0.045em] text-fg uppercase sm:text-[44px]">
                 Active Perpetual Risk Books
               </h2>
             </div>
@@ -502,7 +536,7 @@ export function LandingPage() {
             </Link>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-3">
+          <div data-sr-stagger className="grid gap-4 md:grid-cols-3">
             {MARKETS.map((m, idx) => {
               const tk = tickers[idx]?.data;
               const oc = onChainBooks[m.symbol];
@@ -569,9 +603,9 @@ export function LandingPage() {
       {/* =====================================================================
           SECTION 5: Editorial Closing CTA Band (High-Contrast Estuary Ink)
           ===================================================================== */}
-      <section className="py-16 lg:py-24">
+      <section className="py-20 lg:py-28">
         <div className="mx-auto w-full max-w-[1380px] px-4 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-[22px] border border-line-2 bg-[#20394B] px-6 py-12 text-[#F7F4EE] shadow-(--shadow-elevated) sm:px-12 lg:py-16 dark:bg-canvas dark:text-fg">
+          <div data-sr className="relative overflow-hidden rounded-[22px] border border-line-2 bg-[#20394B] px-6 py-12 text-[#F7F4EE] shadow-(--shadow-elevated) sm:px-12 lg:py-16 dark:bg-canvas dark:text-fg">
             <div className="relative z-10 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
               <div className="max-w-[58ch]">
                 <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-[11px] font-bold tracking-wider text-[#F7F4EE]/90 uppercase">
@@ -643,7 +677,7 @@ function ChainCard({
 }) {
   const href = address ? explorer(chainId, 'address', address) : null;
   return (
-    <article className="panel flex flex-col justify-between gap-4 p-5">
+    <article data-tilt className="panel flex flex-col justify-between gap-4 p-5">
       <div>
         <div className="flex items-center justify-between gap-2">
           <Tag tone={badgeTone}>
@@ -709,7 +743,8 @@ function ModuleCard({
   return (
     <Link
       href={href}
-      className="panel group flex flex-col justify-between gap-5 p-6 transition-all duration-200 hover:border-accent/55"
+      data-tilt
+      className="panel group flex flex-col justify-between gap-5 p-6 transition-colors duration-300 hover:border-accent/55 hover:shadow-[0_0_40px_-12px_var(--accent)]"
     >
       <div>
         <div className="flex items-center justify-between gap-2">
