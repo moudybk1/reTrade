@@ -51,6 +51,7 @@ function readThemePalette() {
       chartGrid: 'rgba(32, 57, 75, 0.075)',
       chartCrosshair: 'rgba(32, 57, 75, 0.34)',
       chartBorder: 'rgba(32, 57, 75, 0.14)',
+      font: 'ui-sans-serif',
     };
   }
   const s = getComputedStyle(document.documentElement);
@@ -69,6 +70,8 @@ function readThemePalette() {
     chartGrid: pick('--chart-grid', 'rgba(32, 57, 75, 0.075)'),
     chartCrosshair: pick('--chart-crosshair', 'rgba(32, 57, 75, 0.34)'),
     chartBorder: pick('--chart-border', 'rgba(32, 57, 75, 0.14)'),
+    // The canvas cannot resolve var(): read the resolved Figtree family (tabular figures for the axes).
+    font: pick('--font-display-face', 'ui-sans-serif'),
   };
 }
 
@@ -77,7 +80,7 @@ function makeChartOptions(p: ReturnType<typeof readThemePalette>) {
     layout: {
       background: { type: ColorType.Solid, color: p.canvas },
       textColor: p.fg2,
-      fontFamily: 'var(--font-text), ui-sans-serif, system-ui, sans-serif',
+      fontFamily: `${p.font}, ui-sans-serif, system-ui, sans-serif`,
       fontSize: 11,
       attributionLogo: false,
     },

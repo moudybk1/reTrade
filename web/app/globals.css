@@ -158,7 +158,8 @@
   }
 
   .num {
-    font-family: var(--font-sans);
+    /* Figtree: the text and mono fonts have no tabular figures, so live prices would shift width. */
+    font-family: var(--font-display);
     font-variant-numeric: tabular-nums;
     font-variant-ligatures: none;
   }
