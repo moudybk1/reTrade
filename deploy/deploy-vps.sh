@@ -1,40 +1,31 @@
 #!/usr/bin/env bash
+# Deploys the checked-out code to prod (https://degentel.xyz). Run on the VPS:
+#   cd /opt/retrade && git pull origin main && bash deploy/deploy-vps.sh
+# Prod runs as systemd services (deploy/systemd/*.service) behind Caddy (deploy/Caddyfile).
+# Do not use PM2 here: it would start a second indexer on the same database.
 set -euo pipefail
+export PATH=/opt/node22/bin:$PATH
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT_DIR"
+[ -f .env ] || { echo "Error: .env not found in $PWD (copy .env.example and fill it in)."; exit 1; }
 
-if [ ! -f .env ]; then
-  echo "Error: .env not found in $ROOT_DIR."
-  echo "Copy .env.example to .env and set BASE_SEPOLIA_RPC, UNICHAIN_SEPOLIA_RPC, and NEXT_PUBLIC_API_URL=/api/v1."
-  exit 1
-fi
-
-if ! command -v pm2 >/dev/null 2>&1; then
-  echo "Installing PM2 globally..."
-  npm install -g pm2
-fi
-
-echo "==> Installing root dependencies..."
+echo "==> Installing dependencies..."
 npm install --no-audit --no-fund
-
-echo "==> Installing web dependencies..."
 (cd web && npm install --no-audit --no-fund)
 
 echo "==> Building Next.js production bundle..."
 npm run build:web
 
-echo "==> Starting / reloading PM2 processes..."
-pm2 startOrReload deploy/ecosystem.config.cjs --update-env
-pm2 save
+echo "==> Syncing systemd units and restarting services..."
+install -m 644 deploy/systemd/retrade-indexer.service deploy/systemd/retrade-web.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl restart retrade-indexer retrade-web
 
-echo "==> Waiting 3s for startup..."
-sleep 3
-echo -n "Indexer health: "
-curl -s http://127.0.0.1:4000/api/v1/health || echo "not ready yet"
-echo
-echo -n "Web HTTP status: "
-curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3000/
+sleep 5
+echo -n "Indexer health: "; curl -s http://127.0.0.1:4400/api/v1/health || echo "not ready yet"
+echo; echo -n "Web HTTP status: "; curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3400/
 
-echo ""
-echo "Done! Check logs anytime with: pm2 logs"
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Warning: the deploy left local changes, which will block the next git pull:"; git status --short
+fi
+echo "Done. Logs: journalctl -u retrade-web -u retrade-indexer -f"

@@ -96,7 +96,7 @@ Re-measure anytime with `npm run latency -- --path limit|fill|cancel --count 10`
 - **Uniswap v4 Delta-Neutral Engine (`/delta`)**: Concentrated liquidity delta curve across `[Pa, Pb]`, interactive Uniswap v4 swap shock simulator with live 3-hop Reactive rebalance trace, unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge), live `DeltaRebalanced` feed (`/api/v1/delta/rebalances`), and `ExposureGuard`-bounded hedge execution.
 - **Perpetual Markets Overview (`/markets`)**: Multi-market portfolio across `BTC-PERP`, `ETH-PERP`, and `SOL-PERP` with live mark prices, cap utilization, and 1-click Terminal / Delta / Cap navigation.
 - **Reactive Proof & Latency Explorer (`/loop`)**: Live 3-hop cross-chain transaction ledger (with verified testnet snapshot fallback when offline), interactive Risk Window Leakage benchmark, latency histogram, and verified contract addresses.
-- **Single-VPS Deployment Kit (`deploy/`)**: Ready-to-run `ecosystem.config.cjs` (PM2), `start-indexer.sh`, `Caddyfile` (auto-HTTPS), and `deploy-vps.sh`.
+- **Single-VPS Deployment Kit (`deploy/`)**: systemd units (`deploy/systemd/`), `Caddyfile` (auto-HTTPS), and `deploy-vps.sh`. See [Production Deployment](#production-deployment).
 
 ## Quick Start
 
@@ -147,6 +147,26 @@ npm run build:web && cd web && npm run start   # starts web terminal on :3000
 | `npm run indexer` | Syncs events across all 3 chains into SQLite and serves the REST API |
 | `npm run build:web` / `npm run web` | Builds and serves the Next.js trading terminal |
 | `npm run typecheck` | Typechecks root TypeScript scripts and the Next.js web app |
+
+### Production Deployment
+
+Prod runs at https://degentel.xyz on a single VPS, from a git clone in `/opt/retrade`. There is no CI/CD: merging to `main` does not deploy. To ship `main`, run on the VPS:
+
+```bash
+cd /opt/retrade && git pull origin main && bash deploy/deploy-vps.sh
+```
+
+The script installs dependencies, builds the web app, syncs the systemd units and restarts both services, then prints their health.
+
+| Piece | Where |
+| --- | --- |
+| Web (Next.js) | systemd `retrade-web`, `127.0.0.1:3400` |
+| Indexer API | systemd `retrade-indexer`, `:4400` |
+| Reverse proxy | Caddy, `/etc/caddy/Caddyfile` (copy in `deploy/Caddyfile`); `/api/v1/*` goes to the indexer, the rest to web |
+| Node.js | `/opt/node22/bin` (not on the default `PATH`) |
+| Secrets | `/opt/retrade/.env`, never committed |
+| Logs | `journalctl -u retrade-web -u retrade-indexer -f` |
+| Health | `https://degentel.xyz/api/v1/health` |
 
 ## Repository Structure
 
