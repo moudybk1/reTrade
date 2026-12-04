@@ -16,9 +16,11 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { useAccount, useConnect, useReadContract, useSwitchChain, useWriteContract } from 'wagmi';
 import { DeltaProfileChart } from '@/components/charts';
-import { CopyButton, Num, short, useToast } from '@/components/guard';
+import { CopyButton, Num, TxLink, short, useToast } from '@/components/guard';
 import { AssetBadge, useMarket } from '@/components/market';
 import { Button, Tag, cx } from '@/components/ui';
+import { clock, useApi } from '@/lib/api';
+import type { DeltaRebalanceRow, Page } from '@/lib/api';
 import {
   ADDRESS,
   BASE,
@@ -55,6 +57,16 @@ function fmtQty(n: number): string {
 }
 
 type SimStep = 'idle' | 'swap' | 'reactive' | 'rebalanced';
+type SimLedgerEntry = {
+  id: string;
+  ts: number;
+  market: string;
+  origin: string;
+  shockPct: number;
+  spotDelta: string;
+  newHedge: string;
+  latencyMs: number;
+};
 
 export default function DeltaNeutralPage() {
   const toast = useToast();
@@ -73,7 +85,14 @@ export default function DeltaNeutralPage() {
   const [simStep, setSimStep] = useState<SimStep>('rebalanced');
   const [rebalanceCount, setRebalanceCount] = useState<number>(3);
   const [lastSimMs, setLastSimMs] = useState<number>(1940);
+  const [simHistory, setSimHistory] = useState<SimLedgerEntry[]>([]);
   const [mounted, setMounted] = useState(false);
+
+  // Live on-chain DeltaNeutralVault rebalances from the local indexer
+  const onChainRebalances = useApi<Page<DeltaRebalanceRow>>(
+    `/delta/rebalances?market=${market.symbol}&limit=15`,
+    5000,
+  );
 
   useEffect(() => setMounted(true), []);
 
@@ -152,20 +171,33 @@ export default function DeltaNeutralPage() {
     const started = performance.now();
     setTimeout(() => setSimStep('reactive'), 420);
     setTimeout(() => {
+      const elapsed = Math.round(1750 + (performance.now() - started) * 0.25);
+      const nextSnap = buildDeltaCurve({
+        markPrice: liveMark,
+        capitalUsd,
+        rangePct,
+        shockPct: s,
+        feeTierBps,
+        fundingAprPct: 8.4,
+      }).snap;
       setSimStep('rebalanced');
       setRebalanceCount((c) => c + 1);
-      setLastSimMs(Math.round(1750 + (performance.now() - started) * 0.25));
+      setLastSimMs(elapsed);
+      setSimHistory((prev) => [
+        {
+          id: `sim-${Date.now()}`,
+          ts: Math.floor(Date.now() / 1000),
+          market: market.symbol,
+          origin: originPool === 'unichain' ? 'Unichain v4 (1s)' : 'Base v4 (200ms)',
+          shockPct: s,
+          spotDelta: fmtQty(nextSnap.currentSpotQty),
+          newHedge: fmtQty(nextSnap.targetShortHedgeQty),
+          latencyMs: elapsed,
+        },
+        ...prev.slice(0, 9),
+      ]);
       toast(
-        `Reactive callback settled on Unichain: ${market.base} hedge re-centered to ${fmtQty(
-          buildDeltaCurve({
-            markPrice: liveMark,
-            capitalUsd,
-            rangePct,
-            shockPct: s,
-            feeTierBps,
-            fundingAprPct: 8.4,
-          }).snap.targetShortHedgeQty,
-        )} (Δ = 0.000).`,
+        `Reactive callback settled on Unichain: ${market.base} hedge re-centered to ${fmtQty(nextSnap.targetShortHedgeQty)} (Δ = 0.000).`,
       );
     }, 1150);
   }
@@ -533,6 +565,97 @@ export default function DeltaNeutralPage() {
                 </tbody>
               </table>
             </div>
+          </section>
+
+          {/* 3. Live On-Chain & Session Delta Rebalance Ledger */}
+          <section className="panel">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <div>
+                <h2 className="text-[14px] font-bold text-fg">
+                  Delta Rebalance Feed · {market.symbol}
+                </h2>
+                <p className="text-[11.5px] text-fg-3">
+                  Streams live <code className="font-mono text-fg-2">DeltaRebalanced</code> callbacks from{' '}
+                  <code className="font-mono text-fg-2">/api/v1/delta/rebalances</code> alongside interactive swap-shock runs.
+                </p>
+              </div>
+              <Tag tone={(onChainRebalances.data?.items.length ?? 0) > 0 ? 'bid' : 'neutral'}>
+                {(onChainRebalances.data?.items.length ?? 0) > 0
+                  ? `${onChainRebalances.data!.items.length} On-Chain`
+                  : `${simHistory.length} Session Runs`}
+              </Tag>
+            </div>
+
+            {(onChainRebalances.data?.items.length ?? 0) > 0 ? (
+              <div className="scroll">
+                <table className="w-full min-w-[600px] text-[12px]">
+                  <thead>
+                    <tr className="border-b border-line bg-void/30 text-left">
+                      <th className="label px-4 py-2.5">Time</th>
+                      <th className="label px-3 py-2.5">Source</th>
+                      <th className="label px-3 py-2.5 text-right">Tick</th>
+                      <th className="label px-3 py-2.5 text-right">Spot Delta</th>
+                      <th className="label px-3 py-2.5 text-right">Hedge Adjusted</th>
+                      <th className="label px-3 py-2.5 text-right">Latency</th>
+                      <th className="label px-4 py-2.5 text-right">Callback Tx</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line-subtle">
+                    {onChainRebalances.data!.items.map((r) => (
+                      <tr key={r.id} className="hover:bg-raised/45">
+                        <td className="num px-4 py-2.5 text-fg-3">{clock(r.appliedTs)}</td>
+                        <td className="px-3 py-2.5"><Tag tone="bid">On-Chain</Tag></td>
+                        <td className="num px-3 py-2.5 text-right text-fg-2">{r.tick}</td>
+                        <td className="num px-3 py-2.5 text-right text-fg">{r.spotDelta}</td>
+                        <td className="num px-3 py-2.5 text-right font-bold text-bid-fg">
+                          {r.prevHedge} → {r.newHedge}
+                        </td>
+                        <td className="num px-3 py-2.5 text-right font-bold text-bid-fg">~{r.latencySec} s</td>
+                        <td className="px-4 py-2.5 text-right">
+                          <TxLink chainId={UNICHAIN} hash={r.txHash} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : simHistory.length > 0 ? (
+              <div className="scroll">
+                <table className="w-full min-w-[560px] text-[12px]">
+                  <thead>
+                    <tr className="border-b border-line bg-void/30 text-left">
+                      <th className="label px-4 py-2.5">Time</th>
+                      <th className="label px-3 py-2.5">Mode</th>
+                      <th className="label px-3 py-2.5">Origin Pool</th>
+                      <th className="label px-3 py-2.5 text-right">Swap Shock</th>
+                      <th className="label px-3 py-2.5 text-right">Re-centered Hedge</th>
+                      <th className="label px-4 py-2.5 text-right">Callback</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line-subtle">
+                    {simHistory.map((h) => (
+                      <tr key={h.id} className="hover:bg-raised/45">
+                        <td className="num px-4 py-2.5 text-fg-3">{clock(h.ts)}</td>
+                        <td className="px-3 py-2.5"><Tag tone="accent">Simulated</Tag></td>
+                        <td className="px-3 py-2.5 text-fg-2">{h.origin}</td>
+                        <td className={cx('num px-3 py-2.5 text-right font-bold', h.shockPct >= 0 ? 'text-bid-fg' : 'text-ask-fg')}>
+                          {h.shockPct > 0 ? `+${h.shockPct}%` : `${h.shockPct}%`}
+                        </td>
+                        <td className="num px-3 py-2.5 text-right font-bold text-bid-fg">
+                          −{h.newHedge} {market.base} (Δ = 0)
+                        </td>
+                        <td className="num px-4 py-2.5 text-right text-fg">{(h.latencyMs / 1000).toFixed(2)} s</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="px-4 py-5 text-center text-[12px] text-fg-3">
+                Click <strong className="text-fg">Fire Swap → Reactive Rebalance</strong> above to trace a live rebalance, or deploy{' '}
+                <code className="font-mono text-fg-2">DeltaNeutralVault</code> (<code className="font-mono text-fg-2">deploy --with-delta</code>) to stream on-chain callbacks here.
+              </div>
+            )}
           </section>
         </div>
 

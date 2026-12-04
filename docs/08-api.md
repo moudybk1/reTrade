@@ -48,6 +48,7 @@ All numeric contract amounts are returned as base-10 strings; timestamps are Uni
 | `GET /loops` | `kind` (`limit\|fill\|cancel`), `status`, `market`, `limit`, `cursor` | 3-hop cross-chain Reactive proof ledger (`origin`, `reactive`, `callback`, `latencySec`) |
 | `GET /loops/:id` | — | Single 3-hop loop record |
 | `GET /stats/latency` | — | Aggregate `count`, `medianSec`, `p95Sec`, and `maxSec` per Reactive path |
+| `GET /delta/rebalances` | `market`, `limit`, `cursor` | Paginated `DeltaRebalanced` callback events from `DeltaNeutralVault` (Uniswap v4 delta-neutral hedges) |
 
 ---
 

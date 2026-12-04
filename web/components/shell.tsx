@@ -522,7 +522,10 @@ function Footer({ fullBleed }: { fullBleed: boolean }) {
             Testnet Pilot · Unaudited
           </span>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <Link href="/delta" className="transition-colors hover:text-fg">
+            Delta Neutral
+          </Link>
           <Link href="/markets" className="transition-colors hover:text-fg">
             Markets
           </Link>

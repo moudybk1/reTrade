@@ -44,7 +44,11 @@ const lasna = publicClient('lasna');
 const uni = publicClient('unichain');
 const lasnaRelay = walletClient('lasna', 'relay');
 const uniRelay = walletClient('unichain', 'relay');
-const origins = [d.contracts.registry, d.contracts.venue];
+const origins: { chain: ChainKey; address: `0x${string}`; deployBlock: number; reactive: `0x${string}` }[] = [
+  { ...d.contracts.registry, reactive: d.contracts.reactive.address },
+  { ...d.contracts.venue, reactive: d.contracts.reactive.address },
+  ...(d.delta ? [{ ...d.delta.vault, reactive: d.delta.reactive.address }] : []),
+];
 const next = origins.map((o) => BigInt(o.deployBlock));
 
 for (;;) {
@@ -63,7 +67,7 @@ for (;;) {
         abi: mockSystemAbi,
         functionName: 'deliver',
         args: [
-          d.contracts.reactive.address,
+          origin.reactive,
           {
             chainId: BigInt(client.chain.id),
             contractAddress: log.address,

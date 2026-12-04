@@ -52,7 +52,7 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_OPERATOR: d?.operator ?? '',
     NEXT_PUBLIC_REPO_URL: pub('NEXT_PUBLIC_REPO_URL', 'https://github.com/moudybk1/reTrade'),
   },
-  // Same browser hardening as the Monday app. A script-src policy is not set yet: it needs
+  // Standard browser security headers. A script-src policy is not set yet: it needs
   // nonces for Next's inline bootstrap and a trial run with wallet extensions.
   async headers() {
     return [

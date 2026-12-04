@@ -10,7 +10,7 @@ interface IDemoVenue {
 }
 
 /// @title ExposureGuard (Unichain Sepolia, destination)
-/// @notice The execution account. All three Monday strategies place bids through it, so
+/// @notice The execution account. All three reTrade strategies place bids through it, so
 ///         one shared long limit applies across them: filled + open <= limit.
 ///         - Reservation is synchronous: room is reserved in the same tx that places the order.
 ///         - The limit, fills and venue-side cancels arrive as Reactive callbacks.
@@ -126,7 +126,7 @@ contract ExposureGuard is AbstractCallback {
     }
 
     // ------------------------------------------------------------------
-    // Strategy entry points (called by the Monday runner)
+    // Strategy entry points (called by the reTrade runner)
     // ------------------------------------------------------------------
 
     /// @notice Reserve room under the shared limit and place the bid on the venue.

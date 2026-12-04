@@ -74,6 +74,19 @@ export type MarketSummary = {
 };
 export type Latency = { paths: { kind: Loop['kind']; count: number; medianSec: number | null; p95Sec: number | null; maxSec: number | null }[] };
 export type Health = { status: 'ok' | 'behind'; lagSec: number; pendingLoops: number };
+export type DeltaRebalanceRow = {
+  id: string;
+  market: string;
+  poolId: string;
+  tick: number;
+  spotDelta: string;
+  prevHedge: string;
+  newHedge: string;
+  originTs: number;
+  appliedTs: number;
+  latencySec: number;
+  txHash: string;
+};
 export type Page<T> = { items: T[]; nextCursor: string | null };
 
 /**

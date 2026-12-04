@@ -24,6 +24,7 @@ The canonical source of truth for **reTrade** is on-chain contract storage. The 
 8. **`orders`**: Full lifecycle of every `DemoVenue` order (`live`, `filled`, `released`) with `requested`, `accepted`, `filled`, and `release_reason`.
 9. **`decisions`**: Auditable feed of every `Reserved`, `Rejected`, `Released`, `FillApplied`, and `LimitApplied` event with pre-decision exposure snapshots (`limit_at`, `filled_at`, `open_at`, `remaining_before`).
 10. **`loops`**: Cross-chain 3-hop correlation table joining `origin_tx` → `reactive_tx` → `callback_tx` for `limit`, `fill`, and `cancel` paths.
+11. **`delta_rebalances`** (`002_delta_rebalances.sql`): Stores `DeltaRebalanced` events emitted by `DeltaNeutralVault` on Unichain Sepolia after Uniswap v4 `PoolManager.Swap` callbacks (`market_id`, `pool_id`, `tick`, `spot_delta`, `prev_hedge`, `new_hedge`, `latency_sec`, `tx_hash`).
 
 ## Event-to-Table Mapping
 

@@ -18,7 +18,7 @@ type MarketCtx = {
 const Context = createContext<MarketCtx>({ market: MARKET, setMarket: () => {} });
 export const useMarket = () => useContext(Context);
 
-const STORAGE_KEY = 'monday-guard-market';
+const STORAGE_KEY = 'retrade-market';
 
 export function MarketProvider({ children }: { children: ReactNode }) {
   const [symbol, setSymbol] = useState<MarketSymbol>(MARKET.symbol);

@@ -35,11 +35,22 @@ const mono = Geist_Mono({
 });
 
 const description =
-  'One shared long exposure cap across every trading bot, enforced cross-chain through Reactive Network. Testnet pilot.';
+  'Cross-chain shared exposure guard and Uniswap v4 delta-neutral hedging engine powered by Reactive Network across Base Sepolia (200ms), Reactive Lasna (~1s), and Unichain Sepolia (1s).';
 
 export const metadata: Metadata = {
-  title: { default: 'reTrade · Cross-Chain Exposure Guard', template: '%s · reTrade' },
+  title: { default: 'reTrade · Cross-Chain Exposure Guard & Uniswap v4 Delta Neutral', template: '%s · reTrade' },
   description,
+  openGraph: {
+    title: 'reTrade · Cross-Chain Exposure Guard & Uniswap v4 Delta Neutral',
+    description,
+    type: 'website',
+    siteName: 'reTrade',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'reTrade · Every Second Counts on Reactive Network',
+    description,
+  },
 };
 
 // Synchronously apply persisted Estuary theme (Light default per brand guide, optional Dark Ink mode)
