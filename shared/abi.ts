@@ -55,6 +55,23 @@ export const reactiveAbi = parseAbi([
   'event Forwarded(uint8 indexed kind, uint256 indexed ref, uint256 value, uint256 originChainId, uint256 originTxHash)',
 ]);
 
+export const deltaVaultAbi = parseAbi([
+  'function configurePool(bytes32 market, bytes32 poolId, uint256 liquidityUnits, int24 lowerTick, int24 upperTick, int24 initialTick, uint16 driftThresholdBps)',
+  'function manualRebalance(bytes32 market, int24 currentTick)',
+  'function setTargetDelta(bytes32 market, int256 targetDelta)',
+  'function netDeltaOf(bytes32 market) view returns (int256 netDelta, uint256 driftBps, bool needsRebalance)',
+  'function computeSpotDelta(uint256 liquidityUnits, int24 lowerTick, int24 upperTick, int24 currentTick) view returns (uint256)',
+  'event PoolConfigured(bytes32 indexed market, bytes32 indexed poolId, uint256 liquidityUnits, int24 lowerTick, int24 upperTick, uint256 initialSpotDelta, uint256 initialHedge)',
+  'event DeltaRebalanced(bytes32 indexed market, bytes32 indexed poolId, int24 tick, uint256 spotDelta, uint256 prevHedge, uint256 newHedge, uint256 originTimestamp, uint256 timestamp)',
+]);
+
+export const uniswapDeltaReactiveAbi = parseAbi([
+  'function reactions() view returns (uint256)',
+  'function callbacksRequested() view returns (uint256)',
+  'function lastForwardedTick() view returns (int24)',
+  'event DeltaSignalForwarded(bytes32 indexed poolId, int24 prevTick, int24 newTick, uint160 sqrtPriceX96, uint256 originChainId, uint256 originTxHash)',
+]);
+
 /** Local anvil only: contracts/test/mocks/MockSystem.sol. */
 export const mockSystemAbi = parseAbi([
   'struct LogRecord { uint256 chainId; address contractAddress; uint256 topic0; uint256 topic1; uint256 topic2; uint256 topic3; bytes data; uint256 blockNumber; uint256 opCode; uint256 blockHash; uint256 txHash; uint256 logIndex; }',

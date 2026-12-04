@@ -57,7 +57,7 @@ export function ButtonLink({ variant = 'primary', size = 'md', className, ...p }
 const TONE = {
   neutral: 'border-line-2/80 bg-raised text-fg-2',
   accent: 'border-accent/35 bg-accent/10 text-bid-fg',
-  solid: 'border-transparent bg-fg text-canvas font-bold',
+  solid: 'border-transparent bg-fg text-canvas dark:bg-raised-3 dark:text-fg font-bold',
   bid: 'border-bid/35 bg-bid/10 text-bid-fg',
   ask: 'border-ask/40 bg-ask/12 text-ask-fg',
   warn: 'border-warn/40 bg-warn/12 text-ask-fg',
@@ -91,7 +91,7 @@ export function Tag({
    - Upper arrow & wordmark: #20394B (Biru tinta)
    - Lower arrow:            #007C76 (Estuary Teal)
    - Center cap bar:         #D9683B (Jingga bakar)
-   Guideline: Transparent on light surfaces; light backdrop pill on dark mode.
+   Guideline: Transparent on all surfaces; navy strokes switch to soft ivory in dark mode.
    ========================================================================== */
 
 const ARROW_PATH = 'M5 49V43C5 22 21 9 41 9H59V2L78 17L59 32V25H42C30 25 21 33 21 44V49Z';
@@ -101,13 +101,13 @@ export function Mark({ size = 26, className }: { size?: number; className?: stri
   return (
     <span
       className={cx(
-        'inline-flex shrink-0 items-center justify-center rounded-lg dark:bg-[#F7F4EE] dark:p-1',
+        'inline-flex shrink-0 items-center justify-center rounded-lg',
         className,
       )}
       aria-hidden
     >
       <svg width={size} height={size} viewBox="0 0 100 100" role="img" aria-label="reTrade">
-        <path fill="#20394B" d={ARROW_PATH} />
+        <path className="fill-[#20394B] dark:fill-[#E8E6E1]" d={ARROW_PATH} />
         <path fill="#007C76" transform="rotate(180 50 50)" d={ARROW_PATH} />
         <path fill="#D9683B" d={LIMIT_BAR_PATH} />
       </svg>
@@ -120,14 +120,14 @@ export function BrandWordmark({ href = '/', height = 26 }: { href?: string; heig
   return (
     <Link
       href={href}
-      className="group inline-flex items-center rounded-lg transition-opacity duration-200 hover:opacity-90 dark:bg-[#F7F4EE] dark:px-2.5 dark:py-1 dark:shadow-xs"
+      className="group inline-flex items-center rounded-lg transition-opacity duration-200 hover:opacity-90"
       aria-label="reTrade home"
     >
       <svg width={width} height={height} viewBox="0 0 417 100" role="img" aria-label="reTrade">
-        <path fill="#20394B" d={ARROW_PATH} />
+        <path className="fill-[#20394B] dark:fill-[#E8E6E1]" d={ARROW_PATH} />
         <path fill="#007C76" transform="rotate(180 50 50)" d={ARROW_PATH} />
         <path fill="#D9683B" d={LIMIT_BAR_PATH} />
-        <g fill="#20394B" transform="translate(120 78) scale(.084)">
+        <g className="fill-[#20394B] dark:fill-[#E8E6E1]" transform="translate(120 78) scale(.084)">
           <path d="M326.0 -412Q324.0 -417 306.0 -417.0Q288.0 -417 244.0 -390Q240.0 -194 239.0 -96L317.0 -86Q317.0 -43 294.0 0H45.0L36.0 -55Q98.0 -78 126.0 -85L115.0 -409Q63.0 -413 28.0 -424L35.0 -496Q62.0 -508 230.0 -512Q239.0 -503 239.0 -477Q327.0 -520 350.5 -520.0Q374.0 -520 408.5 -508.5Q443.0 -497 461.0 -484V-467Q461.0 -385 441.0 -315Q424.0 -308 396.0 -308.0Q368.0 -308 344.0 -311Q341.0 -324 326.0 -412Z" />
           <path d="M711.0 -86Q745.0 -86 849.0 -133Q871.0 -101 882.0 -59Q827.0 -25 774.5 -6.5Q722.0 12 700.0 12Q579.0 12 516.5 -55.0Q454.0 -122 454.0 -245.5Q454.0 -369 516.0 -444.5Q578.0 -520 700.0 -520Q797.0 -520 848.0 -457.0Q899.0 -394 899.0 -293Q899.0 -272 875.0 -245L587.0 -250Q589.0 -170 617.0 -128.0Q645.0 -86 711.0 -86ZM691.0 -437Q653.0 -437 620.0 -422Q597.0 -374 591.0 -333Q669.0 -336 768.0 -337Q763.0 -437 691.0 -437Z" />
           <path d="M927.0 -518Q911.0 -587 911.0 -627.0Q911.0 -667 914.0 -700H1495.0Q1499.0 -652 1499.0 -635Q1499.0 -592 1483.0 -518Q1454.0 -510 1388.0 -510L1365.0 -611H1280.0Q1279.0 -573 1271.0 -96L1343.0 -87Q1343.0 -41 1320.0 0H1077.0L1068.0 -55Q1137.0 -81 1155.0 -84Q1155.0 -88 1143.0 -610H1044.0L1022.0 -512Q963.0 -512 927.0 -518Z" />

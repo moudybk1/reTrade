@@ -192,6 +192,7 @@ export function LivePriceChart({
   coin,
   symbol,
   openOrders = [],
+  lpRange = null,
   onSelectPrice,
   embedded = false,
   height = 380,
@@ -200,6 +201,7 @@ export function LivePriceChart({
   coin: string;
   symbol: string;
   openOrders?: OrderRow[];
+  lpRange?: { lower: number; upper: number } | null;
   onSelectPrice?: (roundedPrice: string) => void;
   embedded?: boolean;
   height?: number;
@@ -243,10 +245,16 @@ export function LivePriceChart({
       wickUpColor: pal.bid,
       wickDownColor: pal.ask,
     });
+    candleSeries.priceScale().applyOptions({
+      autoScale: true,
+      scaleMargins: { top: 0.08, bottom: 0.22 },
+    });
 
     const volSeries = chart.addSeries(HistogramSeries, {
       priceFormat: { type: 'volume' },
       priceScaleId: '',
+      priceLineVisible: false,
+      lastValueVisible: false,
     });
     volSeries.priceScale().applyOptions({
       scaleMargins: { top: 0.82, bottom: 0 },
@@ -334,7 +342,28 @@ export function LivePriceChart({
       });
       orderLinesRef.current.push(line);
     }
-  }, [openOrders, q.data?.coin, themeRev]);
+
+    if (lpRange && lpRange.lower > 0 && lpRange.upper > lpRange.lower) {
+      orderLinesRef.current.push(
+        cs.createPriceLine({
+          price: lpRange.upper,
+          color: pal.capLine,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: 'Uni v4 Upper',
+        }),
+        cs.createPriceLine({
+          price: lpRange.lower,
+          color: pal.bid,
+          lineWidth: 1,
+          lineStyle: LineStyle.Dotted,
+          axisLabelVisible: true,
+          title: 'Uni v4 Lower',
+        }),
+      );
+    }
+  }, [openOrders, lpRange, q.data?.coin, themeRev]);
 
   const candles = q.data?.candles ?? [];
   const active = hovered ?? candles[candles.length - 1] ?? null;
@@ -739,11 +768,11 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
       ...makeChartOptions(pal),
       width: el.clientWidth,
       height: 200,
-      timeScale: { ...makeChartOptions(pal).timeScale, secondsVisible: true },
+      timeScale: { ...makeChartOptions(pal).timeScale, secondsVisible: true, barSpacing: 36, rightOffset: 1 },
     });
 
     const hist = chart.addSeries(HistogramSeries, {
-      priceFormat: { type: 'custom', formatter: (v: number) => `${v.toFixed(0)}s` },
+      priceFormat: { type: 'custom', formatter: (v: number) => `${v.toFixed(1)}s` },
       priceLineVisible: false,
       lastValueVisible: false,
     });
@@ -835,5 +864,136 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
         </div>
       )}
     </Panel>
+  );
+}
+
+// ============================================================================
+// 4. Uniswap v4 Concentrated Liquidity Delta Profile Curve
+// ============================================================================
+
+export function DeltaProfileChart({
+  points,
+  lowerPrice,
+  upperPrice,
+  entryPrice,
+  shockedPrice,
+  baseSymbol,
+}: {
+  points: { price: number; spotDelta: number; staticHedge: number }[];
+  lowerPrice: number;
+  upperPrice: number;
+  entryPrice: number;
+  shockedPrice: number;
+  baseSymbol: string;
+}) {
+  if (points.length < 2) return null;
+
+  const W = 640;
+  const H = 220;
+  const padL = 54;
+  const padR = 20;
+  const padT = 18;
+  const padB = 30;
+  const innerW = W - padL - padR;
+  const innerH = H - padT - padB;
+
+  const minP = points[0].price;
+  const maxP = points[points.length - 1].price;
+  const maxDelta = Math.max(...points.map((p) => p.spotDelta), 0.0001) * 1.12;
+
+  const xOf = (p: number) => padL + ((p - minP) / (maxP - minP || 1)) * innerW;
+  const yOf = (d: number) => padT + innerH - (d / maxDelta) * innerH;
+
+  const spotPath = points
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.price).toFixed(1)},${yOf(p.spotDelta).toFixed(1)}`)
+    .join(' ');
+  const areaPath = `${spotPath} L${xOf(maxP).toFixed(1)},${(padT + innerH).toFixed(1)} L${xOf(minP).toFixed(1)},${(padT + innerH).toFixed(1)} Z`;
+
+  const staticY = yOf(points[0].staticHedge);
+  const xLower = xOf(lowerPrice);
+  const xUpper = xOf(upperPrice);
+  const xEntry = xOf(entryPrice);
+  const xShock = xOf(shockedPrice);
+
+  // Interpolate spot delta at shockedPrice
+  const closest = points.reduce((best, cur) =>
+    Math.abs(cur.price - shockedPrice) < Math.abs(best.price - shockedPrice) ? cur : best,
+  );
+  const yShockSpot = yOf(closest.spotDelta);
+
+  const fmtAxisDelta = (v: number) => (v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3));
+
+  return (
+    <div className="w-full overflow-hidden">
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-[220px] w-full select-none" role="img" aria-label="Uniswap v4 LP Spot Delta vs Reactive Perp Hedge Curve">
+        <defs>
+          <linearGradient id="deltaSpotFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--bid)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--bid)" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
+
+        {/* Active Uniswap v4 LP Range Shading [Pa, Pb] */}
+        <rect
+          x={xLower}
+          y={padT}
+          width={Math.max(0, xUpper - xLower)}
+          height={innerH}
+          fill="var(--accent)"
+          fillOpacity="0.045"
+        />
+
+        {/* Horizontal grid lines */}
+        {[0, 0.25, 0.5, 0.75, 1].map((t) => {
+          const val = maxDelta * t;
+          const y = yOf(val);
+          return (
+            <g key={t}>
+              <line x1={padL} y1={y} x2={W - padR} y2={y} stroke="var(--chart-grid)" strokeWidth="1" />
+              <text x={padL - 8} y={y + 3.5} textAnchor="end" fontSize="10" fill="var(--fg-3)" className="num">
+                {fmtAxisDelta(val)}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* LP Range Bounds */}
+        <line x1={xLower} y1={padT} x2={xLower} y2={padT + innerH} stroke="var(--bid)" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
+        <line x1={xUpper} y1={padT} x2={xUpper} y2={padT + innerH} stroke="var(--cap-line)" strokeWidth="1" strokeDasharray="3 3" opacity="0.6" />
+
+        {/* Static (Unrebalanced) Hedge Reference */}
+        <line x1={padL} y1={staticY} x2={W - padR} y2={staticY} stroke="var(--fg-3)" strokeWidth="1.25" strokeDasharray="5 4" opacity="0.7" />
+
+        {/* Uniswap v4 LP Spot Delta Curve */}
+        <path d={areaPath} fill="url(#deltaSpotFill)" />
+        <path d={spotPath} fill="none" stroke="var(--bid)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+
+        {/* Unhedged Drift Gap between Static Hedge and Live Spot Delta at Shocked Price */}
+        {Math.abs(yShockSpot - staticY) > 3 ? (
+          <line x1={xShock} y1={staticY} x2={xShock} y2={yShockSpot} stroke="var(--ask)" strokeWidth="3" strokeLinecap="round" />
+        ) : null}
+
+        {/* Entry Price vertical marker */}
+        <line x1={xEntry} y1={padT} x2={xEntry} y2={padT + innerH} stroke="var(--fg-3)" strokeWidth="1" opacity="0.35" />
+
+        {/* Live / Shocked Price marker & Reactive rebalanced dot */}
+        <line x1={xShock} y1={padT} x2={xShock} y2={padT + innerH} stroke="var(--fg)" strokeWidth="1.2" strokeDasharray="2 2" opacity="0.65" />
+        <circle cx={xShock} cy={yShockSpot} r="4.5" fill="var(--bid)" stroke="var(--canvas)" strokeWidth="2" />
+
+        {/* X-Axis Labels */}
+        <text x={xLower} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--bid-fg)" className="num">
+          Pa ${fmtPrice(lowerPrice)}
+        </text>
+        <text x={xShock} y={H - 8} textAnchor="middle" fontSize="10.5" fontWeight="700" fill="var(--fg)" className="num">
+          ${fmtPrice(shockedPrice)}
+        </text>
+        <text x={xUpper} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--ask-fg)" className="num">
+          Pb ${fmtPrice(upperPrice)}
+        </text>
+        <text x={padL} y={padT - 5} fontSize="9.5" fill="var(--fg-3)">
+          Delta ({baseSymbol})
+        </text>
+      </svg>
+    </div>
   );
 }

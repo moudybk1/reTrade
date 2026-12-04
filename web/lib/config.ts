@@ -12,8 +12,17 @@ export const ADDRESS = {
   venue: process.env.NEXT_PUBLIC_VENUE as Address,
   guard: process.env.NEXT_PUBLIC_GUARD as Address,
   reactive: process.env.NEXT_PUBLIC_REACTIVE as Address,
+  deltaVault: (process.env.NEXT_PUBLIC_DELTA_VAULT || '') as Address,
+  deltaReactive: (process.env.NEXT_PUBLIC_DELTA_REACTIVE || '') as Address,
 };
 export const DEPLOYED = !!ADDRESS.guard;
+
+/** Official Uniswap v4 PoolManager addresses (docs.uniswap.org). */
+export const UNISWAP_V4 = {
+  unichainPoolManager: '0x00b036b58a818b1bc34d502d3fe730db729e62ac' as Address,
+  basePoolManager: '0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408' as Address,
+  baseStateView: '0x571291b572ed32ce6751a2cb2486ebee8defb9b4' as Address,
+} as const;
 
 export const MARKETS = [
   { symbol: 'BTC-PERP', base: 'BTC', name: 'Bitcoin', id: keccak256(toHex('BTC-PERP')), defaultPrice: '59800' },
@@ -69,4 +78,8 @@ export const guardAbi = parseAbi([
 export const venueAbi = parseAbi([
   'function fill(uint256 orderId, uint256 qty) returns (uint256 filledTotal)',
   'function venueCancel(uint256 orderId)',
+]);
+export const deltaVaultAbi = parseAbi([
+  'function netDeltaOf(bytes32 market) view returns (int256 netDelta, uint256 driftBps, bool needsRebalance)',
+  'function configurePool(bytes32 market, bytes32 poolId, uint256 liquidityUnits, int24 lowerTick, int24 upperTick, int24 initialTick, uint16 driftThresholdBps)',
 ]);

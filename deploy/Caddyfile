@@ -1,0 +1,15 @@
+# Replace retrade.yourdomain.com with your real domain (Caddy provisions HTTPS automatically).
+# If you don't have a domain yet, replace the first line with `:80 {` for plain HTTP on VPS IP.
+retrade.yourdomain.com {
+    encode zstd gzip
+
+    # Indexer REST API (Base Sepolia + Reactive Lasna + Unichain Sepolia SQLite projection)
+    handle /api/v1/* {
+        reverse_proxy 127.0.0.1:4000
+    }
+
+    # Next.js Trading Terminal (includes /api/candles and /api/book)
+    handle {
+        reverse_proxy 127.0.0.1:3000
+    }
+}

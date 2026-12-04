@@ -57,23 +57,23 @@
 }
 
 [data-theme="dark"] {
-  /* --- Estuary Dark Ink Surfaces (Derived from Biru Tinta #20394B) --- */
-  --void: #0c1720;
-  --canvas: #12222f;
-  --raised: #182d3d;
-  --raised-2: #20394b;
-  --raised-3: #2a495f;
+  /* --- Soft Black Surfaces (neutral, never pure #000 to avoid halation) --- */
+  --void: #0a0a0b;
+  --canvas: #111112;
+  --raised: #18181a;
+  --raised-2: #212123;
+  --raised-3: #2c2c2f;
 
   /* --- Structural Hairlines --- */
-  --line-subtle: rgb(247 244 238 / 0.06);
-  --line: rgb(247 244 238 / 0.11);
-  --line-2: rgb(247 244 238 / 0.19);
-  --specular: rgb(255 255 255 / 0.06);
+  --line-subtle: rgb(255 255 255 / 0.05);
+  --line: rgb(255 255 255 / 0.085);
+  --line-2: rgb(255 255 255 / 0.15);
+  --specular: rgb(255 255 255 / 0.04);
 
-  /* --- Warm Ivory Ink Scale --- */
-  --fg: #f7f4ee;
-  --fg-2: #b4c3cf;
-  --fg-3: #7d95a6;
+  /* --- Soft Off-White Ink Scale (crisp legibility, reduced glare) --- */
+  --fg: #eceae5;
+  --fg-2: #b4b1ab;
+  --fg-3: #8c8983;
 
   /* --- Estuary Brand & Trading Semantics (High Contrast on Ink Navy) --- */
   --accent: #14a69e;
@@ -85,17 +85,17 @@
   --ask-deep: #b84f26;
   --ask-fg: #ef8a61;
   --warn: #e67d4c;
-  --open-bar: #6c98b5;
+  --open-bar: #8a96a0;
   --cap-line: #e67d4c;
 
   /* --- Chart & Elevation Tokens --- */
-  --chart-grid: rgba(247, 244, 238, 0.055);
-  --chart-crosshair: rgba(247, 244, 238, 0.28);
-  --chart-border: rgba(247, 244, 238, 0.11);
-  --shadow-panel: 0 14px 32px -18px rgb(0 0 0 / 0.72);
-  --shadow-elevated: 0 24px 48px -16px rgb(0 0 0 / 0.88);
-  --shadow-inset: inset 0 1px 2px rgb(0 0 0 / 0.45);
-  --bezel-bg: rgb(247 244 238 / 0.03);
+  --chart-grid: rgba(255, 255, 255, 0.045);
+  --chart-crosshair: rgba(255, 255, 255, 0.24);
+  --chart-border: rgba(255, 255, 255, 0.085);
+  --shadow-panel: 0 14px 32px -18px rgb(0 0 0 / 0.8);
+  --shadow-elevated: 0 24px 48px -16px rgb(0 0 0 / 0.9);
+  --shadow-inset: inset 0 1px 2px rgb(0 0 0 / 0.5);
+  --bezel-bg: rgb(255 255 255 / 0.025);
 
   color-scheme: dark;
 }
@@ -151,6 +151,10 @@
       radial-gradient(62rem 26rem at 14% -6%, color-mix(in oklab, var(--accent) 7%, transparent), transparent 72%),
       radial-gradient(50rem 22rem at 88% -8%, color-mix(in oklab, var(--warn) 6%, transparent), transparent 72%);
     background-repeat: no-repeat;
+  }
+
+  [data-theme="dark"] body {
+    background-image: radial-gradient(60rem 24rem at 50% -10%, rgb(255 255 255 / 0.025), transparent 70%);
   }
 
   /* Subtle editorial paper / matte grain overlay */

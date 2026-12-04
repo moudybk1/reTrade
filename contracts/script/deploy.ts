@@ -4,7 +4,7 @@
 //   npm run build:contracts && npm run deploy
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { getContractAddress, parseEther } from 'viem';
+import { getContractAddress, keccak256, parseEther, toHex } from 'viem';
 import type { Abi, Address, Hex } from 'viem';
 import {
   DEPLOYMENTS_PATH,
@@ -19,6 +19,8 @@ import type { ChainKey, Deployed, Deployments } from '../../shared/config.ts';
 const SYSTEM: Address = '0x8888888888888888888888888888888888888888';
 /** Reactive callback proxy on Unichain Sepolia (dev.reactive.network/origins-and-destinations). */
 const UNICHAIN_SEPOLIA_PROXY: Address = '0x775c9B990ADe401060B78D0e98684eEf8d2466C1';
+/** Official Uniswap v4 PoolManager on Unichain Sepolia (docs.uniswap.org). */
+const UNICHAIN_SEPOLIA_POOL_MANAGER: Address = '0x00b036b58a818b1bc34d502d3fe730db729e62ac';
 
 function artifact(name: string): { abi: Abi; bytecode: Hex; runtime: Hex } {
   const path = `${ROOT}contracts/out/${name}.sol/${name}.json`;
@@ -87,7 +89,40 @@ export async function deploy(): Promise<Deployments> {
     );
   }
 
-  return { contracts: { registry, venue, guard, reactive }, trader, operator, callbackProxy, deployedAt: Date.now() };
+  let deltaVault: Deployed | undefined;
+  let deltaReactive: Deployed | undefined;
+  if (process.argv.includes('--with-delta')) {
+    const poolManager = (process.env.UNISWAP_V4_POOL_MANAGER as Address | undefined) ?? UNICHAIN_SEPOLIA_POOL_MANAGER;
+    const watchedPoolId = (process.env.UNISWAP_V4_POOL_ID as Hex | undefined) ?? keccak256(toHex('UNI-V4-ETH-USDC-3000'));
+    const nextNonce = await publicClient('lasna').getTransactionCount({ address: deployer });
+    const predDelta = getContractAddress({ from: deployer, nonce: BigInt(nextNonce) });
+    deltaVault = await create('unichain', 'DeltaNeutralVault', [callbackProxy, predDelta, guard.address], guardFund);
+    deltaReactive = await create(
+      'lasna',
+      'UniswapDeltaReactive',
+      [
+        BigInt(publicClient('unichain').chain.id),
+        poolManager,
+        BigInt(publicClient('unichain').chain.id),
+        deltaVault.address,
+        watchedPoolId,
+        25,
+      ],
+      reactiveFund,
+    );
+    if (deltaReactive.address.toLowerCase() !== predDelta.toLowerCase()) {
+      throw new Error(`UniswapDeltaReactive landed at ${deltaReactive.address}, vault expects ${predDelta}.`);
+    }
+  }
+
+  return {
+    contracts: { registry, venue, guard, reactive },
+    ...(deltaVault && deltaReactive ? { delta: { vault: deltaVault, reactive: deltaReactive } } : {}),
+    trader,
+    operator,
+    callbackProxy,
+    deployedAt: Date.now(),
+  };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

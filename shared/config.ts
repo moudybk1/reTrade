@@ -101,6 +101,7 @@ export type ContractName = 'registry' | 'venue' | 'guard' | 'reactive';
 export type Deployed = { chain: ChainKey; address: Address; deployBlock: number; deployTx: Hex };
 export type Deployments = {
   contracts: Record<ContractName, Deployed>;
+  delta?: { vault: Deployed; reactive: Deployed };
   trader: Address;
   operator: Address;
   /** Callback proxy on Unichain Sepolia; MockSystem address on local anvil. */

@@ -46,6 +46,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_VENUE: d?.contracts.venue.address ?? '',
     NEXT_PUBLIC_GUARD: d?.contracts.guard.address ?? '',
     NEXT_PUBLIC_REACTIVE: d?.contracts.reactive.address ?? '',
+    NEXT_PUBLIC_DELTA_VAULT: d?.delta?.vault?.address ?? '',
+    NEXT_PUBLIC_DELTA_REACTIVE: d?.delta?.reactive?.address ?? '',
     NEXT_PUBLIC_TRADER: d?.trader ?? '',
     NEXT_PUBLIC_OPERATOR: d?.operator ?? '',
     NEXT_PUBLIC_REPO_URL: pub('NEXT_PUBLIC_REPO_URL', 'https://github.com/moudybk1/reTrade'),

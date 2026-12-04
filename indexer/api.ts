@@ -367,3 +367,38 @@ app.get('/stats/latency', (c) => {
   });
   return send(c, { paths: out });
 });
+
+app.get('/delta/rebalances', (c) => {
+  const { limit, offset } = page(c);
+  const marketKey = c.req.query('market');
+  let marketId: string | null = null;
+  if (marketKey) {
+    const m = get('SELECT market_id AS id FROM markets WHERE symbol = ? OR market_id = ?', marketKey, marketKey.toLowerCase());
+    if (!m || !ACTIVE_MARKET_IDS.has(String(m.id))) throw new ApiError(404, 'market_not_found', `Unknown market: ${marketKey}`);
+    marketId = String(m.id);
+  }
+  const rows = all(
+    `SELECT d.*, m.symbol AS market_symbol
+     FROM delta_rebalances d
+     JOIN markets m ON m.market_id = d.market_id
+     WHERE (? IS NULL OR d.market_id = ?)
+     ORDER BY d.applied_ts DESC, d.rowid DESC LIMIT ? OFFSET ?`,
+    marketId, marketId, limit + 1, offset,
+  );
+  return send(
+    c,
+    paged(rows, limit, offset, (r) => ({
+      id: String(r.id),
+      market: String(r.market_symbol),
+      poolId: String(r.pool_id),
+      tick: Number(r.tick),
+      spotDelta: String(r.spot_delta),
+      prevHedge: String(r.prev_hedge),
+      newHedge: String(r.new_hedge),
+      originTs: Number(r.origin_ts),
+      appliedTs: Number(r.applied_ts),
+      latencySec: Number(r.latency_sec),
+      txHash: String(r.tx_hash),
+    })),
+  );
+});

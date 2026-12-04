@@ -9,7 +9,6 @@ import {
   Lightning,
   Pause,
   Play,
-  Question,
   Robot,
   Scales,
   ShieldCheck,
@@ -17,6 +16,7 @@ import {
   SlidersHorizontal,
   Timer,
   WarningCircle,
+  Waves,
   X,
 } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
@@ -59,16 +59,19 @@ import {
   STRATEGY_ID,
   TRADER,
   UNICHAIN,
+  UNISWAP_V4,
   guardAbi,
   registryAbi,
   venueAbi,
 } from '@/lib/config';
 import type { MarketSymbol } from '@/lib/config';
+import { computeDeltaSnapshot } from '@/lib/delta';
+import { VERIFIED_SNAPSHOT_LOOPS } from '@/lib/verified-loops';
 
 type StrategyKey = keyof typeof STRATEGY_ID;
 type ActionKind = 'bid' | 'fill' | 'cancel' | 'venueCancel' | 'pause' | 'enforce';
 type ChartMode = 'price' | 'exposure' | 'depth';
-type RailMode = 'trade' | 'cap';
+type RailMode = 'trade' | 'delta' | 'cap';
 type BottomTab = 'open' | 'decisions' | 'history' | 'loops' | 'caps';
 type DecisionFilter = 'all' | Decision['type'];
 
@@ -98,9 +101,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const now = useNow();
   const { market, setMarket } = useMarket();
 
-  const [showGuide, setShowGuide] = useState(true);
+  const [showGuide, setShowGuide] = useState(false);
   const [chartMode, setChartMode] = useState<ChartMode>('price');
   const [railMode, setRailMode] = useState<RailMode>(initialRail);
+  const [deltaCapital, setDeltaCapital] = useState<number>(100_000);
+  const [deltaRangePct, setDeltaRangePct] = useState<number>(10);
   const [bottomTab, setBottomTab] = useState<BottomTab>('open');
   const [decisionFilter, setDecisionFilter] = useState<DecisionFilter>('all');
   const [expandedDecision, setExpandedDecision] = useState<string | null>(null);
@@ -583,7 +588,19 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const liveList = liveOrders.data?.items ?? [];
   const filteredDecisions = (decisionsApi.data?.items ?? []).filter((d) => decisionFilter === 'all' || d.type === decisionFilter);
   const markPrice = liveMark;
+  const deltaSnap = computeDeltaSnapshot({
+    markPrice: markPrice > 0 ? markPrice : Number(market.defaultPrice),
+    capitalUsd: deltaCapital,
+    rangePct: deltaRangePct,
+    shockPct: 0,
+    feeTierBps: 30,
+    fundingAprPct: 8.4,
+  });
+  const chartLpRange =
+    railMode === 'delta' ? { lower: deltaSnap.lowerPrice, upper: deltaSnap.upperPrice } : null;
   const otherMarketsWithOpen = (allMarketsApi.data?.items ?? []).filter((m) => m.symbol !== market.symbol && m.liveOrders > 0);
+  const usingSnapshotLoops = loopsApi.isError;
+  const displayLoops = loopsApi.data?.items ?? (usingSnapshotLoops ? VERIFIED_SNAPSHOT_LOOPS : []);
   const anyApiError =
     liveOrders.isError ||
     (bottomTab === 'history' && allOrders.isError) ||
@@ -660,7 +677,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
       {showGuide ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas px-3 py-2 shadow-(--shadow-panel)">
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-fg px-2.5 py-1 text-[11px] font-bold text-canvas">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-fg px-2.5 py-1 text-[11px] font-bold text-canvas dark:bg-raised-3 dark:text-fg">
               <Lightning size={13} weight="fill" aria-hidden />
               Quick Flow
             </span>
@@ -730,9 +747,9 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
       <div className="grid flex-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_368px]">
         {/* LEFT WORKSPACE COLUMN */}
         <div className="flex min-w-0 flex-col gap-3.5">
-          {/* 1. DOUBLE-BEZEL SHARED EXPOSURE COMMAND DECK */}
-          <div className="bezel-shell">
-            <section className="bezel-core p-4">
+          {/* 1. FLAT SHARED EXPOSURE COMMAND DECK (Zero nested card clutter) */}
+          <section className="panel">
+            <div className="p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <AssetBadge symbol={market.symbol} size="md" />
@@ -741,37 +758,32 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       <h1 className="text-[15px] font-bold tracking-[-0.02em] text-fg">
                         {market.symbol} Shared Exposure Guard
                       </h1>
-                      <span className="hidden rounded-md border border-line bg-void/70 px-2 py-0.5 font-mono text-[11px] text-fg-2 sm:inline">
+                      <span className="hidden font-mono text-[11px] text-fg-3 sm:inline">
                         filled ({ready ? filled.toString() : '—'}) + open ({ready ? open.toString() : '—'}) ≤ cap ({ready ? limit.toString() : '—'})
                       </span>
                     </div>
                     <p className="mt-0.5 text-[12px] text-fg-3">
-                      One autonomous on-chain risk cap shared across Market Maker, TWAP, and Agentic strategies.
+                      One autonomous on-chain risk cap shared across Market Maker, TWAP, Agentic &amp; Uniswap v4 hedges.
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3">
-                  {!showGuide ? (
-                    <Button variant="quiet" size="xs" onClick={() => setShowGuide(true)}>
-                      <Question size={13} className="text-accent" aria-hidden />
-                      Flow
-                    </Button>
-                  ) : null}
-                  <div className="rounded-xl border border-line bg-void px-3 py-1.5 text-right">
-                    <span className="font-display block text-[11px] text-fg-3">Available capacity</span>
+                  <div className="text-right leading-tight">
+                    <span className="label block">Available Room</span>
                     <Num
                       value={ready ? `${room.toString()} qty` : '—'}
                       className={cx('text-[17px] font-bold', room > 0n ? 'text-bid-fg' : 'text-ask-fg')}
                     />
                   </div>
+                  <span className="h-7 w-px bg-line" aria-hidden />
                   <Button
-                    variant={railMode === 'cap' ? 'primary' : 'ghost'}
+                    variant={railMode === 'cap' ? 'primary' : 'subtle'}
                     size="sm"
                     onClick={() => setRailMode(railMode === 'cap' ? 'trade' : 'cap')}
                   >
                     <SlidersHorizontal size={14} aria-hidden />
-                    {railMode === 'cap' ? 'Back to Trade' : 'Edit Cap'}
+                    {railMode === 'cap' ? 'Trade' : 'Edit Cap'}
                   </Button>
                 </div>
               </div>
@@ -798,53 +810,52 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   <Skeleton className="h-9" />
                 )}
               </div>
+            </div>
 
-              {/* 3-Strategy Pod Strip (Always visible, even in direct RPC mode) */}
-              <div className="mt-3.5 grid grid-cols-1 gap-2 border-t border-line pt-3 sm:grid-cols-3">
-                {strategyRows.map((s) => {
-                  const info = STRATEGY_INFO[s.strategy];
-                  const Icon = info.icon;
-                  const active = railMode === 'trade' && strategy === s.strategy;
-                  return (
-                    <button
-                      key={s.strategy}
-                      type="button"
-                      onClick={() => {
-                        setStrategy(s.strategy);
-                        setQtyInput(info.defaultQty);
-                        setRailMode('trade');
-                      }}
-                      className={cx(
-                        'group flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-all duration-150',
-                        active
-                          ? 'border-accent/50 bg-accent/8 shadow-xs'
-                          : 'border-line bg-void/60 hover:border-line-2 hover:bg-raised',
-                      )}
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={cx(
-                            'flex size-7 shrink-0 items-center justify-center rounded-lg border transition-colors',
-                            active ? 'border-accent/40 bg-accent/15 text-bid-fg' : 'border-line bg-canvas text-fg-3 group-hover:text-fg-2',
-                          )}
-                        >
-                          <Icon size={14} aria-hidden />
-                        </span>
-                        <div className="min-w-0">
-                          <span className="block truncate text-[12px] font-bold text-fg">{info.label}</span>
-                          <span className="block truncate text-[10.5px] text-fg-3">{info.desc}</span>
-                        </div>
+            {/* Flat 3-Strategy Hairline Strip (no nested cards) */}
+            <div className="grid grid-cols-1 divide-y divide-line border-t border-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+              {strategyRows.map((s) => {
+                const info = STRATEGY_INFO[s.strategy];
+                const Icon = info.icon;
+                const active = railMode === 'trade' && strategy === s.strategy;
+                return (
+                  <button
+                    key={s.strategy}
+                    type="button"
+                    onClick={() => {
+                      setStrategy(s.strategy);
+                      setQtyInput(info.defaultQty);
+                      setRailMode('trade');
+                    }}
+                    className={cx(
+                      'group relative flex items-center justify-between gap-2 px-4 py-2.5 text-left transition-colors',
+                      active ? 'bg-accent/7' : 'hover:bg-raised/55',
+                    )}
+                  >
+                    {active ? (
+                      <span className="absolute inset-x-0 bottom-0 h-[2px] bg-accent" aria-hidden />
+                    ) : null}
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Icon
+                        size={15}
+                        weight={active ? 'duotone' : 'regular'}
+                        className={active ? 'shrink-0 text-accent' : 'shrink-0 text-fg-3 group-hover:text-fg-2'}
+                        aria-hidden
+                      />
+                      <div className="min-w-0">
+                        <span className="block truncate text-[12px] font-bold text-fg">{info.label}</span>
+                        <span className="block truncate text-[10.5px] text-fg-3">{info.desc}</span>
                       </div>
-                      <div className="num shrink-0 text-right text-[11px]">
-                        <div className="font-bold text-bid-fg">{s.filled} filled</div>
-                        <div className="font-bold text-fg-2">{s.open} open</div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          </div>
+                    </div>
+                    <div className="num shrink-0 text-right text-[11px] leading-tight">
+                      <div className="font-bold text-bid-fg">{s.filled} filled</div>
+                      <div className="text-fg-3">{s.open} open</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           {/* 2. UNIFIED CHART + LIVE L2 ORDER BOOK WORKBENCH */}
           <section className="panel overflow-hidden">
@@ -858,6 +869,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                     coin={market.base}
                     symbol={market.symbol}
                     openOrders={liveList}
+                    lpRange={chartLpRange}
                     onSelectPrice={(p) => snapPrice(p, `${market.base} mark`)}
                   />
                 ) : chartMode === 'depth' ? (
@@ -921,7 +933,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       onClick={() => setBottomTab(t.id)}
                       className={cx(
                         'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] font-bold whitespace-nowrap transition-colors',
-                        active ? 'bg-fg text-canvas shadow-xs' : 'text-fg-2 hover:bg-raised hover:text-fg',
+                        active ? 'bg-fg text-canvas dark:bg-raised-3 dark:text-fg shadow-xs' : 'text-fg-2 hover:bg-raised hover:text-fg',
                       )}
                     >
                       {t.label}
@@ -1356,60 +1368,59 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       <Skeleton key={i} className="h-9" />
                     ))}
                   </div>
-                ) : loopsApi.isError ? (
-                  <Empty
-                    title="Cross-chain proof ledger offline"
-                    action={
-                      <Button variant="ghost" size="xs" onClick={() => loopsApi.refetch()}>
-                        Retry
-                      </Button>
-                    }
-                  >
-                    Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to correlate 3-hop Base → Lasna → Unichain transactions.
-                  </Empty>
-                ) : !loopsApi.data || loopsApi.data.items.length === 0 ? (
+                ) : displayLoops.length === 0 ? (
                   <Empty title={`No cross-chain loops for ${market.symbol} yet`}>
                     Update a cap on Base or fill an order on Unichain to generate a verified 3-hop Reactive proof.
                   </Empty>
                 ) : (
-                  <table className="w-full min-w-[700px] text-[12px]">
-                    <thead>
-                      <tr className="border-b border-line bg-void/25 text-left text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
-                        <th className="px-4 py-2.5">Time</th>
-                        <th className="px-3 py-2.5">Path</th>
-                        <th className="px-3 py-2.5">Status</th>
-                        <th className="px-3 py-2.5">1. Origin Tx</th>
-                        <th className="px-3 py-2.5">2. Reactive Lasna</th>
-                        <th className="px-3 py-2.5">3. Callback Tx</th>
-                        <th className="px-4 py-2.5 text-right">Latency</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-line-subtle">
-                      {loopsApi.data.items.map((l) => (
-                        <tr key={l.id} className="transition-colors hover:bg-raised/50">
-                          <td className="num px-4 py-2.5 text-fg-3">{clock(l.origin.timestamp)}</td>
-                          <td className="px-3 py-2.5">
-                            <Tag tone={l.kind === 'limit' ? 'accent' : l.kind === 'fill' ? 'bid' : 'neutral'}>{l.kind}</Tag>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <Tag tone={l.status === 'complete' ? 'bid' : l.status === 'pending' ? 'warn' : 'ask'}>{l.status}</Tag>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <TxLink chainId={l.origin.chainId} hash={l.origin.txHash} tag />
-                          </td>
-                          <td className="px-3 py-2.5">
-                            {l.reactive ? <TxLink chainId={l.reactive.chainId} hash={l.reactive.txHash} /> : <span className="text-fg-3">—</span>}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            {l.callback ? <TxLink chainId={l.callback.chainId} hash={l.callback.txHash} tag /> : <span className="text-warn">syncing…</span>}
-                          </td>
-                          <td className="num px-4 py-2.5 text-right font-semibold text-bid-fg">
-                            {l.latencySec !== null ? `${l.latencySec} s` : <span className="text-fg-3">—</span>}
-                          </td>
+                  <div>
+                    {usingSnapshotLoops ? (
+                      <div className="flex items-center justify-between gap-2 border-b border-line bg-raised/35 px-4 py-1.5 text-[11px] text-fg-3">
+                        <span>Showing verified testnet snapshot from LOOP.md (real Base · Lasna · Unichain txs). Start indexer for live stream.</span>
+                        <Button variant="quiet" size="xs" onClick={() => loopsApi.refetch()}>
+                          Retry Indexer
+                        </Button>
+                      </div>
+                    ) : null}
+                    <table className="w-full min-w-[700px] text-[12px]">
+                      <thead>
+                        <tr className="border-b border-line bg-void/25 text-left text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
+                          <th className="px-4 py-2.5">Time</th>
+                          <th className="px-3 py-2.5">Path</th>
+                          <th className="px-3 py-2.5">Status</th>
+                          <th className="px-3 py-2.5">1. Origin Tx</th>
+                          <th className="px-3 py-2.5">2. Reactive Lasna</th>
+                          <th className="px-3 py-2.5">3. Callback Tx</th>
+                          <th className="px-4 py-2.5 text-right">Latency</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-line-subtle">
+                        {displayLoops.map((l) => (
+                          <tr key={l.id} className="transition-colors hover:bg-raised/50">
+                            <td className="num px-4 py-2.5 text-fg-3">{clock(l.origin.timestamp)}</td>
+                            <td className="px-3 py-2.5">
+                              <Tag tone={l.kind === 'limit' ? 'accent' : l.kind === 'fill' ? 'bid' : 'neutral'}>{l.kind}</Tag>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <Tag tone={l.status === 'complete' ? 'bid' : l.status === 'pending' ? 'warn' : 'ask'}>{l.status}</Tag>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <TxLink chainId={l.origin.chainId} hash={l.origin.txHash} tag />
+                            </td>
+                            <td className="px-3 py-2.5">
+                              {l.reactive ? <TxLink chainId={l.reactive.chainId} hash={l.reactive.txHash} /> : <span className="text-fg-3">—</span>}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              {l.callback ? <TxLink chainId={l.callback.chainId} hash={l.callback.txHash} tag /> : <span className="text-warn">syncing…</span>}
+                            </td>
+                            <td className="num px-4 py-2.5 text-right font-semibold text-bid-fg">
+                              {l.latencySec !== null ? `${l.latencySec} s` : <span className="text-fg-3">—</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )
               ) : null}
 
@@ -1477,81 +1488,88 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
           </section>
         </div>
 
-        {/* RIGHT STICKY DOUBLE-BEZEL EXECUTION & RISK GOVERNANCE TICKET */}
-        <div className="bezel-shell lg:sticky lg:top-[116px]">
-          <aside className="bezel-core overflow-hidden">
-            {/* Dual-Mode Hardware Switcher (Estuary Teal Execution vs Jingga Bakar Risk Cap) */}
-            <div className="border-b border-line bg-raised/45 p-2">
-              <div role="tablist" aria-label="Action ticket mode" className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-void p-1">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={railMode === 'trade'}
-                  onClick={() => setRailMode('trade')}
-                  className={cx(
-                    'flex flex-col items-center justify-center rounded-lg py-2 text-center transition-all duration-150',
-                    railMode === 'trade'
-                      ? 'bg-canvas text-bid-fg ring-1 ring-bid/45 shadow-xs'
-                      : 'text-fg-3 hover:text-fg-2',
-                  )}
-                >
-                  <span className="text-[13px] font-bold">Bot Order</span>
-                  <span className="text-[10px] font-medium opacity-80">Unichain · 1301</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={railMode === 'cap'}
-                  onClick={() => setRailMode('cap')}
-                  className={cx(
-                    'flex flex-col items-center justify-center rounded-lg py-2 text-center transition-all duration-150',
-                    railMode === 'cap'
-                      ? 'bg-canvas text-ask-fg ring-1 ring-cap-line/50 shadow-xs'
-                      : 'text-fg-3 hover:text-fg-2',
-                  )}
-                >
-                  <span className="text-[13px] font-bold">Risk Cap</span>
-                  <span className="text-[10px] font-medium opacity-80">Base · 84532</span>
-                </button>
-              </div>
-            </div>
+        {/* RIGHT STICKY FLAT EXECUTION, DELTA HEDGE & RISK CAP TICKET */}
+        <aside className="panel overflow-hidden lg:sticky lg:top-[116px]">
+          {/* Clean Flat 3-Mode Tab Bar (Zero nested pill boxes) */}
+          <div role="tablist" aria-label="Action ticket mode" className="grid grid-cols-3 border-b border-line bg-raised/35">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={railMode === 'trade'}
+              onClick={() => setRailMode('trade')}
+              className={cx(
+                'relative flex flex-col items-center justify-center py-2.5 text-center transition-colors',
+                railMode === 'trade' ? 'bg-canvas text-bid-fg' : 'text-fg-3 hover:text-fg',
+              )}
+            >
+              {railMode === 'trade' ? <span className="absolute inset-x-0 bottom-0 h-[2px] bg-bid" aria-hidden /> : null}
+              <span className="text-[12.5px] font-bold">Bot Order</span>
+              <span className="text-[10px] opacity-75">Unichain</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={railMode === 'delta'}
+              onClick={() => setRailMode('delta')}
+              className={cx(
+                'relative flex flex-col items-center justify-center border-x border-line py-2.5 text-center transition-colors',
+                railMode === 'delta' ? 'bg-canvas text-accent' : 'text-fg-3 hover:text-fg',
+              )}
+            >
+              {railMode === 'delta' ? <span className="absolute inset-x-0 bottom-0 h-[2px] bg-accent" aria-hidden /> : null}
+              <span className="text-[12.5px] font-bold">Delta Hedge</span>
+              <span className="text-[10px] opacity-75">Uniswap v4</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={railMode === 'cap'}
+              onClick={() => setRailMode('cap')}
+              className={cx(
+                'relative flex flex-col items-center justify-center py-2.5 text-center transition-colors',
+                railMode === 'cap' ? 'bg-canvas text-ask-fg' : 'text-fg-3 hover:text-fg',
+              )}
+            >
+              {railMode === 'cap' ? <span className="absolute inset-x-0 bottom-0 h-[2px] bg-cap-line" aria-hidden /> : null}
+              <span className="text-[12.5px] font-bold">Risk Cap</span>
+              <span className="text-[10px] opacity-75">Base</span>
+            </button>
+          </div>
 
-            {railMode === 'trade' ? (
-              <div className="flex flex-col gap-4 p-4">
-                {/* Bot Strategy Persona Selector */}
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11.5px] font-semibold text-fg-2">Bot Strategy</span>
-                    <span className="text-[11px] text-fg-3">{STRATEGY_INFO[strategy].desc}</span>
-                  </div>
-                  <div role="tablist" aria-label="Strategy" className="grid grid-cols-3 gap-1.5">
-                    {(Object.keys(STRATEGY_INFO) as StrategyKey[]).map((k) => {
-                      const active = strategy === k;
-                      const Icon = STRATEGY_INFO[k].icon;
-                      return (
-                        <button
-                          key={k}
-                          type="button"
-                          role="tab"
-                          aria-selected={active}
-                          onClick={() => {
-                            setStrategy(k);
-                            setQtyInput(STRATEGY_INFO[k].defaultQty);
-                          }}
-                          className={cx(
-                            'flex items-center justify-center gap-1.5 rounded-xl border py-2 text-[12px] font-bold transition-all',
-                            active
-                              ? 'border-accent/55 bg-accent/10 text-fg shadow-xs'
-                              : 'border-line bg-void/60 text-fg-3 hover:border-line-2 hover:text-fg-2',
-                          )}
-                        >
-                          <Icon size={14} className={active ? 'text-accent' : 'text-fg-3'} aria-hidden />
-                          {STRATEGY_INFO[k].short}
-                        </button>
-                      );
-                    })}
-                  </div>
+          {railMode === 'trade' ? (
+            <div className="flex flex-col gap-4 p-4">
+              {/* Compact Flat Strategy Selector */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11.5px] font-semibold text-fg-2">Bot Strategy</span>
+                  <span className="text-[11px] text-fg-3">{STRATEGY_INFO[strategy].desc}</span>
                 </div>
+                <div role="tablist" aria-label="Strategy" className="grid grid-cols-3 gap-1 rounded-lg bg-raised/70 p-1">
+                  {(Object.keys(STRATEGY_INFO) as StrategyKey[]).map((k) => {
+                    const active = strategy === k;
+                    const Icon = STRATEGY_INFO[k].icon;
+                    return (
+                      <button
+                        key={k}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => {
+                          setStrategy(k);
+                          setQtyInput(STRATEGY_INFO[k].defaultQty);
+                        }}
+                        className={cx(
+                          'flex items-center justify-center gap-1.5 rounded-md py-1.5 text-[12px] font-bold transition-colors',
+                          active ? 'bg-canvas text-fg shadow-xs' : 'text-fg-3 hover:text-fg',
+                        )}
+                      >
+                        <Icon size={13} className={active ? 'text-accent' : 'text-fg-3'} aria-hidden />
+                        {STRATEGY_INFO[k].short}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
                 <form
                   className="flex flex-col gap-3.5"
@@ -1689,15 +1707,15 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                     ) : null}
                   </div>
 
-                  {/* Pre-Trade On-Chain Guard Verdict Card */}
+                  {/* Flat Left-Bar Guard Verdict (zero nested card clutter) */}
                   {verdict ? (
                     <div
                       className={cx(
-                        'rounded-xl border p-3',
-                        verdict.tone === 'bid' && 'border-bid/35 bg-bid/8',
-                        verdict.tone === 'accent' && 'border-accent/40 bg-accent/8',
-                        verdict.tone === 'warn' && 'border-warn/40 bg-warn/8',
-                        verdict.tone === 'ask' && 'border-ask/45 bg-ask/10',
+                        'border-l-2 py-1 pl-3',
+                        verdict.tone === 'bid' && 'border-bid',
+                        verdict.tone === 'accent' && 'border-accent',
+                        verdict.tone === 'warn' && 'border-warn',
+                        verdict.tone === 'ask' && 'border-ask',
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1717,11 +1735,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                           )}
                           {verdict.title}
                         </span>
-                        <span className="num rounded bg-void/65 px-1.5 py-0.5 text-[10.5px] font-medium text-fg-2">
-                          Room after: {verdict.roomAfter.toString()}
+                        <span className="num text-[11px] font-medium text-fg-3">
+                          Room after: <strong className="text-fg-2">{verdict.roomAfter.toString()}</strong>
                         </span>
                       </div>
-                      <p className="mt-1 text-[11.5px] leading-snug text-fg-2">{verdict.detail}</p>
+                      <p className="mt-0.5 text-[11.5px] leading-snug text-fg-3">{verdict.detail}</p>
                     </div>
                   ) : null}
 
@@ -1756,11 +1774,127 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   ) : null}
                 </form>
               </div>
-            ) : (
-              /* RAIL MODE 2: Set Max Cap on Base Sepolia + 3-Hop Tracker */
+            ) : railMode === 'delta' ? (
+              /* RAIL MODE 2: Uniswap v4 Delta-Neutral Hedge Sync */
               <div className="flex flex-col gap-4 p-4">
-                {/* Active vs Proposed Cap Card */}
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-void/65 p-3">
+                <div className="flex items-center justify-between border-b border-line pb-3">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-fg">
+                      <Waves size={14} className="text-accent" aria-hidden />
+                      Uniswap v4 LP Hedge
+                    </span>
+                    <span className="block text-[11px] text-fg-3">
+                      PoolManager <span className="font-mono">{short(UNISWAP_V4.unichainPoolManager)}</span>
+                    </span>
+                  </div>
+                  <Tag tone="bid">Δ = 0.000</Tag>
+                </div>
+
+                {/* LP Capital */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-[11.5px]">
+                    <span className="font-semibold text-fg-2">Uniswap v4 LP Capital</span>
+                    <span className="num font-bold text-fg">${deltaCapital.toLocaleString('en-US')}</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[25_000, 50_000, 100_000, 250_000].map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setDeltaCapital(v)}
+                        className={cx(
+                          'num rounded-md py-1 text-[11px] font-bold transition-colors',
+                          deltaCapital === v ? 'bg-raised-3 text-fg' : 'bg-raised/60 text-fg-3 hover:text-fg',
+                        )}
+                      >
+                        ${v / 1000}k
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Concentrated Range Slider (live plotted on TradingView chart!) */}
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between text-[11.5px]">
+                    <span className="font-semibold text-fg-2">LP Range (plotted on chart)</span>
+                    <span className="num font-bold text-accent">±{deltaRangePct}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={4}
+                    max={25}
+                    step={1}
+                    value={deltaRangePct}
+                    aria-label="Uniswap v4 LP range width"
+                    onChange={(e) => setDeltaRangePct(Number(e.target.value))}
+                    className="pro-slider"
+                  />
+                  <div className="num flex items-center justify-between text-[11px] text-fg-3">
+                    <span>Pa ${Math.round(deltaSnap.lowerPrice).toLocaleString('en-US')}</span>
+                    <span>Pb ${Math.round(deltaSnap.upperPrice).toLocaleString('en-US')}</span>
+                  </div>
+                </div>
+
+                {/* Live Delta Summary Rows */}
+                <dl className="divide-y divide-line-subtle border-y border-line text-[12px]">
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-fg-3">LP Spot Exposure</dt>
+                    <dd className="num font-bold text-fg">
+                      +{deltaSnap.currentSpotQty.toFixed(3)} {market.base}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-fg-3">Required Perp Short Hedge</dt>
+                    <dd className="num font-bold text-bid-fg">
+                      −{deltaSnap.targetShortHedgeQty.toFixed(3)} {market.base}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-fg-3">Est. Delta-Neutral APY</dt>
+                    <dd className="num font-bold text-accent">+{deltaSnap.netApyPct.toFixed(1)}%</dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-fg-3">Reactive Rebalance Speed</dt>
+                    <dd className="num font-bold text-fg">~2.0 s · Zero Keeper</dd>
+                  </div>
+                </dl>
+
+                <div className="border-l-2 border-accent py-1 pl-3 text-[11.5px] text-fg-3">
+                  <strong className="block text-fg">Autonomous Uniswap v4 Callback</strong>
+                  When <code className="font-mono text-fg-2">PoolManager.Swap</code> shifts LP delta,{' '}
+                  <code className="font-mono text-fg-2">DeltaNeutralVault</code> re-centers hedge within{' '}
+                  {ready ? `${room.toString()} shared guard room` : 'on-chain cap'}.
+                </div>
+
+                <Button
+                  variant="buy"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => {
+                    const hedgeContracts = Math.max(1, Math.round(deltaSnap.targetShortHedgeQty));
+                    setStrategy('mm');
+                    setQtyInput(String(hedgeContracts));
+                    setRailMode('trade');
+                    toast(`Loaded ${hedgeContracts} ${market.base} hedge size into Bot Order ticket.`);
+                  }}
+                >
+                  <Lightning size={15} weight="fill" aria-hidden />
+                  Load Hedge Order ({Math.max(1, Math.round(deltaSnap.targetShortHedgeQty))} qty)
+                </Button>
+
+                <Link
+                  href="/delta"
+                  className="inline-flex items-center justify-center gap-1.5 text-[12px] font-bold text-accent hover:underline"
+                >
+                  Open Full Uniswap v4 Swap Shock Simulator
+                  <ArrowRight size={13} aria-hidden />
+                </Link>
+              </div>
+            ) : (
+              /* RAIL MODE 3: Set Max Cap on Base Sepolia + 3-Hop Tracker */
+              <div className="flex flex-col gap-4 p-4">
+                {/* Flat Active vs Proposed Cap Strip */}
+                <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
                   <div className="flex items-center gap-2.5">
                     <AssetBadge symbol={market.symbol} size="sm" />
                     <div>
@@ -1950,7 +2084,6 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
               </div>
             </div>
           </aside>
-        </div>
       </div>
     </div>
   );

@@ -12,6 +12,7 @@ import {
   SquaresFour,
   Sun,
   Wallet,
+  Waves,
 } from '@phosphor-icons/react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -21,13 +22,14 @@ import type { ReactNode } from 'react';
 import { WagmiProvider, useAccount, useConnect, useDisconnect, useSwitchChain } from 'wagmi';
 import { useApi } from '@/lib/api';
 import type { Exposure, Health } from '@/lib/api';
-import { BASE, CHAIN, DEPLOYED, LOCAL, MARKETS, OPERATOR, REPO_URL, TRADER, UNICHAIN, wagmi } from '@/lib/config';
+import { BASE, CHAIN, DEPLOYED, LOCAL, OPERATOR, REPO_URL, TRADER, UNICHAIN, wagmi } from '@/lib/config';
 import { LimitStatus, Num, ToastProvider, short, useToast } from './guard';
-import { AssetBadge, InstrumentSelector, MarketProvider, useMarket, useOnChainMarkets } from './market';
+import { InstrumentSelector, MarketProvider, useMarket, useOnChainMarkets } from './market';
 import { BrandWordmark, Button, Notice, Tag, cx } from './ui';
 
 const NAV = [
   { href: '/', label: 'Terminal', icon: ChartLineUp, match: (p: string) => p === '/' || p === '/trade' || p === '/limit' },
+  { href: '/delta', label: 'Delta Neutral', icon: Waves, match: (p: string) => p === '/delta' },
   { href: '/markets', label: 'Markets', icon: SquaresFour, match: (p: string) => p === '/markets' },
   { href: '/loop', label: 'Reactive Proof', icon: GitBranch, match: (p: string) => p === '/loop' || p === '/history' },
 ] as const;
@@ -96,7 +98,7 @@ function Header() {
 
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-1 rounded-xl border border-line bg-canvas p-1 shadow-[0_1px_2px_rgb(32_57_75/0.05)] lg:flex"
+            className="hidden items-center gap-0.5 lg:flex"
           >
             {NAV.map((n) => {
               const on = n.match(path);
@@ -108,13 +110,13 @@ function Header() {
                   aria-current={on ? 'page' : undefined}
                   className={cx(
                     'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-bold transition-all duration-150',
-                    on ? 'bg-fg text-canvas shadow-xs' : 'text-fg-2 hover:bg-raised hover:text-fg',
+                    on ? 'bg-raised text-fg' : 'text-fg-3 hover:text-fg',
                   )}
                 >
                   <Icon
                     size={14}
                     weight={on ? 'duotone' : 'regular'}
-                    className={on ? 'text-canvas' : 'text-fg-3'}
+                    className={on ? 'text-accent' : 'text-fg-3'}
                     aria-hidden
                   />
                   {n.label}
@@ -160,7 +162,7 @@ function ThemeToggle() {
       onClick={toggle}
       aria-label={dark ? 'Switch to Estuary Paper (Light)' : 'Switch to Estuary Ink (Dark)'}
       title={dark ? 'Switch to Estuary Paper (Light)' : 'Switch to Estuary Ink (Dark)'}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-canvas text-fg-2 transition-colors hover:border-line-2 hover:bg-raised hover:text-fg"
+      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-raised hover:text-fg"
     >
       {dark ? <Sun size={15} weight="duotone" aria-hidden /> : <Moon size={15} weight="duotone" aria-hidden />}
     </button>
@@ -172,7 +174,7 @@ function ThemeToggle() {
  * Reads directly from Base Sepolia + Unichain Sepolia RPC (instant truth) + Hyperliquid Mark Feed.
  */
 function MarketInstrumentBar() {
-  const { market, setMarket } = useMarket();
+  const { market } = useMarket();
   const onChainBooks = useOnChainMarkets(3000);
   const oc = onChainBooks[market.symbol];
   const { data: apiExp } = useApi<Exposure>(`/markets/${market.symbol}/exposure`, 5000);
@@ -205,34 +207,8 @@ function MarketInstrumentBar() {
     <div className="sticky top-[56px] z-20 border-b border-line bg-canvas/94 backdrop-blur-xl">
       <div className="mx-auto flex min-h-[50px] w-full max-w-[1640px] flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-1.5 sm:px-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          {/* Pair Selector + 1-Click Market Pills on Wide Desktop */}
-          <div className="flex items-center gap-2">
-            <InstrumentSelector onChainBooks={onChainBooks} />
-
-            <div
-              className="hidden items-center gap-1 rounded-lg border border-line bg-void p-0.5 2xl:flex"
-              role="group"
-              aria-label="Quick market switch"
-            >
-              {MARKETS.map((m) => {
-                const active = m.symbol === market.symbol;
-                return (
-                  <button
-                    key={m.symbol}
-                    type="button"
-                    onClick={() => setMarket(m.symbol)}
-                    className={cx(
-                      'inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-bold transition-colors',
-                      active ? 'bg-canvas text-fg shadow-xs' : 'text-fg-3 hover:text-fg-2',
-                    )}
-                  >
-                    <AssetBadge symbol={m.symbol} size="xs" />
-                    {m.base}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {/* Pair Selector */}
+          <InstrumentSelector onChainBooks={onChainBooks} />
 
           <span className="hidden h-6 w-px bg-line sm:block" aria-hidden />
 
@@ -320,7 +296,7 @@ function MobileNav() {
   return (
     <nav
       aria-label="Mobile"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-line bg-canvas/95 backdrop-blur-xl lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-canvas/95 backdrop-blur-xl lg:hidden"
     >
       {NAV.map((n) => {
         const on = n.match(path);
@@ -358,7 +334,7 @@ function NetworkPill() {
           ? `3-Chain Reactive Mesh · Indexer lag ${data.lagSec}s`
           : 'Direct RPC mode active · Click to inspect cross-chain contracts'
       }
-      className="hidden h-8 items-center gap-2 rounded-lg border border-line bg-canvas px-2.5 text-[11.5px] font-bold whitespace-nowrap text-fg-2 transition-colors hover:border-line-2 hover:bg-raised hover:text-fg sm:inline-flex"
+      className="hidden h-8 items-center gap-2 px-1.5 text-[11.5px] font-bold whitespace-nowrap text-fg-2 transition-colors hover:text-fg sm:inline-flex"
       role="status"
     >
       <Broadcast size={13} className={healthy ? 'text-bid-fg' : 'text-ask-fg'} aria-hidden />
@@ -430,7 +406,7 @@ function WalletButton() {
   return (
     <div ref={ref} className="relative">
       <Button
-        variant="ghost"
+        variant="quiet"
         size="sm"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -438,13 +414,11 @@ function WalletButton() {
         className="gap-2 px-2.5"
       >
         <span className={cx('size-1.5 rounded-full', supportedChain ? 'bg-bid' : 'bg-warn live-dot')} aria-hidden />
-        <span className="hidden rounded bg-raised px-1.5 py-0.5 text-[10.5px] font-bold text-fg-2 sm:inline">
+        <span className="hidden text-[11px] font-bold text-fg-3 sm:inline">
           {activeChainName}
         </span>
         <span className="font-mono text-[12px] font-medium">{short(address)}</span>
-        <Tag tone={role.tone} className="hidden md:inline-flex">
-          {role.label}
-        </Tag>
+        <span className="hidden text-[11px] font-bold text-fg-3 md:inline">· {role.label}</span>
         <CaretDown size={11} className={cx('text-fg-3 transition-transform', open && 'rotate-180')} aria-hidden />
       </Button>
 

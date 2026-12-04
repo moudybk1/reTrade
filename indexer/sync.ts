@@ -2,7 +2,7 @@
 // tables (docs/09-database.md, "Event-to-table mapping"). Only this file writes to the database.
 import { decodeEventLog, pad, toHex } from 'viem';
 import type { Abi } from 'viem';
-import { guardAbi, reactiveAbi, registryAbi, venueAbi } from '../shared/abi.ts';
+import { deltaVaultAbi, guardAbi, reactiveAbi, registryAbi, venueAbi } from '../shared/abi.ts';
 import { CHAINS, MARKETS, publicClient, sleep } from '../shared/config.ts';
 import type { ChainKey, ContractName } from '../shared/config.ts';
 import { d, db, now, tx } from './db.ts';
@@ -10,6 +10,7 @@ import { d, db, now, tx } from './db.ts';
 const ABI: Record<ContractName, Abi> = { registry: registryAbi, venue: venueAbi, guard: guardAbi, reactive: reactiveAbi };
 // Public and starter RPCs often cap eth_getLogs at 500 blocks; raise LOG_CHUNK if your node allows more.
 const CHUNK = BigInt(process.env.LOG_CHUNK ?? 500);
+const CONCURRENCY = Math.max(1, Number(process.env.LOG_CONCURRENCY ?? 6));
 const POLL_MS = 1000;
 const GUARD = d.contracts.guard.address.toLowerCase();
 const TRADER = d.trader.toLowerCase();
@@ -40,10 +41,24 @@ async function fetchChain(chain: ChainKey, contracts: ContractName[]) {
   const head = await client.getBlockNumber();
   const cursor = db.prepare('SELECT last_block FROM sync_cursors WHERE contract = ?').get(contracts[0]) as { last_block: number };
   const byAddress = new Map(contracts.map((name) => [d.contracts[name].address.toLowerCase(), name]));
+  const addresses = contracts.map((n) => d.contracts[n].address);
 
-  for (let from = BigInt(cursor.last_block) + 1n; from <= head; from += CHUNK) {
-    const to = from + CHUNK - 1n > head ? head : from + CHUNK - 1n;
-    const logs = await client.getLogs({ address: contracts.map((n) => d.contracts[n].address), fromBlock: from, toBlock: to });
+  const batchSpan = CHUNK * BigInt(CONCURRENCY);
+  for (let batchStart = BigInt(cursor.last_block) + 1n; batchStart <= head; batchStart += batchSpan) {
+    const pages: { from: bigint; to: bigint }[] = [];
+    for (let i = 0; i < CONCURRENCY; i++) {
+      const from = batchStart + CHUNK * BigInt(i);
+      if (from > head) break;
+      const to = from + CHUNK - 1n > head ? head : from + CHUNK - 1n;
+      pages.push({ from, to });
+    }
+
+    const pageLogs = await Promise.all(
+      pages.map(({ from, to }) => client.getLogs({ address: addresses, fromBlock: from, toBlock: to })),
+    );
+    const logs = pageLogs.flat();
+    const lastTo = pages[pages.length - 1].to;
+
     const times = new Map<bigint, number>();
     for (const log of logs) {
       if (!times.has(log.blockNumber)) {
@@ -71,7 +86,7 @@ async function fetchChain(chain: ChainKey, contracts: ContractName[]) {
         );
       }
       for (const name of contracts) {
-        db.prepare('UPDATE sync_cursors SET last_block = ?, updated_at = ? WHERE contract = ?').run(Number(to), now(), name);
+        db.prepare('UPDATE sync_cursors SET last_block = ?, updated_at = ? WHERE contract = ?').run(Number(lastTo), now(), name);
       }
     });
   }
@@ -315,11 +330,61 @@ async function reconcile() {
   balances.reactive = (await publicClient('lasna').getBalance({ address: d.contracts.reactive.address })).toString();
 }
 
+let deltaLastBlock = d.delta?.vault ? BigInt(d.delta.vault.deployBlock - 1) : 0n;
+
+async function fetchDeltaVault() {
+  const dv = d.delta?.vault;
+  if (!dv) return;
+  const client = publicClient(dv.chain);
+  const head = await client.getBlockNumber();
+  if (deltaLastBlock >= head) return;
+
+  for (let from = deltaLastBlock + 1n; from <= head; from += CHUNK) {
+    const to = from + CHUNK - 1n > head ? head : from + CHUNK - 1n;
+    const logs = await client.getLogs({ address: dv.address, fromBlock: from, toBlock: to });
+    if (logs.length > 0) {
+      tx(() => {
+        for (const log of logs) {
+          let decoded: { eventName: string; args: Record<string, unknown> };
+          try {
+            decoded = decodeEventLog({ abi: deltaVaultAbi, data: log.data, topics: log.topics }) as typeof decoded;
+          } catch {
+            continue;
+          }
+          if (decoded.eventName !== 'DeltaRebalanced') continue;
+          const a = decoded.args;
+          const market = String(a.market).toLowerCase();
+          if (!isMarket(market)) continue;
+          const originTs = Number(a.originTimestamp);
+          const appliedTs = Number(a.timestamp);
+          db.prepare('INSERT OR IGNORE INTO delta_rebalances VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+            `${log.transactionHash}:${log.logIndex}`,
+            market,
+            String(a.poolId),
+            Number(a.tick),
+            String(a.spotDelta),
+            String(a.prevHedge),
+            String(a.newHedge),
+            originTs,
+            appliedTs,
+            Math.max(0, appliedTs - originTs),
+            log.transactionHash,
+          );
+        }
+      });
+    }
+    deltaLastBlock = to;
+  }
+}
+
 export async function run() {
   let lastReconcile = 0;
   for (;;) {
     try {
-      for (const s of SOURCES) await fetchChain(s.chain, s.contracts);
+      await Promise.all([
+        ...SOURCES.map((s) => fetchChain(s.chain, s.contracts)),
+        fetchDeltaVault(),
+      ]);
       foldPending();
       if (Date.now() - lastReconcile > 30_000) {
         lastReconcile = Date.now();

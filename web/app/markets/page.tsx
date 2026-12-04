@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight, Broadcast, ShieldCheck, SlidersHorizontal, TrendDown, TrendUp } from '@phosphor-icons/react';
+import { ArrowRight, Broadcast, ShieldCheck, SlidersHorizontal, TrendDown, TrendUp, Waves } from '@phosphor-icons/react';
 import { useQueries } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -38,7 +38,7 @@ export default function MarketsPage() {
     })),
   });
 
-  function openMarket(symbol: MarketSymbol, path: '/' | '/limit' = '/') {
+  function openMarket(symbol: MarketSymbol, path: '/' | '/limit' | '/delta' = '/') {
     setMarket(symbol);
     router.push(path);
   }
@@ -113,21 +113,21 @@ export default function MarketsPage() {
         </div>
       </div>
 
-      {/* 3 Featured Double-Bezel Interactive Market Cards */}
+      {/* 3 Featured Flat Interactive Market Cards */}
       <div className="grid gap-4 lg:grid-cols-3">
         {merged.map((m) => {
           const isCurrent = m.symbol === activeMarket.symbol;
           const up = m.changePct >= 0;
 
           return (
-            <div key={m.symbol} className="bezel-shell">
-              <article
-                onClick={() => openMarket(m.symbol, '/')}
-                className={cx(
-                  'bezel-core group flex h-full cursor-pointer flex-col justify-between gap-4 p-5 transition-all duration-200 hover:border-accent/45',
-                  isCurrent && 'ring-1 ring-accent/35',
-                )}
-              >
+            <article
+              key={m.symbol}
+              onClick={() => openMarket(m.symbol, '/')}
+              className={cx(
+                'panel group flex h-full cursor-pointer flex-col justify-between gap-4 p-5 transition-all duration-200 hover:border-accent/45',
+                isCurrent && 'ring-1 ring-accent/35',
+              )}
+            >
                 {/* Card Top: Asset + Status */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -220,6 +220,15 @@ export default function MarketsPage() {
                   <Button
                     variant="subtle"
                     size="sm"
+                    title={`Open Uniswap v4 Delta-Neutral hedge for ${m.symbol}`}
+                    onClick={() => openMarket(m.symbol, '/delta')}
+                  >
+                    <Waves size={13} className="text-accent" aria-hidden />
+                    Delta
+                  </Button>
+                  <Button
+                    variant="subtle"
+                    size="sm"
                     title={`Configure ${m.symbol} Max Cap on Base`}
                     onClick={() => openMarket(m.symbol, '/limit')}
                   >
@@ -228,7 +237,6 @@ export default function MarketsPage() {
                   </Button>
                 </div>
               </article>
-            </div>
           );
         })}
       </div>

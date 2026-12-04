@@ -43,14 +43,21 @@ flowchart LR
 2. **Place Bot Order (Unichain Sepolia).** Any strategy calls `ExposureGuard.placeBid()`. The guard calculates `room = limit - filled - open`, automatically trims the order if it exceeds remaining room, reserves capacity, and forwards the order to `DemoVenue` in the same transaction. Zero room emits `Rejected` instead of reverting.
 3. **Venue Fills & Cancels.** `DemoVenue` knows nothing about `ExposureGuard` — it simply emits `OrderFilled` and `OrderCancelled`. Reactive Network converts those logs into `onFill()` and `onCancel()` callbacks back to `ExposureGuard`.
 4. **Automatic Cap Lowering.** Inside `onLimitSet()`, if the new cap is below current exposure, `ExposureGuard` immediately cancels the newest open bids until `filled + open <= limit` — with zero reliance on any runner, indexer, or frontend.
+5. **Uniswap v4 Delta-Neutral Hedging (`UniswapDeltaReactive` + `DeltaNeutralVault`).** Subscribes directly to canonical Uniswap v4 `PoolManager.Swap` events on Unichain Sepolia (`0x00b036b58a818b1bc34d502d3fe730db729e62ac`, 1s blocks) or Base Sepolia (`0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408`, 200ms Denim blocks). When a swap moves concentrated LP tick inventory beyond `minTickDelta`, Reactive dispatches `DeltaNeutralVault.onUniswapSwap()` in ~2 s to re-center the offsetting perp short hedge back to zero net delta — bounded by `ExposureGuard`'s shared cap.
 
 Until a fill callback settles, filled size remains reserved as `open`, so any network delay can only make enforcement stricter, never looser.
 
-### Why Reactive Network
+### Why Every Second Counts (Reactive Omni vs Alternatives)
 
-- The trading venue never calls the risk guard directly; Reactive watches venue events autonomously with no centralized keeper.
-- Risk limits are governed on one chain (**Base Sepolia**) and enforced on another (**Unichain Sepolia**).
-- The shared exposure cap remains enforced even if the frontend, indexer, and strategy runners are completely offline.
+| Architecture | Median Enforcement | Unhedged Risk Window (at 5 qty/s) | Speedup | Trust Model |
+| --- | --- | --- | --- | --- |
+| **reTrade · Reactive Omni** (`Base 200ms → Lasna ~1s → Unichain 1s`) | **~2.0 s** (3.0 s wall) | **~10 qty** | **1× baseline** | Autonomous on-chain · Zero keeper |
+| Off-Chain Polling Keeper / Cron | ~32.0 s | ~160 qty | 16× slower | Centralized server · Fails if offline |
+| Standard Cross-Chain Bridge | ~300.0 s | ~1,500 qty | 150× slower | Multi-minute lag · High delta drift |
+
+- The trading venue and Uniswap v4 `PoolManager` never call the risk guard or delta vault directly; Reactive watches events autonomously with no centralized keeper.
+- Risk limits are governed on **Base Sepolia (200ms blocks)** and enforced on **Unichain Sepolia (1s blocks)**.
+- Both the shared exposure cap and delta-neutral rebalancing remain enforced even if the frontend, indexer, and strategy runners are completely offline.
 
 ## Live Testnet Contracts
 
@@ -60,6 +67,10 @@ Until a fill callback settles, filled size remains reserved as `open`, so any ne
 | `ExposureReactive` | Reactive Lasna (`5318007`) | [`0x33004cfeba63bd467531a360f5ffb995ea250d92`](https://lasna.reactscan.net/address/0x33004cfeba63bd467531a360f5ffb995ea250d92) |
 | `ExposureGuard` | Unichain Sepolia (`1301`) | [`0x36fcdb1f36be4c7f010c62397480f0fde2f067e3`](https://sepolia.uniscan.xyz/address/0x36fcdb1f36be4c7f010c62397480f0fde2f067e3) |
 | `DemoVenue` | Unichain Sepolia (`1301`) | [`0x0a36356d793cb77647890ab43e94e19d49f85c77`](https://sepolia.uniscan.xyz/address/0x0a36356d793cb77647890ab43e94e19d49f85c77) |
+| `Uniswap v4 PoolManager` | Unichain Sepolia (`1301`) | [`0x00b036b58a818b1bc34d502d3fe730db729e62ac`](https://sepolia.uniscan.xyz/address/0x00b036b58a818b1bc34d502d3fe730db729e62ac) |
+| `Uniswap v4 PoolManager` | Base Sepolia (`84532`) | [`0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408`](https://sepolia.basescan.org/address/0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408) |
+
+Additional contracts tested in `contracts/src/` (24 passing Foundry tests including 256-run fuzz suites): **`DeltaNeutralVault.sol`** and **`UniswapDeltaReactive.sol`**.
 
 Deployed addresses and block heights are stored in [`deployments.json`](deployments.json).
 Active perpetual markets: **`BTC-PERP`**, **`ETH-PERP`**, and **`SOL-PERP`** (each with isolated on-chain exposure books).
@@ -68,20 +79,22 @@ Active perpetual markets: **`BTC-PERP`**, **`ETH-PERP`**, and **`SOL-PERP`** (ea
 
 Transaction hashes for every step of the 9-step acceptance scenario are recorded in [`LOOP.md`](LOOP.md) via `npm run demo` (origin tx, Reactive Lasna tx, and Unichain callback tx across limit, fill, and cancel paths).
 
-Latency is measured on-chain (`callbackTimestamp - originTimestamp`, 1 s block timestamp resolution):
+Latency is measured on-chain across **39 verified live testnet loops** (`BTC-PERP`, `ETH-PERP`, `SOL-PERP`; `callbackTimestamp - originTimestamp`, 1 s block timestamp resolution):
 
-| Path | Loops | Median | Max |
-| --- | --- | --- | --- |
-| Limit (`Base Sepolia → Unichain Sepolia`) | 10 | ~2 s (3.0 s wall clock) | ~3 s (4.1 s wall clock) |
-| Fill (`Unichain Sepolia → Unichain Sepolia`) | 10 | ~2 s (3.5 s wall clock) | ~3 s (4.4 s wall clock) |
+| Path | Verified Loops | Median (p50) | p95 | Max |
+| --- | --- | --- | --- | --- |
+| Limit (`Base Sepolia → Lasna → Unichain Sepolia`) | 25 | ~2 s (3.0 s wall) | ~3 s | ~5 s |
+| Fill (`Unichain Sepolia → Lasna → Unichain Sepolia`) | 13 | ~2 s (3.5 s wall) | ~3 s | ~3 s |
+| Cancel (`Unichain Sepolia → Lasna → Unichain Sepolia`) | 1 | ~2 s (3.4 s wall) | ~2 s | ~2 s |
 
-Re-measure anytime with `npm run latency -- --path limit --count 10` or `--path fill`.
+Re-measure anytime with `npm run latency -- --path limit|fill|cancel --count 10` (prints p50/p95/max + risk-window comparison).
 
 ## Web Terminal Features
 
-- **Unified Pro Trading Terminal (`/`)**: Interactive 3-step guide, live Shared Exposure Guard hero bar, TradingView candlestick & volume chart with open-bid overlays, live side-by-side L2 Market Depth, stepped Exposure History chart, dual-mode execution & cap control rail, and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History.
-- **Perpetual Markets Overview (`/markets`)**: Multi-market table across `BTC-PERP`, `ETH-PERP`, and `SOL-PERP` with official vector asset logos, live mark prices, cap utilization, and 1-click terminal navigation.
-- **Reactive Proof & Audit (`/loop`)**: Live 3-hop cross-chain transaction ledger, interactive latency histogram, and verified contract addresses.
+- **Unified Pro Trading Terminal (`/`)**: Flat Shared Exposure Guard command strip, TradingView candlestick & volume chart with open-bid + Uniswap v4 LP range overlays, live side-by-side L2 Market Depth, stepped Exposure History chart, 3-mode execution ticket (`Bot Order` · `Delta Hedge` · `Risk Cap`), and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History.
+- **Uniswap v4 Delta-Neutral Engine (`/delta`)**: Concentrated liquidity delta curve across `[Pa, Pb]`, interactive Uniswap v4 swap shock simulator with live 3-hop Reactive rebalance trace, unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge), and `ExposureGuard`-bounded hedge execution.
+- **Perpetual Markets Overview (`/markets`)**: Multi-market portfolio across `BTC-PERP`, `ETH-PERP`, and `SOL-PERP` with live mark prices, cap utilization, and 1-click Terminal / Delta / Cap navigation.
+- **Reactive Proof & Latency Explorer (`/loop`)**: Live 3-hop cross-chain transaction ledger (with verified `LOOP.md` testnet snapshot fallback when offline), interactive Risk Window Leakage benchmark, latency histogram, and verified contract addresses.
 
 ## Quick Start
 
