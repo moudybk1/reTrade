@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { Figtree, Geist_Mono, Instrument_Sans } from 'next/font/google';
+import { Be_Vietnam_Pro, Figtree } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Shell } from '@/components/shell';
 import './globals.css';
 
-// Typography from the MotionSites "Crypto Vault" pairing:
-// Figtree for display headings, Instrument Sans for UI copy and figures,
-// Geist Mono strictly for hashes and contract addresses.
+// Figtree for display headings, Inika (local files, 400/700) for UI copy and figures,
+// Be Vietnam Pro for eyebrows, hashes and contract addresses.
 const display = Figtree({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
@@ -13,14 +13,16 @@ const display = Figtree({
   display: 'swap',
 });
 
-const text = Instrument_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const text = localFont({
+  src: [
+    { path: './fonts/Inika-Regular.ttf', weight: '400', style: 'normal' },
+    { path: './fonts/Inika-Bold.ttf', weight: '700', style: 'normal' },
+  ],
   variable: '--font-text',
   display: 'swap',
 });
 
-const mono = Geist_Mono({
+const mono = Be_Vietnam_Pro({
   subsets: ['latin'],
   weight: ['400', '500'],
   variable: '--font-figures',
