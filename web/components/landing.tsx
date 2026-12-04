@@ -171,22 +171,24 @@ export function LandingPage() {
     const el = pageRef.current;
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     gsap.registerPlugin(ScrollTrigger);
+    // fromTo, not from: from() takes its end values from the live style, and if this effect re-runs
+    // (dev StrictMode, a remount) while a CSS transition is still easing an element back from the
+    // previous run's opacity 0, it records 0 as the end and the element never appears.
     const ctx = gsap.context(() => {
       gsap.utils.toArray<HTMLElement>('[data-sr]').forEach((node) => {
-        gsap.from(node, {
-          y: 70,
-          opacity: 0,
-          rotateX: -10,
-          transformPerspective: 1000,
+        gsap.fromTo(node, { y: 70, opacity: 0, rotateX: -10, transformPerspective: 1000 }, {
+          y: 0,
+          opacity: 1,
+          rotateX: 0,
           duration: 1.1,
           ease: 'expo.out',
           scrollTrigger: { trigger: node, start: 'top 88%', once: true },
         });
       });
       gsap.utils.toArray<HTMLElement>('[data-sr-stagger]').forEach((group) => {
-        gsap.from(group.children, {
-          y: 60,
-          opacity: 0,
+        gsap.fromTo(group.children, { y: 60, opacity: 0 }, {
+          y: 0,
+          opacity: 1,
           duration: 1,
           ease: 'expo.out',
           stagger: 0.09,
@@ -532,7 +534,7 @@ export function LandingPage() {
                   key={m.symbol}
                   href={appHref(`/trade?market=${m.symbol}`)}
                   onClick={() => setMarket(m.symbol as MarketSymbol)}
-                  className="panel group flex flex-col justify-between gap-4 p-5 transition-all hover:border-accent/55"
+                  className="panel group flex flex-col justify-between gap-4 p-5 transition-colors hover:border-accent/55"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
