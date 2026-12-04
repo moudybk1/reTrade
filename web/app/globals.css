@@ -124,7 +124,7 @@
   --color-warn: var(--warn);
   --color-open-bar: var(--open-bar);
   --color-cap-line: var(--cap-line);
-  --font-display: var(--font-display), Georgia, serif;
+  --font-display: var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-figures), ui-monospace, "SF Mono", Menlo, monospace;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -170,7 +170,8 @@
 
   h1,
   h2 {
-    font-family: var(--font-display);
+    font-family: var(--font-sans);
+    letter-spacing: -0.02em;
   }
 
   ::selection {
