@@ -25,7 +25,7 @@ import type { CandlePayload } from '@/components/charts';
 import { ExposureBar, short } from '@/components/guard';
 import { AssetBadge, useMarket, useOnChainMarkets } from '@/components/market';
 import { Button, ButtonLink, Mark, Tag, cx } from '@/components/ui';
-import { ADDRESS, BASE, CHAIN, LASNA, MARKETS, UNICHAIN, explorer } from '@/lib/config';
+import { ADDRESS, BASE, CHAIN, LASNA, MARKETS, UNICHAIN, appHref, explorer } from '@/lib/config';
 import type { MarketSymbol } from '@/lib/config';
 
 type SimStrategy = 'mm' | 'twap' | 'agentic';
@@ -388,7 +388,7 @@ export function LandingPage() {
                       ))
                     )}
                   </div>
-                  <Link href="/trade" className="inline-flex items-center gap-1 font-bold text-accent hover:underline">
+                  <Link href={appHref('/trade')} className="inline-flex items-center gap-1 font-bold text-accent hover:underline">
                     Try on live testnet →
                   </Link>
                 </div>
@@ -476,7 +476,7 @@ export function LandingPage() {
 
           <div data-sr-stagger className="grid gap-4 md:grid-cols-2">
             <ModuleCard
-              href="/trade"
+              href={appHref('/trade')}
               icon={ChartLineUp}
               tag="Core Terminal"
               tagTone="bid"
@@ -485,7 +485,7 @@ export function LandingPage() {
               cta="Open Trading Terminal"
             />
             <ModuleCard
-              href="/delta"
+              href={appHref('/delta')}
               icon={Waves}
               tag="Uniswap v4"
               tagTone="accent"
@@ -494,7 +494,7 @@ export function LandingPage() {
               cta="Open Delta Neutral"
             />
             <ModuleCard
-              href="/markets"
+              href={appHref('/markets')}
               icon={SquaresFour}
               tag="Portfolio Risk"
               tagTone="neutral"
@@ -503,7 +503,7 @@ export function LandingPage() {
               cta="Browse Guarded Markets"
             />
             <ModuleCard
-              href="/loop"
+              href={appHref('/loop')}
               icon={GitBranch}
               tag="Every Second Counts"
               tagTone="warn"
@@ -528,7 +528,7 @@ export function LandingPage() {
               </h2>
             </div>
             <Link
-              href="/markets"
+              href={appHref('/markets')}
               className="inline-flex items-center gap-1.5 text-[13px] font-bold text-accent transition-colors hover:underline"
             >
               View full portfolio matrix
@@ -547,7 +547,7 @@ export function LandingPage() {
               return (
                 <Link
                   key={m.symbol}
-                  href="/trade"
+                  href={appHref(`/trade?market=${m.symbol}`)}
                   onClick={() => setMarket(m.symbol as MarketSymbol)}
                   className="panel group flex flex-col justify-between gap-4 p-5 transition-all hover:border-accent/55"
                 >
@@ -622,14 +622,14 @@ export function LandingPage() {
 
               <div className="flex flex-wrap items-center gap-3">
                 <Link
-                  href="/trade"
+                  href={appHref('/trade')}
                   className="inline-flex h-12 items-center gap-2 rounded-full bg-[#007C76] px-6 text-[14.5px] font-bold text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.98]"
                 >
                   Enter reTrade App
                   <ArrowRight size={15} weight="bold" aria-hidden />
                 </Link>
                 <Link
-                  href="/loop#contracts"
+                  href={appHref('/loop#contracts')}
                   className="inline-flex h-12 items-center gap-1.5 rounded-full border border-white/25 bg-white/8 px-5 text-[14px] font-bold text-[#F7F4EE] transition-colors hover:bg-white/15"
                 >
                   <LockSimple size={15} aria-hidden />

@@ -150,7 +150,7 @@ npm run build:web && cd web && npm run start   # starts web terminal on :3000
 
 ### Production Deployment
 
-Prod runs at https://degentel.xyz on a single VPS, from a git clone in `/opt/retrade`. There is no CI/CD: merging to `main` does not deploy. To ship `main`, run on the VPS:
+Prod runs on a single VPS, from a git clone in `/opt/retrade`: the landing page at https://degentel.xyz and the app at https://app.degentel.xyz. Both are the same Next.js build; `web/proxy.ts` splits them by host when `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL` are set (old `degentel.xyz/trade`-style links redirect to the app host). There is no CI/CD: merging to `main` does not deploy. To ship `main`, run on the VPS:
 
 ```bash
 cd /opt/retrade && git pull origin main && bash deploy/deploy-vps.sh
@@ -164,7 +164,7 @@ The script installs dependencies, builds the web app, syncs the systemd units an
 | Indexer API | systemd `retrade-indexer`, `:4400` |
 | Reverse proxy | Caddy, `/etc/caddy/Caddyfile` (copy in `deploy/Caddyfile`); `/api/v1/*` goes to the indexer, the rest to web |
 | Node.js | `/opt/node22/bin` (not on the default `PATH`) |
-| Secrets | `/opt/retrade/.env`, never committed |
+| Secrets and public URLs | `/opt/retrade/.env`, never committed (`NEXT_PUBLIC_API_URL=/api/v1`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_URL`) |
 | Logs | `journalctl -u retrade-web -u retrade-indexer -f` |
 | Health | `https://degentel.xyz/api/v1/health` |
 
