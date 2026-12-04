@@ -30,9 +30,9 @@ Charts read `--chart-grid`, `--chart-crosshair` and `--chart-border` per theme.
 
 Loaded with `next/font` in [`web/app/layout.tsx`](../web/app/layout.tsx):
 
-- **Text (`--font-text`)**: `Oxygen` (local files, 400/700). Body, labels, navigation, and tabular figures (`.num`, `font-variant-numeric: tabular-nums`).
-- **Display (`--font-display`)**: aliased to Oxygen in the `@theme` block of `globals.css`, so headings and `.display` render in Oxygen. (`Inika` is still loaded in `layout.tsx` but is not what the display token resolves to.)
-- **Monospace (`--font-figures`, `font-mono`)**: `Geist Mono`. Transaction hashes, wallet and contract addresses only.
+- **Text (`--font-text`)**: `Inika` (local files in `web/app/fonts/`, 400/700). Body, labels, navigation, buttons, and tabular figures (`.num`, `font-variant-numeric: tabular-nums`). Medium/semibold weights render as the nearest available (400/700).
+- **Display (`--font-display`)**: `Figtree` (400–700). Headings (`h1`–`h3`), `.display`, and the page-transition title.
+- **Figures (`--font-figures`, `font-mono`)**: `Be Vietnam Pro` (400/500). Eyebrow labels, transaction hashes, wallet and contract addresses. It is proportional, not monospaced.
 
 ## Component Primitives
 
