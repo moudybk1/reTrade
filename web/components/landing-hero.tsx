@@ -3,6 +3,7 @@
 import { ArrowRight, ArrowUpRight } from '@phosphor-icons/react';
 import { gsap } from 'gsap';
 import Link from 'next/link';
+import { appHref } from '@/lib/config';
 import { useEffect, useRef } from 'react';
 import { useApi } from '@/lib/api';
 import type { Health } from '@/lib/api';
@@ -93,7 +94,7 @@ export function LandingHero() {
           <div data-hero="cta" className="mt-9 flex flex-wrap items-center gap-3">
             <Link
               ref={cta}
-              href="/trade"
+              href={appHref('/trade')}
               className="glow-ring group inline-flex h-13 items-center gap-3 rounded-full bg-accent py-3 pr-2 pl-6 text-[14.5px] font-semibold text-accent-fg transition-[filter] hover:brightness-110"
             >
               Launch Terminal
@@ -102,7 +103,7 @@ export function LandingHero() {
               </span>
             </Link>
             <Link
-              href="/loop"
+              href={appHref('/loop')}
               className="inline-flex h-13 items-center gap-2 rounded-full border border-line-2 bg-void/40 px-5 py-3 text-[14px] font-medium text-fg backdrop-blur-md transition-colors hover:border-accent/50"
             >
               See the 3-hop proof

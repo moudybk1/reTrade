@@ -50,6 +50,8 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_DELTA_REACTIVE: d?.delta?.reactive?.address ?? '',
     NEXT_PUBLIC_TRADER: d?.trader ?? '',
     NEXT_PUBLIC_OPERATOR: d?.operator ?? '',
+    NEXT_PUBLIC_SITE_URL: pub('NEXT_PUBLIC_SITE_URL', ''),
+    NEXT_PUBLIC_APP_URL: pub('NEXT_PUBLIC_APP_URL', ''),
     NEXT_PUBLIC_REPO_URL: pub('NEXT_PUBLIC_REPO_URL', 'https://github.com/moudybk1/reTrade'),
   },
   // Standard browser security headers. A script-src policy is not set yet: it needs

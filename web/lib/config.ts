@@ -5,6 +5,11 @@ import { createConfig, http, injected } from 'wagmi';
 export const LOCAL = process.env.NEXT_PUBLIC_LOCAL === '1';
 export const API = process.env.NEXT_PUBLIC_API_URL!;
 export const REPO_URL = process.env.NEXT_PUBLIC_REPO_URL;
+// In prod the landing page and the app live on separate hosts (see proxy.ts).
+// Both unset (local dev): everything is served from one origin, links stay relative.
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? '';
+export const APP_URL = process.env.NEXT_PUBLIC_APP_URL ?? '';
+export const appHref = (path: string) => APP_URL + path;
 export const TRADER = process.env.NEXT_PUBLIC_TRADER as Address;
 export const OPERATOR = process.env.NEXT_PUBLIC_OPERATOR as Address;
 export const ADDRESS = {
