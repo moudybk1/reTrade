@@ -1,0 +1,16 @@
+[Unit]
+Description=reTrade 3-Chain Event Indexer & Read-Only REST API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/retrade
+Environment=PATH=/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=PORT=4400
+ExecStart=/opt/node22/bin/node --env-file-if-exists=.env --disable-warning=ExperimentalWarning indexer/main.ts
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
