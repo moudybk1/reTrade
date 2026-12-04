@@ -100,24 +100,9 @@ function ShellInner({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * Landing: full-width glass bar, content aligned with the hero column · wordmark · Launch App.
- * App: floating glass bar · wordmark · page nav with a GSAP-sliding indicator · chain status · wallet.
- */
+/** Floating glass bar · wordmark · page nav with a GSAP-sliding indicator · chain status · wallet. */
 function Header({ landing }: { landing: boolean }) {
-  if (landing) {
-    return (
-      <header className="glass-bar sticky top-0 z-30 border-x-0 border-t-0">
-        <div className="mx-auto flex h-[76px] w-full max-w-[1480px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
-          <BrandWordmark href={SITE_URL + '/'} height={30} />
-          <ButtonLink href={appHref('/trade')} size="lg" className="rounded-full! px-5">
-            Launch App
-            <ArrowRight size={16} weight="bold" aria-hidden />
-          </ButtonLink>
-        </div>
-      </header>
-    );
-  }
+  if (landing) return <LandingHeader />;
   return (
     <header className="sticky top-0 z-30 px-2 pt-2 sm:px-3 sm:pt-3">
       <div className="glass-bar mx-auto flex h-[58px] w-full max-w-[1640px] items-center justify-between gap-3 rounded-2xl px-3 sm:px-4">
@@ -129,6 +114,39 @@ function Header({ landing }: { landing: boolean }) {
           {DEPLOYED ? <NetworkPill /> : null}
           <WalletButton />
         </div>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * Landing: wordmark · Launch App, aligned with the hero column. Transparent over the hero at the top of
+ * the page, a full-width glass bar once the page scrolls (so the hero text never slides under bare logos).
+ */
+function LandingHeader() {
+  const [solid, setSolid] = useState(false);
+  useEffect(() => {
+    const update = () => setSolid(window.scrollY > 24);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+
+  return (
+    <header
+      className={cx(
+        'sticky top-0 z-30 border-b transition-[background-color,border-color,backdrop-filter,box-shadow] duration-300',
+        solid
+          ? 'border-line bg-[rgb(8_13_11/0.62)] shadow-[0_20px_40px_-24px_rgb(0_0_0/0.9)] backdrop-blur-[20px] backdrop-saturate-[1.4]'
+          : 'border-transparent',
+      )}
+    >
+      <div className="mx-auto flex h-[76px] w-full max-w-[1480px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-12">
+        <BrandWordmark href={SITE_URL + '/'} height={30} />
+        <ButtonLink href={appHref('/trade')} size="lg" className="rounded-full! px-5">
+          Launch App
+          <ArrowRight size={16} weight="bold" aria-hidden />
+        </ButtonLink>
       </div>
     </header>
   );
