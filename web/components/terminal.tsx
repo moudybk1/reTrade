@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  ArrowsClockwise,
   CaretDown,
   CaretRight,
   CheckCircle,
@@ -72,8 +73,47 @@ type StrategyKey = keyof typeof STRATEGY_ID;
 type ActionKind = 'bid' | 'fill' | 'cancel' | 'venueCancel' | 'pause' | 'enforce';
 type ChartMode = 'price' | 'exposure' | 'depth';
 type RailMode = 'trade' | 'delta' | 'cap';
-type BottomTab = 'open' | 'decisions' | 'history' | 'loops' | 'caps';
+type BottomTab = 'open' | 'decisions' | 'history' | 'loops' | 'caps' | 'smart';
 type DecisionFilter = 'all' | Decision['type'];
+
+type NansenPayload = {
+  configured: boolean;
+  source?: string;
+  coin: string;
+  cached?: boolean;
+  fetchedAt?: number;
+  ttlSec?: number;
+  error?: string;
+  summary?: {
+    bias: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+    longUsd: number;
+    shortUsd: number;
+    netFlowUsd: number;
+    longPct: number;
+    longCount: number;
+    shortCount: number;
+    uniqueTraders: number;
+    totalTrades: number;
+  };
+  recommendation?: {
+    mode: 'agentic' | 'cap' | 'neutral';
+    title: string;
+    detail: string;
+  };
+  trades?: {
+    label: string;
+    address: string;
+    symbol: string;
+    side: 'Long' | 'Short';
+    action: string;
+    type: string;
+    amount: number;
+    priceUsd: number;
+    valueUsd: number;
+    timestamp: number;
+    txHash: string;
+  }[];
+};
 
 const STRATEGY_INFO: Record<
   StrategyKey,
@@ -168,6 +208,21 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     4000,
     bottomTab === 'caps' || railMode === 'cap',
   );
+
+  // Nansen Smart Money signal (Credit-Saver: lazy-fetched ONLY when Smart Money tab is open, 15-min server disk cache, zero auto-polling)
+  const [nansenForceTick, setNansenForceTick] = useState(0);
+  const nansenQuery = useQuery<NansenPayload>({
+    queryKey: ['nansen-smart-money', market.base, nansenForceTick],
+    enabled: bottomTab === 'smart',
+    staleTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
+    queryFn: async () => {
+      const qs = nansenForceTick > 0 ? `&force=1` : '';
+      const res = await fetch(`/api/nansen?coin=${market.base}${qs}`);
+      return res.json();
+    },
+  });
 
   // Wallet & two separate write hooks (Unichain trade vs Base cap)
   const { address, chainId, isConnected } = useAccount();
@@ -921,6 +976,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                     { id: 'history', label: 'Order History' },
                     { id: 'loops', label: 'Cross-Chain Proofs' },
                     { id: 'caps', label: 'Cap History' },
+                    { id: 'smart', label: 'Smart Money', tag: 'Nansen' },
                   ] as const
                 ).map((t) => {
                   const active = bottomTab === t.id;
@@ -937,6 +993,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       )}
                     >
                       {t.label}
+                      {'tag' in t && t.tag ? (
+                        <span className="rounded bg-accent/15 px-1.5 py-0.5 text-[9.5px] leading-none font-bold text-accent">
+                          {t.tag}
+                        </span>
+                      ) : null}
                       {'badge' in t && t.badge !== undefined ? (
                         <span
                           className={cx(
@@ -1482,6 +1543,181 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       ))}
                     </tbody>
                   </table>
+                )
+              ) : null}
+              {/* TAB 6: Nansen Smart Money (Credit-Saver 15m Cache · BTC / ETH / SOL) */}
+              {bottomTab === 'smart' ? (
+                nansenQuery.isLoading ? (
+                  <div className="flex flex-col gap-2 p-4">
+                    {[0, 1, 2, 3].map((i) => (
+                      <Skeleton key={i} className="h-9" />
+                    ))}
+                  </div>
+                ) : !nansenQuery.data?.configured ? (
+                  <Empty title="Nansen Smart Money key not configured">
+                    Add <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">NANSEN_API_KEY</code> to{' '}
+                    <code className="font-mono">.env</code> to stream Hyperliquid Smart Money signals for BTC, ETH, and SOL.
+                  </Empty>
+                ) : nansenQuery.data.error || !nansenQuery.data.summary ? (
+                  <Empty
+                    title="Unable to load Nansen Smart Money feed"
+                    action={
+                      <Button variant="ghost" size="xs" onClick={() => nansenQuery.refetch()}>
+                        Retry
+                      </Button>
+                    }
+                  >
+                    {nansenQuery.data.error ?? 'Check your Nansen API key or credit balance.'}
+                  </Empty>
+                ) : (
+                  <div className="flex flex-col">
+                    {/* Flat Smart Money Bias & Actionable Signal Bar */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-raised/30 px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <div>
+                          <span className="label block">Nansen Bias · {market.base}</span>
+                          <div className="mt-0.5 flex items-center gap-2">
+                            <Tag
+                              tone={
+                                nansenQuery.data.summary.bias === 'BULLISH'
+                                  ? 'bid'
+                                  : nansenQuery.data.summary.bias === 'BEARISH'
+                                    ? 'ask'
+                                    : 'neutral'
+                              }
+                            >
+                              {nansenQuery.data.summary.bias}
+                            </Tag>
+                            <span className="num text-[12px] font-bold text-fg">
+                              {nansenQuery.data.summary.longPct}% Long / {100 - nansenQuery.data.summary.longPct}% Short
+                            </span>
+                          </div>
+                        </div>
+
+                        <span className="hidden h-7 w-px bg-line sm:block" aria-hidden />
+
+                        <div className="num text-[12px]">
+                          <span className="label block">Net Flow</span>
+                          <strong
+                            className={
+                              nansenQuery.data.summary.netFlowUsd >= 0 ? 'text-bid-fg' : 'text-ask-fg'
+                            }
+                          >
+                            {nansenQuery.data.summary.netFlowUsd >= 0 ? '+' : '−'}$
+                            {Math.round(Math.abs(nansenQuery.data.summary.netFlowUsd)).toLocaleString('en-US')}
+                          </strong>
+                        </div>
+
+                        <div className="num text-[12px]">
+                          <span className="label block">Smart Wallets</span>
+                          <strong className="text-fg">
+                            {nansenQuery.data.summary.uniqueTraders} ({nansenQuery.data.summary.totalTrades} fills)
+                          </strong>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {nansenQuery.data.recommendation?.mode === 'agentic' ? (
+                          <Button
+                            variant="buy"
+                            size="xs"
+                            onClick={() => {
+                              setStrategy('agentic');
+                              setQtyInput('20');
+                              setRailMode('trade');
+                              toast(`Loaded Nansen Bullish signal into Agentic AI ticket (${market.symbol}).`);
+                            }}
+                          >
+                            <Robot size={13} aria-hidden />
+                            Follow with Agentic
+                          </Button>
+                        ) : nansenQuery.data.recommendation?.mode === 'cap' ? (
+                          <Button
+                            variant="danger"
+                            size="xs"
+                            onClick={() => {
+                              setRailMode('cap');
+                              toast(`Switched to Risk Cap (Base) to tighten ${market.symbol} exposure.`);
+                            }}
+                          >
+                            <SlidersHorizontal size={13} aria-hidden />
+                            Tighten Cap on Base
+                          </Button>
+                        ) : (
+                          <Button variant="subtle" size="xs" onClick={() => setRailMode('delta')}>
+                            <Waves size={13} className="text-accent" aria-hidden />
+                            Open Delta Hedge
+                          </Button>
+                        )}
+
+                        <Button
+                          variant="quiet"
+                          size="xs"
+                          title="Manual refresh (60s cooldown · 15-min disk cache saves Nansen credits)"
+                          onClick={() => setNansenForceTick((n) => n + 1)}
+                        >
+                          <ArrowsClockwise size={12} aria-hidden />
+                          Refresh
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Signal Explanation & Credit-Saver Indicator */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-void/35 px-4 py-1.5 text-[11px] text-fg-3">
+                      <span>{nansenQuery.data.recommendation?.detail}</span>
+                      <span className="num shrink-0">
+                        {nansenQuery.data.cached ? 'Disk Cache' : 'Fresh Call'} ·{' '}
+                        {nansenQuery.data.fetchedAt ? clock(Math.floor(nansenQuery.data.fetchedAt / 1000)) : '—'} ·{' '}
+                        {Math.round((nansenQuery.data.ttlSec ?? 900) / 60)}m TTL
+                      </span>
+                    </div>
+
+                    {/* Live Smart Money Trades Table */}
+                    {(nansenQuery.data.trades?.length ?? 0) === 0 ? (
+                      <Empty title={`No recent Smart Money whale fills on ${market.base}`}>
+                        No Nansen Hyperliquid smart-money trades ≥ $2,500 found for {market.base} in this window.
+                      </Empty>
+                    ) : (
+                      <table className="w-full min-w-[680px] text-[12px]">
+                        <thead>
+                          <tr className="border-b border-line bg-void/25 text-left text-[10px] font-semibold tracking-wider text-fg-3 uppercase">
+                            <th className="px-4 py-2.5">Time</th>
+                            <th className="px-3 py-2.5">Smart Money Trader</th>
+                            <th className="px-3 py-2.5">Side</th>
+                            <th className="px-3 py-2.5">Action</th>
+                            <th className="px-3 py-2.5 text-right">Price</th>
+                            <th className="px-3 py-2.5 text-right">Size ({market.base})</th>
+                            <th className="px-4 py-2.5 text-right">Notional USD</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line-subtle">
+                          {nansenQuery.data.trades!.map((tr, idx) => (
+                            <tr key={`${tr.txHash}-${idx}`} className="transition-colors hover:bg-raised/50">
+                              <td className="num px-4 py-2.5 text-fg-3">{clock(tr.timestamp)}</td>
+                              <td className="px-3 py-2.5 font-medium text-fg">
+                                <span className="block max-w-[240px] truncate">{tr.label}</span>
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <Tag tone={tr.side === 'Long' ? 'bid' : 'ask'}>{tr.side}</Tag>
+                              </td>
+                              <td className="px-3 py-2.5 text-fg-2">
+                                {tr.action} <span className="text-fg-3">· {tr.type}</span>
+                              </td>
+                              <td className="num px-3 py-2.5 text-right text-fg">
+                                ${tr.priceUsd.toLocaleString('en-US', { maximumFractionDigits: 2 })}
+                              </td>
+                              <td className="num px-3 py-2.5 text-right text-fg-2">
+                                {tr.amount.toLocaleString('en-US', { maximumFractionDigits: 4 })}
+                              </td>
+                              <td className="num px-4 py-2.5 text-right font-bold text-fg">
+                                ${Math.round(tr.valueUsd).toLocaleString('en-US')}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
                 )
               ) : null}
             </div>

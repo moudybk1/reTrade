@@ -9,6 +9,7 @@ contracts/broadcast/
 deployments.local.json
 LOOP.local.md
 *.sqlite*
+.nansen-cache.json
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
