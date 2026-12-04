@@ -1,101 +1,56 @@
 /* ==========================================================================
-   reTrade · Estuary Brand Design System
-   Official Palette:
-     Biru Tinta (Ink Navy)      #20394B
-     Estuary Teal               #007C76
-     Jingga Bakar (Terracotta)  #D9683B
+   reTrade · Obsidian Mint 3D Design System
+   Direction: MotionSites "Particle Field" (three.js points, mint on near-black)
+   with the "Crypto Vault" type pairing.
+     Background        #050706  (near-black, green cast)
+     Accent / Bid      #2EE6A0  (mint)    pale #9FF5D4 · deep #14805A
+     Ask / Cap line    #FF7D5C  (ember)
    Typography:
-     Display & Headings         Inika
-     UI & Tabular Figures       Oxygen
-     Hashes & Addresses         Geist Mono
+     Display           Figtree
+     UI & figures      Instrument Sans
+     Hashes            Geist Mono
+   Surfaces are translucent glass so the WebGL field reads through them.
    ========================================================================== */
 @import "tailwindcss";
 
 :root,
-[data-theme="light"] {
-  /* --- Estuary Editorial Light Surfaces (Warm Ivory Paper) --- */
-  --void: #f7f4ee;
-  --canvas: #ffffff;
-  --raised: #f0ece3;
-  --raised-2: #e6e0d4;
-  --raised-3: #d8d0c1;
-
-  /* --- Structural Hairlines (Tinted with Biru Tinta #20394B) --- */
-  --line-subtle: rgb(32 57 75 / 0.075);
-  --line: rgb(32 57 75 / 0.13);
-  --line-2: rgb(32 57 75 / 0.23);
-  --specular: rgb(255 255 255 / 0.9);
-
-  /* --- Estuary Ink Typography Scale --- */
-  --fg: #20394b;
-  --fg-2: #4a6274;
-  --fg-3: #718696;
-
-  /* --- Estuary Brand & Trading Semantics --- */
-  --accent: #007c76;
-  --accent-fg: #ffffff;
-  --bid: #007c76;
-  --bid-fg: #006661;
-  --bid-ink: #ffffff;
-  --ask: #d9683b;
-  --ask-deep: #b84f26;
-  --ask-fg: #bf5228;
-  --warn: #d9683b;
-  --open-bar: #20394b;
-  --cap-line: #d9683b;
-
-  /* --- Chart & Elevation Tokens --- */
-  --chart-grid: rgba(32, 57, 75, 0.075);
-  --chart-crosshair: rgba(32, 57, 75, 0.34);
-  --chart-border: rgba(32, 57, 75, 0.14);
-  --shadow-panel: 0 10px 26px -18px rgb(32 57 75 / 0.18), 0 1px 2px rgb(32 57 75 / 0.05);
-  --shadow-elevated: 0 22px 46px -16px rgb(32 57 75 / 0.22), 0 2px 8px rgb(32 57 75 / 0.06);
-  --shadow-inset: inset 0 1px 2px rgb(32 57 75 / 0.08);
-  --bezel-bg: rgb(32 57 75 / 0.035);
-
-  color-scheme: light;
-}
-
+[data-theme="light"],
 [data-theme="dark"] {
-  /* --- Soft Black Surfaces (neutral, never pure #000 to avoid halation) --- */
-  --void: #0a0a0b;
-  --canvas: #111112;
-  --raised: #18181a;
-  --raised-2: #212123;
-  --raised-3: #2c2c2f;
+  --void: #050706;
+  --canvas: rgb(11 17 14 / 0.72);
+  --raised: rgb(22 32 27 / 0.72);
+  --raised-2: rgb(32 45 39 / 0.8);
+  --raised-3: rgb(48 64 57 / 0.9);
 
-  /* --- Structural Hairlines --- */
-  --line-subtle: rgb(255 255 255 / 0.05);
-  --line: rgb(255 255 255 / 0.085);
-  --line-2: rgb(255 255 255 / 0.15);
-  --specular: rgb(255 255 255 / 0.04);
+  --line-subtle: rgb(159 245 212 / 0.06);
+  --line: rgb(159 245 212 / 0.1);
+  --line-2: rgb(159 245 212 / 0.18);
+  --specular: rgb(255 255 255 / 0.05);
 
-  /* --- Soft Off-White Ink Scale (crisp legibility, reduced glare) --- */
-  --fg: #eceae5;
-  --fg-2: #b4b1ab;
-  --fg-3: #8c8983;
+  --fg: #eef2f0;
+  --fg-2: #b6c4bf;
+  --fg-3: #7c8a85;
 
-  /* --- Estuary Brand & Trading Semantics (High Contrast on Ink Navy) --- */
-  --accent: #14a69e;
-  --accent-fg: #041c1a;
-  --bid: #0e968f;
-  --bid-fg: #3cd4cb;
-  --bid-ink: #041c1a;
-  --ask: #d9683b;
-  --ask-deep: #b84f26;
-  --ask-fg: #ef8a61;
-  --warn: #e67d4c;
-  --open-bar: #8a96a0;
-  --cap-line: #e67d4c;
+  --accent: #2ee6a0;
+  --accent-fg: #03140d;
+  --bid: #2ee6a0;
+  --bid-fg: #5cf0b8;
+  --bid-ink: #03140d;
+  --ask: #ff7d5c;
+  --ask-deep: #d85a3a;
+  --ask-fg: #ff9a7f;
+  --warn: #ffb35c;
+  --open-bar: #6f8f84;
+  --cap-line: #ff7d5c;
 
-  /* --- Chart & Elevation Tokens --- */
-  --chart-grid: rgba(255, 255, 255, 0.045);
-  --chart-crosshair: rgba(255, 255, 255, 0.24);
-  --chart-border: rgba(255, 255, 255, 0.085);
-  --shadow-panel: 0 14px 32px -18px rgb(0 0 0 / 0.8);
-  --shadow-elevated: 0 24px 48px -16px rgb(0 0 0 / 0.9);
+  --chart-grid: rgba(159, 245, 212, 0.05);
+  --chart-crosshair: rgba(159, 245, 212, 0.3);
+  --chart-border: rgba(159, 245, 212, 0.1);
+  --shadow-panel: 0 18px 40px -22px rgb(0 0 0 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --shadow-elevated: 0 30px 60px -20px rgb(0 0 0 / 0.95), 0 0 0 1px rgb(46 230 160 / 0.08);
   --shadow-inset: inset 0 1px 2px rgb(0 0 0 / 0.5);
-  --bezel-bg: rgb(255 255 255 / 0.025);
+  --bezel-bg: rgb(159 245 212 / 0.03);
+  --glass-blur: 16px;
 
   color-scheme: dark;
 }
@@ -124,7 +79,7 @@
   --color-warn: var(--warn);
   --color-open-bar: var(--open-bar);
   --color-cap-line: var(--cap-line);
-  --font-display: var(--font-text), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display-face), var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-figures), ui-monospace, "SF Mono", Menlo, monospace;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -148,13 +103,10 @@
     min-height: 100dvh;
     background-color: var(--void);
     background-image:
-      radial-gradient(62rem 26rem at 14% -6%, color-mix(in oklab, var(--accent) 7%, transparent), transparent 72%),
-      radial-gradient(50rem 22rem at 88% -8%, color-mix(in oklab, var(--warn) 6%, transparent), transparent 72%);
+      radial-gradient(70rem 40rem at 70% -10%, rgb(46 230 160 / 0.07), transparent 70%),
+      radial-gradient(50rem 30rem at 0% 110%, rgb(20 128 90 / 0.08), transparent 70%);
+    background-attachment: fixed;
     background-repeat: no-repeat;
-  }
-
-  [data-theme="dark"] body {
-    background-image: radial-gradient(60rem 24rem at 50% -10%, rgb(255 255 255 / 0.025), transparent 70%);
   }
 
   /* Subtle editorial paper / matte grain overlay */
@@ -169,9 +121,10 @@
   }
 
   h1,
-  h2 {
-    font-family: var(--font-sans);
-    letter-spacing: -0.02em;
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
   }
 
   ::selection {
@@ -228,9 +181,11 @@
     flex-direction: column;
     overflow: hidden;
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--canvas);
     box-shadow: var(--shadow-panel);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
   }
 
   /* Double-Bezel ("Doppelrand") Framed Hardware Enclosure */
@@ -246,13 +201,17 @@
     border-radius: 14px;
     border: 1px solid var(--line);
     background: var(--canvas);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
     box-shadow: inset 0 1px 0 var(--specular);
   }
 
   .panel-elevated {
     border: 1px solid var(--line-2);
-    border-radius: 14px;
+    border-radius: 16px;
     background: var(--canvas);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
     box-shadow: var(--shadow-elevated);
   }
 
@@ -287,7 +246,7 @@
     border-radius: 999px;
     background: var(--cap-line);
     border: 2px solid var(--canvas);
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--cap-line) 55%, transparent), 0 3px 10px rgb(32 57 75 / 0.35);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--cap-line) 55%, transparent), 0 0 16px color-mix(in oklab, var(--cap-line) 50%, transparent);
     cursor: grab;
     transition: transform 160ms var(--ease-spring), box-shadow 160ms var(--ease-spring);
   }
@@ -308,7 +267,7 @@
     border-radius: 999px;
     background: var(--cap-line);
     border: 2px solid var(--canvas);
-    box-shadow: 0 0 0 1px color-mix(in oklab, var(--cap-line) 55%, transparent), 0 3px 10px rgb(32 57 75 / 0.35);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--cap-line) 55%, transparent), 0 0 16px color-mix(in oklab, var(--cap-line) 50%, transparent);
     cursor: grab;
     transition: transform 160ms var(--ease-spring);
   }
@@ -341,4 +300,150 @@
   .rise { animation: rise 0.4s var(--ease-spring) both; }
   .live-dot { animation: pulse-dot 1.8s ease-in-out infinite; }
   .flow-line { animation: flow-dash 1.4s linear infinite; }
+}
+
+/* ==========================================================================
+   3D field, glass chrome and GSAP page-transition curtain
+   ========================================================================== */
+.field-host {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.field-host canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.field-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at center, transparent 45%, rgb(5 7 6 / 0.65) 100%),
+    linear-gradient(to bottom, rgb(5 7 6 / 0) 70%, rgb(5 7 6 / 0.7));
+}
+
+.glass-bar {
+  border: 1px solid var(--line);
+  background: rgb(8 13 11 / 0.62);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: 0 20px 40px -24px rgb(0 0 0 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+.nav-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 0;
+  opacity: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgb(46 230 160 / 0.16), rgb(46 230 160 / 0.06));
+  box-shadow: inset 0 0 0 1px rgb(46 230 160 / 0.28), 0 0 24px -6px rgb(46 230 160 / 0.45);
+  pointer-events: none;
+}
+
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  visibility: hidden;
+  pointer-events: none;
+}
+.curtain-bars {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+}
+.curtain-bar {
+  display: block;
+  transform: scaleY(0);
+  background: #060a08;
+  border-right: 1px solid rgb(46 230 160 / 0.12);
+}
+.curtain-bar:nth-child(even) {
+  background: #08100c;
+}
+.curtain-bar:nth-child(3n) {
+  background: linear-gradient(180deg, #08100c, #0b1d15);
+}
+.curtain-label {
+  position: absolute;
+  left: clamp(1.5rem, 6vw, 6rem);
+  bottom: clamp(2rem, 10vh, 7rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.curtain-index {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+  opacity: 0;
+}
+.curtain-title {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 10vw, 8.5rem);
+  font-weight: 500;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+  color: var(--fg);
+  opacity: 0;
+}
+
+/* Landing hero typography */
+.hero-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(2.8rem, 6.6vw, 7rem);
+  line-height: 0.9;
+  letter-spacing: -0.055em;
+  text-transform: uppercase;
+}
+.hero-title .line {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.04em;
+}
+.hero-title .line > span {
+  display: inline-block;
+  will-change: transform;
+}
+.text-mint {
+  background: linear-gradient(100deg, #9ff5d4 0%, #2ee6a0 45%, #14805a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+.glow-ring {
+  box-shadow: 0 0 0 1px rgb(46 230 160 / 0.35), 0 0 40px -8px rgb(46 230 160 / 0.6);
+}
+.tilt-card {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.scroll-cue {
+  width: 1px;
+  height: 56px;
+  background: linear-gradient(to bottom, transparent, var(--accent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curtain {
+    display: none;
+  }
 }

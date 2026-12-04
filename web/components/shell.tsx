@@ -6,12 +6,13 @@ import {
   Broadcast,
   CaretDown,
   ChartLineUp,
+  ClockCounterClockwise,
   Copy,
+  Gauge,
   GitBranch,
-  Moon,
   SignOut,
+  Planet,
   SquaresFour,
-  Sun,
   Wallet,
   Waves,
 } from '@phosphor-icons/react';
@@ -26,13 +27,20 @@ import type { Exposure, Health } from '@/lib/api';
 import { BASE, CHAIN, DEPLOYED, LOCAL, OPERATOR, REPO_URL, TRADER, UNICHAIN, wagmi } from '@/lib/config';
 import { LimitStatus, Num, ToastProvider, short, useToast } from './guard';
 import { InstrumentSelector, MarketProvider, useMarket, useOnChainMarkets } from './market';
+import { gsap } from 'gsap';
+import { Field } from './three/field';
+import { PageTransitions } from './transitions';
 import { BrandWordmark, Button, ButtonLink, Notice, Tag, cx } from './ui';
 
+// Every navbar entry is its own independent page (and its own 3D formation).
 const NAV = [
-  { href: '/trade', label: 'Terminal', icon: ChartLineUp, match: (p: string) => p === '/trade' || p === '/limit' },
-  { href: '/delta', label: 'Delta Neutral', icon: Waves, match: (p: string) => p === '/delta' },
-  { href: '/markets', label: 'Markets', icon: SquaresFour, match: (p: string) => p === '/markets' },
-  { href: '/loop', label: 'Reactive Proof', icon: GitBranch, match: (p: string) => p === '/loop' || p === '/history' },
+  { href: '/', label: 'Overview', icon: Planet },
+  { href: '/trade', label: 'Terminal', icon: ChartLineUp },
+  { href: '/delta', label: 'Delta', icon: Waves },
+  { href: '/markets', label: 'Markets', icon: SquaresFour },
+  { href: '/limit', label: 'Risk Cap', icon: Gauge },
+  { href: '/loop', label: 'Proof', icon: GitBranch },
+  { href: '/history', label: 'History', icon: ClockCounterClockwise },
 ] as const;
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
@@ -62,36 +70,30 @@ function ShellInner({ children }: { children: ReactNode }) {
   const isLanding = path === '/';
   const isTerminal = path === '/trade';
 
-  if (isLanding) {
-    return (
-      <div className="flex min-h-dvh flex-col">
-        <LandingHeader />
-        <main className="flex w-full flex-1 flex-col">{children}</main>
-        <Footer fullBleed={false} />
-      </div>
-    );
-  }
-
   return (
-    <div className="flex min-h-dvh flex-col pb-16 lg:pb-0">
+    <div className="relative flex min-h-dvh flex-col pb-16 lg:pb-0">
+      <Field />
+      <div className="field-vignette" aria-hidden />
       <Header />
-      {DEPLOYED && path !== '/markets' ? <MarketInstrumentBar /> : null}
+      {DEPLOYED && !isLanding && path !== '/markets' ? <MarketInstrumentBar /> : null}
       <main
         className={cx(
-          'flex w-full flex-1 flex-col',
-          isTerminal ? 'p-0' : 'mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8',
+          'relative z-[1] flex w-full flex-1 flex-col',
+          isLanding ? '' : isTerminal ? 'p-0' : 'mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8',
         )}
       >
-        {DEPLOYED ? (
-          children
-        ) : (
-          <div className="mx-auto w-full max-w-[900px] p-6">
-            <Notice tone="warn">
-              No contract deployment detected. Run <code className="font-mono">npm run deploy</code> (or{' '}
-              <code className="font-mono">npm run local</code>) at the repository root, then restart the web app.
-            </Notice>
-          </div>
-        )}
+        <PageTransitions>
+          {DEPLOYED || isLanding ? (
+            children
+          ) : (
+            <div className="mx-auto w-full max-w-[900px] p-6">
+              <Notice tone="warn">
+                No contract deployment detected. Run <code className="font-mono">npm run deploy</code> (or{' '}
+                <code className="font-mono">npm run local</code>) at the repository root, then restart the web app.
+              </Notice>
+            </div>
+          )}
+        </PageTransitions>
       </main>
       <Footer fullBleed={isTerminal} />
       <MobileNav />
@@ -99,83 +101,17 @@ function ShellInner({ children }: { children: ReactNode }) {
   );
 }
 
-/** Clean Editorial Landing Navigation Bar (shown on / before entering the app). */
-function LandingHeader() {
-  return (
-    <header className="sticky top-0 z-30 border-b border-line bg-void/92 backdrop-blur-xl">
-      <div className="mx-auto flex h-[60px] w-full max-w-[1380px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-8">
-          <BrandWordmark href="/" height={26} />
-          <nav aria-label="Landing" className="hidden items-center gap-6 text-[13px] font-bold text-fg-2 md:flex">
-            <a href="#architecture" className="transition-colors hover:text-fg">
-              Architecture
-            </a>
-            <a href="#modules" className="transition-colors hover:text-fg">
-              Modules
-            </a>
-            <a href="#markets-live" className="transition-colors hover:text-fg">
-              Live Markets
-            </a>
-            <Link href="/loop" className="transition-colors hover:text-fg">
-              Proofs
-            </Link>
-          </nav>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <ThemeToggle />
-          <ButtonLink href="/trade" variant="primary" size="sm" className="rounded-full px-4">
-            Launch App
-            <ArrowRight size={13} weight="bold" aria-hidden />
-          </ButtonLink>
-        </div>
-      </div>
-    </header>
-  );
-}
-
-/** Estuary Editorial Top Bar: Official Wordmark · Segmented Nav · 3-Chain Status · Theme · Wallet. */
+/** Floating glass top bar: wordmark · page nav with a GSAP-sliding indicator · chain status · wallet. */
 function Header() {
-  const path = usePathname();
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-void/92 backdrop-blur-xl">
-      <div className="mx-auto flex h-[56px] w-full max-w-[1640px] items-center justify-between gap-4 px-3 sm:px-4">
-        <div className="flex items-center gap-6">
-          <BrandWordmark height={26} />
-
-          <nav
-            aria-label="Primary"
-            className="hidden items-center gap-0.5 lg:flex"
-          >
-            {NAV.map((n) => {
-              const on = n.match(path);
-              const Icon = n.icon;
-              return (
-                <Link
-                  key={n.href}
-                  href={n.href}
-                  aria-current={on ? 'page' : undefined}
-                  className={cx(
-                    'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-bold transition-all duration-150',
-                    on ? 'bg-raised text-fg' : 'text-fg-3 hover:text-fg',
-                  )}
-                >
-                  <Icon
-                    size={14}
-                    weight={on ? 'duotone' : 'regular'}
-                    className={on ? 'text-accent' : 'text-fg-3'}
-                    aria-hidden
-                  />
-                  {n.label}
-                </Link>
-              );
-            })}
-          </nav>
+    <header className="sticky top-0 z-30 px-2 pt-2 sm:px-3 sm:pt-3">
+      <div className="glass-bar mx-auto flex h-[58px] w-full max-w-[1640px] items-center justify-between gap-3 rounded-2xl px-3 sm:px-4">
+        <div className="flex min-w-0 items-center gap-5">
+          <BrandWordmark height={24} />
+          <PrimaryNav />
         </div>
-
         <div className="flex items-center gap-2">
           {DEPLOYED ? <NetworkPill /> : null}
-          <ThemeToggle />
           <WalletButton />
         </div>
       </div>
@@ -183,36 +119,72 @@ function Header() {
   );
 }
 
-function ThemeToggle() {
-  const [dark, setDark] = useState(false);
+function isActive(href: string, path: string): boolean {
+  return href === '/' ? path === '/' : path === href;
+}
+
+function PrimaryNav() {
+  const path = usePathname();
+  const nav = useRef<HTMLElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  const placed = useRef(false);
 
   useEffect(() => {
-    setDark(document.documentElement.getAttribute('data-theme') === 'dark');
-  }, []);
-
-  function toggle() {
-    const next = !dark;
-    const mode = next ? 'dark' : 'light';
-    setDark(next);
-    document.documentElement.setAttribute('data-theme', mode);
-    try {
-      localStorage.setItem('retrade-theme', mode);
-    } catch {
-      // ignore storage errors
+    function place(animate: boolean) {
+      const root = nav.current;
+      const ind = pill.current;
+      if (!root || !ind) return;
+      const on = root.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!on) {
+        gsap.to(ind, { opacity: 0, duration: 0.25 });
+        return;
+      }
+      const x = on.offsetLeft;
+      const w = on.offsetWidth;
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!animate || reduce || !placed.current) {
+        gsap.set(ind, { x, width: w, opacity: 1 });
+      } else {
+        gsap.to(ind, { x, width: w, opacity: 1, duration: 0.7, ease: 'expo.out' });
+      }
+      placed.current = true;
     }
-    window.dispatchEvent(new Event('retrade-theme-change'));
+    place(true);
+    const onResize = () => place(false);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [path]);
+
+  function hover(e: React.MouseEvent<HTMLAnchorElement>, enter: boolean) {
+    const icon = e.currentTarget.querySelector('svg');
+    if (!icon || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    gsap.to(icon, { rotate: enter ? -12 : 0, scale: enter ? 1.18 : 1, duration: 0.35, ease: 'back.out(3)' });
   }
 
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={dark ? 'Switch to Estuary Paper (Light)' : 'Switch to Estuary Ink (Dark)'}
-      title={dark ? 'Switch to Estuary Paper (Light)' : 'Switch to Estuary Ink (Dark)'}
-      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-raised hover:text-fg"
-    >
-      {dark ? <Sun size={15} weight="duotone" aria-hidden /> : <Moon size={15} weight="duotone" aria-hidden />}
-    </button>
+    <nav ref={nav} aria-label="Primary" className="relative hidden items-center gap-0.5 xl:flex">
+      <span ref={pill} className="nav-pill" aria-hidden />
+      {NAV.map((n) => {
+        const on = isActive(n.href, path);
+        const Icon = n.icon;
+        return (
+          <Link
+            key={n.href}
+            href={n.href}
+            aria-current={on ? 'page' : undefined}
+            onMouseEnter={(e) => hover(e, true)}
+            onMouseLeave={(e) => hover(e, false)}
+            className={cx(
+              'relative z-[1] inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors duration-300',
+              on ? 'text-fg' : 'text-fg-3 hover:text-fg',
+            )}
+          >
+            <Icon size={14} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : ''} aria-hidden />
+            {n.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
@@ -343,10 +315,10 @@ function MobileNav() {
   return (
     <nav
       aria-label="Mobile"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-line bg-canvas/95 backdrop-blur-xl lg:hidden"
+      className="glass-bar fixed inset-x-2 bottom-2 z-40 flex overflow-x-auto rounded-2xl xl:hidden"
     >
       {NAV.map((n) => {
-        const on = n.match(path);
+        const on = isActive(n.href, path);
         const Icon = n.icon;
         return (
           <Link
@@ -354,11 +326,11 @@ function MobileNav() {
             href={n.href}
             aria-current={on ? 'page' : undefined}
             className={cx(
-              'relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-bold transition-colors',
+              'relative flex min-w-[68px] flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-[10.5px] font-medium transition-colors',
               on ? 'text-accent' : 'text-fg-3',
             )}
           >
-            {on ? <span className="absolute top-0 h-0.5 w-8 rounded-full bg-cap-line" aria-hidden /> : null}
+            {on ? <span className="absolute top-0 h-0.5 w-8 rounded-full bg-accent shadow-[0_0_12px_var(--accent)]" aria-hidden /> : null}
             <Icon size={18} weight={on ? 'duotone' : 'regular'} aria-hidden />
             {n.label}
           </Link>
@@ -554,7 +526,7 @@ function WalletButton() {
 
 function Footer({ fullBleed }: { fullBleed: boolean }) {
   return (
-    <footer className="border-t border-line bg-canvas/85">
+    <footer className="relative z-[1] border-t border-line bg-void/60 backdrop-blur-md">
       <div
         className={cx(
           'mx-auto flex w-full flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3.5 text-[11.5px] text-fg-3',
