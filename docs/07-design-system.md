@@ -1,37 +1,42 @@
 # Design System
 
-**reTrade** uses a custom **Obsidian & Electric Mint** dark trading terminal palette defined in [`web/app/globals.css`](../web/app/globals.css), paired with tabular numeric typography and inline vector asset logos.
+**reTrade** uses the **Estuary** palette defined in [`web/app/globals.css`](../web/app/globals.css): a light theme (default) and a dark "Dark Ink" theme, switched with `data-theme="light" | "dark"` on `<html>` and persisted in `localStorage` (`retrade-theme`). Brand colors: Biru Tinta (Ink Navy) `#20394B`, Estuary Teal `#007C76`, Jingga Bakar (Terracotta) `#D9683B`.
 
 ## Color Tokens
 
-| Token | Hex / Value | Usage |
-| --- | --- | --- |
-| `--void` | `#07080a` | Deep carbon outer canvas and header backdrop |
-| `--canvas` | `#0d0f13` | Primary panel / card surface |
-| `--raised` | `#14171f` | Inputs, secondary buttons, nested chips |
-| `--raised-2` | `#1c212c` | Active tab pills, hover surfaces |
-| `--line` | `rgb(255 255 255 / 0.08)` | Primary hairline borders |
-| `--line-2` | `rgb(255 255 255 / 0.15)` | Interactive control borders & elevated overlays |
-| `--fg` | `#f4f6fa` | Primary text and key numeric figures |
-| `--fg-2` | `#a0a8b8` | Secondary labels and table text |
-| `--fg-3` | `#6c7587` | Muted metadata, column headers, timestamps |
-| `--accent` | `#2dd4bf` | Electric Mint — brand accent, active tabs, open bids, cap controls |
-| `--accent-fg` | `#041614` | High-contrast dark ink on Electric Mint buttons |
-| `--bid` / `--bid-fg` | `#10b981` / `#34d399` | Trading Emerald — Buy/Long CTA, filled exposure, healthy status, up candles |
-| `--ask` / `--ask-fg` | `#f43f5e` / `#fb7185` | Crisp Rose — Ask depth, rejected verdicts, destructive actions, down candles |
-| `--warn` | `#f59e0b` | Amber — Pending cross-chain sync, paused state, zero room left |
+| Token | Light | Dark | Usage |
+| --- | --- | --- | --- |
+| `--void` | `#f7f4ee` | `#0a0a0b` | Outer canvas and header backdrop |
+| `--canvas` | `#ffffff` | `#111112` | Panel / card surface |
+| `--raised` | `#f0ece3` | `#18181a` | Inputs, secondary buttons, nested chips |
+| `--raised-2` | `#e6e0d4` | `#212123` | Active tab pills, hover surfaces |
+| `--raised-3` | `#d8d0c1` | `#2c2c2f` | Selected chips |
+| `--line-subtle` | `rgb(32 57 75 / 0.075)` | `rgb(255 255 255 / 0.05)` | Row dividers |
+| `--line` | `rgb(32 57 75 / 0.13)` | `rgb(255 255 255 / 0.085)` | Primary hairline borders |
+| `--line-2` | `rgb(32 57 75 / 0.23)` | `rgb(255 255 255 / 0.15)` | Interactive control borders |
+| `--fg` | `#20394b` | `#eceae5` | Primary text and key figures |
+| `--fg-2` | `#4a6274` | `#b4b1ab` | Secondary labels and table text |
+| `--fg-3` | `#718696` | `#8c8983` | Muted metadata, column headers, timestamps |
+| `--accent` / `--accent-fg` | `#007c76` / `#ffffff` | `#14a69e` / `#041c1a` | Estuary Teal: brand accent, active tabs, primary buttons |
+| `--bid` / `--bid-fg` | `#007c76` / `#006661` | `#0e968f` / `#3cd4cb` | Buy/long, filled exposure, up candles |
+| `--ask` / `--ask-fg` | `#d9683b` / `#bf5228` | `#d9683b` / `#ef8a61` | Jingga Bakar: asks, rejected verdicts, down candles |
+| `--warn` | `#d9683b` | `#e67d4c` | Pending sync, paused state, zero room |
+| `--open-bar` | `#20394b` | `#8a96a0` | Open (unfilled) exposure bar |
+| `--cap-line` | `#d9683b` | `#e67d4c` | Cap line, DemoVenue bid marker in the order book |
+
+Charts read `--chart-grid`, `--chart-crosshair` and `--chart-border` per theme.
 
 ## Typography
 
-Loaded via `next/font/google` in [`web/app/layout.tsx`](../web/app/layout.tsx):
+Loaded with `next/font` in [`web/app/layout.tsx`](../web/app/layout.tsx):
 
-- **UI Sans (`--font-text`)**: `Host Grotesk` — headings, labels, navigation, body copy.
-- **Numeric Figures (`--font-numbers`, `.num`)**: `Public Sans` with `font-variant-numeric: tabular-nums` — prices, contract sizes, exposure counts, latencies, timestamps.
-- **Monospace (`--font-figures`)**: `Geist Mono` — transaction hashes, wallet addresses, contract addresses.
+- **Text (`--font-text`)**: `Oxygen` (local files, 400/700). Body, labels, navigation, and tabular figures (`.num`, `font-variant-numeric: tabular-nums`).
+- **Display (`--font-display`)**: aliased to Oxygen in the `@theme` block of `globals.css`, so headings and `.display` render in Oxygen. (`Inika` is still loaded in `layout.tsx` but is not what the display token resolves to.)
+- **Monospace (`--font-figures`, `font-mono`)**: `Geist Mono`. Transaction hashes, wallet and contract addresses only.
 
 ## Component Primitives
 
-- **Modular Cards**: `rounded-[10px] border border-line bg-canvas` with `12px–16px` outer spacing on `--void`.
-- **Vector Asset Logos (`AssetBadge`)**: Inline crisp SVGs in [`web/components/market.tsx`](../web/components/market.tsx) for Bitcoin (`#F7931A`), Ethereum (`#627EEA`), and Solana (`#9945FF → #14F195`) — zero external CDN dependency.
-- **Data Visualization**: TradingView `lightweight-charts` v5 (`CandlestickSeries`, `HistogramSeries`, `AreaSeries`, `LineSeries`) themed directly to `#0d0f13` with Electric Mint crosshairs.
-- **Motion**: Subtle number-change highlight (`flash-num`), toast entrance (`rise`), and live syncing pulse (`live-dot`), all wrapped in `prefers-reduced-motion: no-preference`.
+- **Panels**: `panel` class: `bg-canvas`, `border-line`, `--shadow-panel`, on a `--void` page.
+- **Vector Asset Logos (`AssetBadge`)**: Inline SVGs in [`web/components/market.tsx`](../web/components/market.tsx) for Bitcoin (`#F7931A`), Ethereum (`#627EEA`), and Solana (`#9945FF → #14F195`), no external CDN.
+- **Data Visualization**: TradingView `lightweight-charts` v5, re-themed from the CSS tokens when the theme changes. Price and depth data are a Hyperliquid reference feed (off-chain) and are labelled as such; DemoVenue bids (Unichain Sepolia) are drawn on top.
+- **Motion**: `flash-row`, `flash-num`, `rise`, `pulse-dot`, `flow-dash`, all under `prefers-reduced-motion: no-preference`.

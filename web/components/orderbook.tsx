@@ -187,7 +187,7 @@ export function OrderBookColumn({
                         aria-hidden
                       />
                       <span className="num relative inline-flex items-center gap-1 font-bold text-bid-fg">
-                        {hasOwn ? <span className="size-1.5 rounded-full bg-cap-line" title="Active bot bid near this level" /> : null}
+                        {hasOwn ? <span className="size-1.5 rounded-full bg-cap-line" title="DemoVenue bot bid (Unichain Sepolia) near this level; it does not rest in this Hyperliquid book" /> : null}
                         {fmtPx(l.px)}
                       </span>
                       <span className="num relative text-right text-fg-2">{fmtSz(l.sz)}</span>
@@ -198,6 +198,9 @@ export function OrderBookColumn({
               </div>
             </div>
           )}
+          <p className="mt-auto border-t border-line-subtle px-3 py-1.5 text-[10px] leading-snug text-fg-3">
+            Reference book: Hyperliquid (off-chain). <span className="inline-block size-1.5 rounded-full bg-cap-line align-middle" aria-hidden /> = DemoVenue bid (Unichain Sepolia). Click a row to snap price.
+          </p>
         </div>
       ) : (
         <div className="flex flex-1 flex-col justify-between gap-3 p-3 text-[12px]">
@@ -284,6 +287,7 @@ export function OrderBookDeck({
               Mid <strong className="text-fg">${fmtPx(q.data.mid)}</strong> · Spread {q.data.spreadPct.toFixed(3)}%
             </span>
           ) : null}
+          <span>Reference book: Hyperliquid (off-chain)</span>
           <span className="hidden sm:inline">Click any row to snap Limit Price</span>
         </div>
       </div>

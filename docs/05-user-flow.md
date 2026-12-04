@@ -1,6 +1,6 @@
 # User Flows
 
-**reTrade** consolidates trading execution, cross-chain risk governance, and audit verification into one unified terminal (`/`), supported by a multi-market overview (`/markets`) and a Reactive proof ledger (`/loop`).
+**reTrade** consolidates trading execution, cross-chain risk governance, and audit verification into one unified terminal (`/trade`; `/` is the landing page), supported by a Uniswap v4 delta-neutral simulator (`/delta`), a multi-market overview (`/markets`) and a Reactive proof ledger (`/loop`). `/limit` and `/history` are legacy aliases that highlight the Terminal and Reactive Proof tabs.
 
 ## Flow Overview
 

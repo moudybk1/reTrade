@@ -196,6 +196,26 @@ contract DeltaNeutralTest is Test {
         assertEq(p.shortHedge, 60);
     }
 
+    function test_zeroCapMeansZeroHedge() public {
+        // Fail-closed like ExposureGuard: cap 0 on Base -> Unichain means no hedge at all.
+        vm.prank(trader);
+        registry.setLimit(MARKET, 0);
+        _relayAll();
+
+        poolManager.emitSwap(POOL_ID, -2500, 1 << 96, 1e18);
+        _relayAll();
+
+        DeltaNeutralVault.Position memory p = vault.positionOf(MARKET);
+        assertEq(p.spotDelta, 100);
+        assertEq(p.shortHedge, 0);
+        assertEq(failedCallbacks, 0);
+
+        // A market that never had a cap set also starts with hedge 0.
+        bytes32 btc = keccak256("BTC-PERP");
+        vault.configurePool(btc, keccak256("UNI-V4-BTC-USDC-3000"), 100, LOWER_TICK, UPPER_TICK, INITIAL_TICK, 100);
+        assertEq(vault.positionOf(btc).shortHedge, 0);
+    }
+
     function test_callbackAuthEnforced() public {
         vm.expectRevert(abi.encodeWithSelector(AbstractPayer.NotAuthorized.selector, address(this), SYSTEM));
         vault.onUniswapSwap(address(deltaReactive), POOL_ID, -500, 0, 0, block.timestamp);

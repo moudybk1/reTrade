@@ -416,6 +416,10 @@ export function LivePriceChart({
   const canvasBody = (
     <div className="relative" style={{ height }}>
       <div ref={hostRef} className="h-full w-full" />
+      <span className="pointer-events-none absolute top-2 left-2.5 z-10 rounded-md border border-line-subtle bg-canvas/85 px-1.5 py-0.5 text-[10px] text-fg-3">
+        Reference price: Hyperliquid (off-chain)
+        {openOrders.length > 0 ? ' · dashed lines: DemoVenue bids (Unichain Sepolia)' : ''}
+      </span>
       {q.isLoading ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/85 p-4">
           <Skeleton className="h-full w-full" />
@@ -456,7 +460,7 @@ export function LivePriceChart({
             {openOrders.length > 0 ? (
               <span className="hidden items-center gap-1.5 rounded-md border border-accent/25 bg-accent/8 px-2 py-0.5 text-[10.5px] font-bold text-bid-fg 2xl:inline-flex">
                 <span className="inline-block h-px w-2.5 border-t border-dashed border-accent" aria-hidden />
-                {openOrders.length} bid{openOrders.length === 1 ? '' : 's'} on chart
+                {openOrders.length} DemoVenue bid{openOrders.length === 1 ? '' : 's'} on chart
               </span>
             ) : null}
           </div>

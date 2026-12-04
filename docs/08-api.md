@@ -16,12 +16,14 @@
 | `placeBid(bytes32 market, uint8 strategy, uint256 price, uint256 qty)` | Owner or Operator | Computes remaining room, trims if needed, forwards to `DemoVenue`, or emits `Rejected` |
 | `cancelBid(uint256 orderId)` | Owner or Operator | Cancels order on `DemoVenue` and immediately settles fills & releases open room |
 | `enforce(bytes32 market)` | Permissionless | Cancels up to 8 excess newest live bids when `filled + open > limit` |
-| `onLimitSet(address rvmId, bytes32 market, uint256 maxLong, uint256 nonce)` | Callback Proxy (`rvmId` verified) | Applies monotonic cap update and runs `_enforce(market)` |
-| `onFill(address rvmId, uint256 orderId, uint256 filledTotal)` | Callback Proxy (`rvmId` verified) | Idempotently moves filled delta from `open` to `filled` |
-| `onCancel(address rvmId, uint256 orderId, uint256 filledTotal)` | Callback Proxy (`rvmId` verified) | Settles any unseen fills and releases remaining open reservation |
+| `onLimitSet(address reactive_, bytes32 market, uint256 maxLong, uint256 nonce, uint256 originTimestamp)` | Callback Proxy (`reactive_` verified) | Applies monotonic cap update and runs `_enforce(market)` |
+| `onFill(address reactive_, uint256 orderId, uint256 filledTotal, uint256 originTimestamp)` | Callback Proxy (`reactive_` verified) | Idempotently moves filled delta from `open` to `filled` |
+| `onCancel(address reactive_, uint256 orderId, uint256 filledTotal, uint256 originTimestamp)` | Callback Proxy (`reactive_` verified) | Settles any unseen fills and releases remaining open reservation |
 | `pause()` / `unpause()` | Owner | Blocks/resumes `placeBid` while keeping callbacks and cancels active |
 | `withdraw(address payable to, uint256 amount)` | Owner | Withdraws unused callback gas balance |
 | `books(bytes32 market)` | View | Returns `(limit, limitNonce, filled, open)` |
+
+The first callback parameter (`reactive_`) is filled in by Reactive Network with the address of the sending reactive contract; `onlyCallbackSender` checks it equals `ExposureReactive`, and `onlyServiceProvider` checks `msg.sender` is the callback proxy. `originTimestamp` is the block timestamp of the origin event; the guard emits it with the callback's own timestamp so latency is measured on-chain (`callbackTimestamp - originTimestamp`).
 
 ### `DemoVenue` (Unichain Sepolia `1301`)
 | Signature | Access | Description |
@@ -34,6 +36,16 @@
 ## 2. Indexer REST API (Read-Only, `http://localhost:4000/api/v1`)
 
 All numeric contract amounts are returned as base-10 strings; timestamps are Unix seconds. Rate limit: `180 req/min` per IP.
+
+Errors share one shape: `{ "error": { "code": string, "message": string } }`.
+
+| Status | `code` | When |
+| --- | --- | --- |
+| 400 | `invalid_parameter` | Bad market, order id, cursor, or query value |
+| 404 | `not_found` | Unknown endpoint or record |
+| 429 | `rate_limited` | More than 180 requests per minute from one IP |
+| 503 | `indexer_behind` | Indexer more than 60 s behind; the data is still returned under `stale` |
+| 500 | `internal_error` | Unexpected failure |
 
 | Endpoint | Query Params | Description |
 | --- | --- | --- |
@@ -58,3 +70,6 @@ All numeric contract amounts are returned as base-10 strings; timestamps are Uni
 | --- | --- | --- |
 | `GET /api/candles` | `coin` (`BTC\|ETH\|SOL`), `interval` (`1m\|5m\|15m\|1h\|4h\|1d`) | Live OHLCV candlesticks, `lastPrice`, and `changePct` proxied from Hyperliquid `candleSnapshot` |
 | `GET /api/book` | `coin` (`BTC\|ETH\|SOL`) | Live top-10 L2 bids & asks with cumulative totals, `mid`, `spread`, and `spreadPct` proxied from Hyperliquid `l2Book` |
+| `GET /api/nansen` | `coin` (`BTC\|ETH\|SOL`, default `BTC`), `force=1` (manual refresh, at most once per 60 s) | Nansen Smart Money perp-trade flow on Hyperliquid for that coin: `summary` (buy/sell USD, net flow, trader counts), `recommendation`, `cached`, `fetchedAt`, `ttlSec`. Server-side `NANSEN_API_KEY`; cached on disk + memory for 15 min (`NANSEN_CACHE_TTL_SEC`, default `900`, minimum `120`). Without a key it returns `200 { configured: false }`; unsupported coin returns `400`, upstream failure `502`, both as `{ error: string }` |
+
+The market-data routes are a reference feed from Hyperliquid mainnet (off-chain). They are not the DemoVenue order book; the UI labels them as such.

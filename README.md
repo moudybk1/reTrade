@@ -7,6 +7,8 @@ No keeper, no centralized server in the enforcement path.
 
 Built for the Reactive Omni Buildathon — track *Every Second Counts*.
 
+**Live:** https://degentel.xyz (landing page) · https://app.degentel.xyz (web terminal on Unichain Sepolia / Base Sepolia / Reactive Lasna testnets).
+
 ## The Problem
 
 Automated trading desks run multiple strategies (Market Maker, TWAP, and Agentic AI) on the same account. Even when each strategy obeys its own local risk limit, all three can simultaneously accumulate long exposure on the same market and breach the trader's overall risk tolerance. Traditional risk gates live off-chain: if the server or AI governor goes offline, nothing enforces the shared cap.
@@ -43,7 +45,7 @@ flowchart LR
 2. **Place Bot Order (Unichain Sepolia).** Any strategy calls `ExposureGuard.placeBid()`. The guard calculates `room = limit - filled - open`, automatically trims the order if it exceeds remaining room, reserves capacity, and forwards the order to `DemoVenue` in the same transaction. Zero room emits `Rejected` instead of reverting.
 3. **Venue Fills & Cancels.** `DemoVenue` knows nothing about `ExposureGuard` — it simply emits `OrderFilled` and `OrderCancelled`. Reactive Network converts those logs into `onFill()` and `onCancel()` callbacks back to `ExposureGuard`.
 4. **Automatic Cap Lowering.** Inside `onLimitSet()`, if the new cap is below current exposure, `ExposureGuard` immediately cancels the newest open bids until `filled + open <= limit` — with zero reliance on any runner, indexer, or frontend.
-5. **Uniswap v4 Delta-Neutral Hedging (`UniswapDeltaReactive` + `DeltaNeutralVault`).** Subscribes directly to canonical Uniswap v4 `PoolManager.Swap` events on Unichain Sepolia (`0x00b036b58a818b1bc34d502d3fe730db729e62ac`, 1s blocks) or Base Sepolia (`0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408`, 200ms Denim blocks). When a swap moves concentrated LP tick inventory beyond `minTickDelta`, Reactive dispatches `DeltaNeutralVault.onUniswapSwap()` in ~2 s to re-center the offsetting perp short hedge back to zero net delta — bounded by `ExposureGuard`'s shared cap.
+5. **Uniswap v4 delta-neutral extension (code + tests only, not deployed).** `UniswapDeltaReactive` subscribes to Uniswap v4 `PoolManager.Swap` events (Unichain Sepolia `0x00b036b58a818b1bc34d502d3fe730db729e62ac`); when a swap moves the LP tick beyond `minTickDelta`, it calls `DeltaNeutralVault.onUniswapSwap()`, which recomputes LP delta and records a target `shortHedge`, bounded by `ExposureGuard`'s cap (cap 0 = hedge 0). The vault places no orders. Neither contract is deployed on the testnets yet: deploy them with `npm run deploy -- --with-delta`. Covered by the Foundry tests in `contracts/test/DeltaNeutral.t.sol`.
 
 Until a fill callback settles, filled size remains reserved as `open`, so any network delay can only make enforcement stricter, never looser.
 
@@ -55,9 +57,9 @@ Until a fill callback settles, filled size remains reserved as `open`, so any ne
 | Off-Chain Polling Keeper / Cron | ~32.0 s | ~160 qty | 16× slower | Centralized server · Fails if offline |
 | Standard Cross-Chain Bridge | ~300.0 s | ~1,500 qty | 150× slower | Multi-minute lag · High delta drift |
 
-- The trading venue and Uniswap v4 `PoolManager` never call the risk guard or delta vault directly; Reactive watches events autonomously with no centralized keeper.
+- The trading venue never calls the risk guard directly; Reactive watches its events autonomously with no centralized keeper.
 - Risk limits are governed on **Base Sepolia (200ms blocks)** and enforced on **Unichain Sepolia (1s blocks)**.
-- Both the shared exposure cap and delta-neutral rebalancing remain enforced even if the frontend, indexer, and strategy runners are completely offline.
+- The shared exposure cap stays enforced even if the frontend, indexer, and strategy runners are completely offline. (The delta-neutral contracts would follow the same model once deployed; today they are code + tests only.)
 
 ## Live Testnet Contracts
 
@@ -70,7 +72,9 @@ Until a fill callback settles, filled size remains reserved as `open`, so any ne
 | `Uniswap v4 PoolManager` | Unichain Sepolia (`1301`) | [`0x00b036b58a818b1bc34d502d3fe730db729e62ac`](https://sepolia.uniscan.xyz/address/0x00b036b58a818b1bc34d502d3fe730db729e62ac) |
 | `Uniswap v4 PoolManager` | Base Sepolia (`84532`) | [`0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408`](https://sepolia.basescan.org/address/0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408) |
 
-Additional contracts tested in `contracts/src/` (24 passing Foundry tests including 256-run fuzz suites): **`DeltaNeutralVault.sol`** and **`UniswapDeltaReactive.sol`**.
+Not deployed: **`DeltaNeutralVault.sol`** and **`UniswapDeltaReactive.sol`** in `contracts/src/` are code + Foundry tests only (`npm run deploy -- --with-delta` deploys them).
+
+Source is verified on Blockscout (Base Sepolia, Unichain Sepolia) and Sourcify (Lasna); re-run with `bash contracts/script/verify.sh` (set `ETHERSCAN_API_KEY` to also verify on Basescan/Uniscan).
 
 Deployed addresses and block heights are stored in [`deployments.json`](deployments.json).
 Active perpetual markets: **`BTC-PERP`**, **`ETH-PERP`**, and **`SOL-PERP`** (each with isolated on-chain exposure books).
@@ -91,9 +95,9 @@ Re-measure anytime with `npm run latency -- --path limit|fill|cancel --count 10`
 
 ## Web Terminal Features
 
-- **Unified Pro Trading Terminal (`/`)**: Flat Shared Exposure Guard command strip, TradingView candlestick & volume chart with open-bid + Uniswap v4 LP range overlays, live side-by-side L2 Market Depth, stepped Exposure History chart, 3-mode execution ticket (`Bot Order` · `Delta Hedge` · `Risk Cap`), and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History / **Smart Money (Nansen)**.
+- **Landing page (`/`)** and **Unified Pro Trading Terminal (`/trade`)**: Flat Shared Exposure Guard command strip, TradingView candlestick & volume chart and live side-by-side L2 Market Depth (reference data: Hyperliquid mainnet, off-chain) with DemoVenue open-bid (Unichain Sepolia) and simulated LP range overlays, stepped Exposure History chart, 3-mode execution ticket (`Bot Order` · `Delta Hedge` (simulated) · `Risk Cap`), and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History / **Smart Money (Nansen)**.
 - **Nansen Smart Money Signal Layer (`/api/nansen` + `runner/run.ts`)**: Server-side integration with `POST https://api.nansen.ai/api/v1/smart-money/perp-trades` restricted to `BTC`, `ETH`, and `SOL` with 15-minute disk+memory caching (`.nansen-cache.json`) and 60s refresh cooldown to minimize credit usage. Classifies true directional order flow (`Open/Add Long` + `Reduce/Close Short` = Buying pressure vs `Open/Add Short` + `Reduce/Close Long` = Selling pressure) and bridges signals directly to `Agentic AI` bids or `Base Sepolia` Risk Cap tightening.
-- **Uniswap v4 Delta-Neutral Engine (`/delta`)**: Concentrated liquidity delta curve across `[Pa, Pb]`, interactive Uniswap v4 swap shock simulator with live 3-hop Reactive rebalance trace, unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge), live `DeltaRebalanced` feed (`/api/v1/delta/rebalances`), and `ExposureGuard`-bounded hedge execution.
+- **Uniswap v4 Delta-Neutral Simulator (`/delta`)**: Client-side simulator: concentrated liquidity delta curve across `[Pa, Pb]`, swap shock with an illustrative 3-hop rebalance trace, and unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge). The `DeltaRebalanced` feed (`/api/v1/delta/rebalances`) stays empty until the delta contracts are deployed with `npm run deploy -- --with-delta`.
 - **Perpetual Markets Overview (`/markets`)**: Multi-market portfolio across `BTC-PERP`, `ETH-PERP`, and `SOL-PERP` with live mark prices, cap utilization, and 1-click Terminal / Delta / Cap navigation.
 - **Reactive Proof & Latency Explorer (`/loop`)**: Live 3-hop cross-chain transaction ledger (with verified testnet snapshot fallback when offline), interactive Risk Window Leakage benchmark, latency histogram, and verified contract addresses.
 - **Single-VPS Deployment Kit (`deploy/`)**: systemd units (`deploy/systemd/`), `Caddyfile` (auto-HTTPS), and `deploy-vps.sh`. See [Production Deployment](#production-deployment).
@@ -140,10 +144,12 @@ npm run build:web && cd web && npm run start   # starts web terminal on :3000
 | --- | --- |
 | `npm run check:testnet` | Pre-flight check for `.env`, RPC connectivity, and ETH / lREACT balances |
 | `npm run deploy` | Deploys all 4 contracts using deterministic nonce prediction on Lasna |
+| `npm run deploy -- --with-delta` | Also deploys `DeltaNeutralVault` (Unichain) + `UniswapDeltaReactive` (Lasna); optional `UNISWAP_V4_POOL_MANAGER`, `UNISWAP_V4_POOL_ID` |
+| `bash contracts/script/verify.sh` | Verifies the deployed sources on Blockscout + Sourcify (and Basescan/Uniscan when `ETHERSCAN_API_KEY` is set) |
 | `npm run demo` | Executes the 9-step acceptance scenario and writes `LOOP.md` |
 | `npm run runner` | Runs Market Maker, TWAP, and Agentic strategies continuously through the guard |
 | `npm run taker -- --order <id> --qty <n>` | Fills a live order on `DemoVenue` (`--auto` fills continuously) |
-| `npm run latency -- --path limit\|fill --count 10` | Measures cross-chain Reactive callback latency |
+| `npm run latency -- --path limit\|fill\|cancel --count 10` | Measures cross-chain Reactive callback latency |
 | `npm run indexer` | Syncs events across all 3 chains into SQLite and serves the REST API |
 | `npm run build:web` / `npm run web` | Builds and serves the Next.js trading terminal |
 | `npm run typecheck` | Typechecks root TypeScript scripts and the Next.js web app |
@@ -171,17 +177,19 @@ The script installs dependencies, builds the web app, syncs the systemd units an
 ## Repository Structure
 
 ```text
-contracts/   LimitRegistry, DemoVenue, ExposureGuard, ExposureReactive, 18 Foundry tests & scripts
+contracts/   LimitRegistry, DemoVenue, ExposureGuard, ExposureReactive, DeltaNeutralVault, UniswapDeltaReactive, 25 Foundry tests & scripts
 runner/      Guard client, 9-step demo, 3-bot runner, taker, latency benchmark, local relay
 indexer/     3-chain event syncer, SQLite read model, read-only Hono REST API
-web/         Next.js Pro Trading Terminal (Obsidian & Electric Mint design system)
+web/         Next.js landing page + Pro Trading Terminal (Estuary light/dark theme)
 shared/      Chain definitions, active market registry, and contract ABIs
 docs/        Full English engineering specifications (architecture, PRD, UX, API, DB, security)
 ```
 
-### Smart Contract Test Coverage (`18/18` Passing)
+### Smart Contract Test Coverage (`25/25` Passing: 18 Guard + 7 DeltaNeutral)
 
-Foundry tests (`contracts/test/Guard.t.sol`) verify: fail-closed rejection before cap is set, automatic order trimming, idempotent & out-of-order fills, newest-first cancellation on cap lowering (including O(1) live-list traversal past >60 closed orders), stale nonce rejection, callback sender authentication, venue cancels, operator cancel settling filled orders, multi-market isolation, emergency `pause`/`unpause`, owner `withdraw`, reentrancy protection, 256-run fuzz invariant with in-flight callbacks, reactive payload deduplication, and worst-case `onLimitSet` callback gas (`~370k` vs `1,000,000` gas limit).
+Foundry tests in `contracts/test/Guard.t.sol` verify: fail-closed rejection before cap is set, automatic order trimming, idempotent & out-of-order fills, newest-first cancellation on cap lowering (including O(1) live-list traversal past >60 closed orders), stale nonce rejection, callback sender authentication, venue cancels, operator cancel settling filled orders, multi-market isolation, emergency `pause`/`unpause`, owner `withdraw`, reentrancy protection, 256-run fuzz invariant with in-flight callbacks, reactive payload deduplication, and worst-case `onLimitSet` callback gas (`~370k` vs `1,000,000` gas limit).
+
+`contracts/test/DeltaNeutral.t.sol` (undeployed extension) verifies: initial delta-neutral position, Uniswap v4 swap → Reactive → vault rebalance in both directions, noise ticks and foreign pools filtered in the reactive contract, hedge bounded by the `ExposureGuard` cap, cap 0 means hedge 0 (fail-closed), callback sender authentication, and a 256-run fuzz that net delta converges within the drift band.
 
 ## Limitations
 

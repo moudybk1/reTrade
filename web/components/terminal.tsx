@@ -1152,12 +1152,14 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                                   Switch to Unichain
                                 </Button>
                               ) : (
-                                <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                  <span className="text-[10px] font-bold tracking-wider text-fg-3 uppercase">Demo taker</span>
                                   {half > 0n ? (
                                     <Button
                                       variant="subtle"
                                       size="xs"
                                       disabled={tradeBusy}
+                                      title="Demo taker action: fills this bid on DemoVenue (Unichain Sepolia) from your wallet. Not a real market fill."
                                       onClick={() =>
                                         sendTradeTx(
                                           'fill',
@@ -1180,6 +1182,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                                     variant="buy"
                                     size="xs"
                                     disabled={tradeBusy}
+                                    title="Demo taker action: fills this bid on DemoVenue (Unichain Sepolia) from your wallet. Not a real market fill."
                                     onClick={() =>
                                       sendTradeTx(
                                         'fill',
