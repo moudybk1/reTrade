@@ -10,7 +10,6 @@ import {
   LockSimple,
   Robot,
   Scales,
-  ShieldCheck,
   SquaresFour,
   Timer,
   Waves,
@@ -245,14 +244,6 @@ export function LandingPage() {
               trimmed to the remaining room, zero room is rejected without reverting, and lowering the cap cancels the newest
               open bids first. On testnet the same rules run on-chain in about two seconds.
             </p>
-
-            {/* Verified Protocol Metrics Strip */}
-            <dl className="mt-10 grid w-full max-w-[540px] grid-cols-2 gap-x-6 gap-y-4 border-t border-line pt-6 sm:grid-cols-4">
-              <Metric k="Relay Speed" v="~2 s" sub="Cross-chain median" accent />
-              <Metric k="Keeper Risk" v="0" sub="Pure on-chain callbacks" />
-              <Metric k="Invariant" v="24 / 24" sub="Foundry + fuzz tests" />
-              <Metric k="Live Books" v="3 Perps" sub="BTC · ETH · SOL" />
-            </dl>
           </div>
 
           {/* Right Interactive Device: Live Shared Cap & Auto-Trim Playground */}
@@ -478,8 +469,6 @@ export function LandingPage() {
             <ModuleCard
               href={appHref('/trade')}
               icon={ChartLineUp}
-              tag="Core Terminal"
-              tagTone="bid"
               title="Pro Trading & Exposure Guard"
               desc="TradingView candlesticks with resting open-bid overlays, live L2 order book, Nansen Smart Money flow signals, pre-trade accept/trim/reject verdicts, and Base cap controls."
               cta="Open Trading Terminal"
@@ -487,8 +476,6 @@ export function LandingPage() {
             <ModuleCard
               href={appHref('/delta')}
               icon={Waves}
-              tag="Uniswap v4"
-              tagTone="accent"
               title="Delta-Neutral Reactive Vault"
               desc="Autonomous LP gamma protection across Reactive Network. Watches pool swaps and triggers cross-chain hedge rebalances via DeltaNeutralVault & UniswapDeltaReactive."
               cta="Open Delta Neutral"
@@ -496,8 +483,6 @@ export function LandingPage() {
             <ModuleCard
               href={appHref('/markets')}
               icon={SquaresFour}
-              tag="Portfolio Risk"
-              tagTone="neutral"
               title="Isolated Perpetual Markets"
               desc="Compare BTC-PERP, ETH-PERP, and SOL-PERP mark prices, sparklines, shared cap utilization, and remaining capacity across isolated on-chain exposure books."
               cta="Browse Guarded Markets"
@@ -505,8 +490,6 @@ export function LandingPage() {
             <ModuleCard
               href={appHref('/loop')}
               icon={GitBranch}
-              tag="Every Second Counts"
-              tagTone="warn"
               title="3-Hop Cryptographic Proofs"
               desc="Audit every Base Origin → Reactive Lasna → Unichain Callback transaction pair, interactive latency histogram (~2 s median), and verified testnet contract addresses."
               cta="Inspect Proof Explorer"
@@ -608,11 +591,7 @@ export function LandingPage() {
           <div data-sr className="relative overflow-hidden rounded-[22px] border border-line-2 bg-[#20394B] px-6 py-12 text-[#F7F4EE] shadow-(--shadow-elevated) sm:px-12 lg:py-16 dark:bg-canvas dark:text-fg">
             <div className="relative z-10 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
               <div className="max-w-[58ch]">
-                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/8 px-3 py-1 text-[11px] font-bold tracking-wider text-[#F7F4EE]/90 uppercase">
-                  <ShieldCheck size={14} className="text-[#3CD4CB]" aria-hidden />
-                  Dua arus, satu batas
-                </div>
-                <h2 className="mt-4 text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-[#F7F4EE] sm:text-[38px]">
+                <h2 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-[#F7F4EE] sm:text-[38px]">
                   Step into the live cross-chain terminal.
                 </h2>
                 <p className="mt-3 text-[15px] leading-relaxed text-[#F7F4EE]/80">
@@ -640,16 +619,6 @@ export function LandingPage() {
           </div>
         </div>
       </section>
-    </div>
-  );
-}
-
-function Metric({ k, v, sub, accent }: { k: string; v: string; sub: string; accent?: boolean }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="label">{k}</dt>
-      <dd className={cx('num mt-1 text-[22px] leading-none font-bold', accent ? 'text-accent' : 'text-fg')}>{v}</dd>
-      <span className="mt-1 text-[11px] text-fg-3">{sub}</span>
     </div>
   );
 }
@@ -726,16 +695,12 @@ function FlowArrow({ label, tone }: { label: string; tone: 'warn' | 'bid' }) {
 function ModuleCard({
   href,
   icon: Icon,
-  tag,
-  tagTone,
   title,
   desc,
   cta,
 }: {
   href: string;
   icon: typeof ChartLineUp;
-  tag: string;
-  tagTone: 'bid' | 'accent' | 'neutral' | 'warn';
   title: string;
   desc: string;
   cta: string;
@@ -747,12 +712,9 @@ function ModuleCard({
       className="panel group flex flex-col justify-between gap-5 p-6 transition-colors duration-300 hover:border-accent/55 hover:shadow-[0_0_40px_-12px_var(--accent)]"
     >
       <div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex size-10 items-center justify-center rounded-xl border border-line bg-raised text-accent">
-            <Icon size={20} weight="duotone" aria-hidden />
-          </span>
-          <Tag tone={tagTone}>{tag}</Tag>
-        </div>
+        <span className="flex size-10 items-center justify-center rounded-xl border border-line bg-raised text-accent">
+          <Icon size={20} weight="duotone" aria-hidden />
+        </span>
         <h3 className="mt-4 text-[18px] font-bold tracking-[-0.02em] text-fg">{title}</h3>
         <p className="mt-2 text-[13.5px] leading-relaxed text-fg-2">{desc}</p>
       </div>

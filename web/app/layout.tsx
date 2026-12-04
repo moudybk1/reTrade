@@ -42,7 +42,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'reTrade · Every Second Counts on Reactive Network',
+    title: 'reTrade · Cross-Chain Exposure Guard & Uniswap v4 Delta Neutral',
     description,
   },
 };
