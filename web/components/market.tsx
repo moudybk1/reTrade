@@ -67,9 +67,9 @@ export type OnChainMarketBook = {
 };
 
 /**
- * Direct On-Chain Multi-Market Reader (Base Sepolia + Unichain Sepolia).
+ * Direct Onchain Multi-Market Reader (Base Sepolia + Unichain Sepolia).
  * Ensures every market strip, dropdown, and overview page displays live cap & exposure
- * immediately from RPC — even when the optional local SQLite indexer is offline.
+ * immediately from RPC, even when the optional local SQLite indexer is offline.
  */
 export function useOnChainMarkets(pollMs = 4000): Record<MarketSymbol, OnChainMarketBook> {
   const contracts = useMemo(
@@ -189,7 +189,7 @@ export function AssetBadge({
   );
 }
 
-/** Pro terminal asset selector with live on-chain utilization meters inside the dropdown. */
+/** Pro terminal asset selector with live onchain utilization meters inside the dropdown. */
 export function InstrumentSelector({
   onChainBooks,
 }: {
@@ -304,7 +304,7 @@ export function InstrumentSelector({
                     </div>
                   </div>
                   <span className="num w-16 text-right text-[12.5px] font-medium text-fg-2">
-                    {status ? (status === 'unset' ? '—' : limStr) : '…'}
+                    {status ? (status === 'unset' ? 'Unset' : limStr) : '…'}
                   </span>
                   <span
                     className={cx(

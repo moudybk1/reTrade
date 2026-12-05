@@ -31,20 +31,20 @@ const mono = Be_Vietnam_Pro({
 });
 
 const description =
-  'Cross-chain shared exposure guard and Uniswap v4 delta-neutral hedging engine powered by Reactive Network across Base Sepolia (200ms), Reactive Lasna (~1s), and Unichain Sepolia (1s).';
+  'Cross chain shared exposure guard and Uniswap v4 delta neutral hedging engine powered by Reactive Network across Base Sepolia (200ms), Reactive Lasna (~1s), and Unichain Sepolia (1s).';
 
 export const metadata: Metadata = {
-  title: { default: 'reTrade · Cross-Chain Exposure Guard & Uniswap v4 Delta Neutral', template: '%s · reTrade' },
+  title: { default: 'reTrade · Cross Chain Exposure Guard & Uniswap v4 Delta Neutral', template: '%s · reTrade' },
   description,
   openGraph: {
-    title: 'reTrade · Cross-Chain Exposure Guard & Uniswap v4 Delta Neutral',
+    title: 'reTrade · Cross Chain Exposure Guard & Uniswap v4 Delta Neutral',
     description,
     type: 'website',
     siteName: 'reTrade',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'reTrade · Cross-Chain Exposure Guard & Uniswap v4 Delta Neutral',
+    title: 'reTrade · Cross Chain Exposure Guard & Uniswap v4 Delta Neutral',
     description,
   },
 };

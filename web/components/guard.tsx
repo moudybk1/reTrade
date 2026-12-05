@@ -143,12 +143,12 @@ export function ExposureBar({
               }}
             />
           ) : null}
-          {/* 4. Over-cap or Auto-Trimmed overflow (Jingga Bakar) */}
+          {/* 4. Over-cap or Auto Trimmed overflow (Jingga Bakar) */}
           {over > 0 ? (
             <div className="bg-ask transition-[width] duration-300" style={{ width: pct(over) }} />
           ) : previewTrimmed > 0 && limit > 0 ? (
             <div
-              title={`${previewTrimmed} will be auto-trimmed by ExposureGuard`}
+              title={`${previewTrimmed} will be auto trimmed by ExposureGuard`}
               className="bg-ask/25 transition-[width] duration-200"
               style={{
                 width: pct(Math.min(previewTrimmed, Math.max(15, limit * 0.2))),
@@ -159,7 +159,7 @@ export function ExposureBar({
           ) : null}
         </div>
 
-        {/* Active Cap Marker — Jingga Bakar ("Garis di tengah") */}
+        {/* Active Cap Marker: Jingga Bakar ("Garis di tengah") */}
         {limit > 0 ? (
           <div
             title={`Active Max Cap: ${limit}`}
@@ -186,7 +186,7 @@ export function ExposureBar({
           {previewAccepted > 0 ? (
             <Legend color="bg-bid/40 ring-1 ring-bid" label="Order Preview" value={`+${previewAccepted}`} />
           ) : null}
-          {previewTrimmed > 0 && limit > 0 ? <Legend color="bg-ask" label="Auto-Trim" value={previewTrimmed} /> : null}
+          {previewTrimmed > 0 && limit > 0 ? <Legend color="bg-ask" label="Auto Trim" value={previewTrimmed} /> : null}
           {over > 0 ? <Legend color="bg-ask" label="Over Cap" value={over} /> : null}
           {proposedLimit != null && proposedLimit !== limit ? (
             <Legend color="bg-fg" label="Target Cap" value={proposedLimit} />
@@ -197,7 +197,7 @@ export function ExposureBar({
                 <strong className="text-fg">{utilPct}%</strong> utilized ({used}/{limit})
               </>
             ) : (
-              <span className="text-ask-fg">Cap unset · Fail-closed</span>
+              <span className="text-ask-fg">Cap unset · Fail closed</span>
             )}
           </span>
         </div>
@@ -358,7 +358,7 @@ const DECISION_TONE = {
 } as const;
 
 const DECISION_WORD = {
-  trimmed: 'Auto-Trimmed',
+  trimmed: 'Auto Trimmed',
   rejected: 'Rejected',
   reserved: 'Accepted',
   released: 'Released',
@@ -403,7 +403,7 @@ export function ApiDown({ retry }: { retry: () => void }) {
         <WarningCircle size={15} className="shrink-0 text-ask-fg" aria-hidden />
         <span>
           <strong className="font-bold text-fg">Indexer offline:</strong> Historical tables require{' '}
-          <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-fg">npm run indexer</code>. Live on-chain RPC reads &amp; trading remain active.
+          <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-fg">npm run indexer</code>. Live onchain RPC reads &amp; trading remain active.
         </span>
       </div>
       <Button variant="ghost" size="xs" onClick={retry}>

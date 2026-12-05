@@ -167,18 +167,18 @@ function summarize(coin: string, entry: CacheEntry, cached: boolean, ttlSec: num
       ? {
           mode: 'agentic' as const,
           title: `Smart Money Net Buying ${coin}`,
-          detail: `${longPct}% of recent Nansen Hyperliquid smart-money flow ($${Math.round(longUsd).toLocaleString('en-US')}) is net buying (Open/Add Long or Short covering). Suitable for guarded Agentic bid.`,
+          detail: `${longPct}% of recent Nansen Hyperliquid Smart Money flow ($${Math.round(longUsd).toLocaleString('en-US')}) is net buying (Open/Add Long or Short covering). Suitable for guarded Agentic bid.`,
         }
       : bias === 'BEARISH'
         ? {
             mode: 'cap' as const,
             title: `Smart Money Selling / Reducing Longs on ${coin}`,
-            detail: `${100 - longPct}% of recent smart-money flow ($${Math.round(shortUsd).toLocaleString('en-US')}) is net selling (Open/Add Short or Reduce/Close Long). Consider tightening Max Cap on Base (~2s sync).`,
+            detail: `${100 - longPct}% of recent Smart Money flow ($${Math.round(shortUsd).toLocaleString('en-US')}) is net selling (Open/Add Short or Reduce/Close Long). Consider tightening Max Cap on Base (~2s sync).`,
           }
         : {
             mode: 'neutral' as const,
             title: `Balanced Smart Money Flow on ${coin}`,
-            detail: `Two-way smart-money pressure (${longPct}% Buy / ${100 - longPct}% Sell). Ideal regime for Market Maker / Uniswap v4 Delta-Neutral yield.`,
+            detail: `Balanced Smart Money pressure (${longPct}% Buy / ${100 - longPct}% Sell). Ideal regime for Market Maker / Uniswap v4 Delta Neutral yield.`,
           };
 
   return {

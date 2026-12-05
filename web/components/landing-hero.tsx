@@ -65,9 +65,9 @@ export function LandingHero() {
           </h1>
 
           <p data-hero="copy" className="mt-7 max-w-[56ch] text-[16px] leading-[1.7] text-fg-2 sm:text-[17px]">
-            Market Maker, TWAP and Agentic bots share one long-exposure ceiling. The cap is set on{' '}
+            Market Maker, TWAP and Agentic bots share one long exposure ceiling. The cap is set on{' '}
             <span className="text-fg">Base Sepolia</span>, relayed by <span className="text-fg">Reactive Network</span>, and
-            enforced on <span className="text-fg">Unichain Sepolia</span> — no keeper, no server in the path.
+            enforced on <span className="text-fg">Unichain Sepolia</span> with no keeper or server in the path.
           </p>
 
           <div data-hero="cta" className="mt-9 flex flex-wrap items-center gap-3">
@@ -85,7 +85,7 @@ export function LandingHero() {
               href={appHref('/loop')}
               className="inline-flex h-13 items-center gap-2 rounded-full border border-line-2 bg-void/40 px-5 py-3 text-[14px] font-medium text-fg backdrop-blur-md transition-colors hover:border-accent/50"
             >
-              See the 3-hop proof
+              See the 3 hop proof
               <ArrowUpRight size={15} className="text-accent" aria-hidden />
             </Link>
           </div>

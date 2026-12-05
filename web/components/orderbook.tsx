@@ -14,7 +14,7 @@ type BookPayload = { coin: string; bids: Level[]; asks: Level[]; mid: number; sp
 const STRATEGY_ICON = { mm: Scales, twap: Timer, agentic: Robot } as const;
 const STRATEGY_ROLE = {
   mm: 'Continuous resting liquidity bids',
-  twap: 'Time-sliced accumulation',
+  twap: 'Time sliced accumulation',
   agentic: 'Autonomous AI execution',
 } as const;
 
@@ -163,9 +163,9 @@ export function OrderBookColumn({
 
               {/* Mid & Spread Pill */}
               <div className="my-1 flex items-center justify-between border-y border-line bg-void/85 px-3 py-1.5">
-                <span className="num text-[13px] font-bold text-fg">${q.data ? fmtPx(q.data.mid) : '—'}</span>
+                <span className="num text-[13px] font-bold text-fg">${q.data ? fmtPx(q.data.mid) : '…'}</span>
                 <span className="num rounded border border-line bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-fg-3">
-                  Spread {q.data ? `${q.data.spreadPct.toFixed(3)}%` : '—'}
+                  Spread {q.data ? `${q.data.spreadPct.toFixed(3)}%` : '…'}
                 </span>
               </div>
 
@@ -199,7 +199,7 @@ export function OrderBookColumn({
             </div>
           )}
           <p className="mt-auto border-t border-line-subtle px-3 py-1.5 text-[10px] leading-snug text-fg-3">
-            Reference book: Hyperliquid (off-chain). <span className="inline-block size-1.5 rounded-full bg-cap-line align-middle" aria-hidden /> = DemoVenue bid (Unichain Sepolia). Click a row to snap price.
+            Reference book: Hyperliquid (offchain). <span className="inline-block size-1.5 rounded-full bg-cap-line align-middle" aria-hidden /> = DemoVenue bid (Unichain Sepolia). Click a row to snap price.
           </p>
         </div>
       ) : (
@@ -287,7 +287,7 @@ export function OrderBookDeck({
               Mid <strong className="text-fg">${fmtPx(q.data.mid)}</strong> · Spread {q.data.spreadPct.toFixed(3)}%
             </span>
           ) : null}
-          <span>Reference book: Hyperliquid (off-chain)</span>
+          <span>Reference book: Hyperliquid (offchain)</span>
           <span className="hidden sm:inline">Click any row to snap Limit Price</span>
         </div>
       </div>

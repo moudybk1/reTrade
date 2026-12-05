@@ -420,7 +420,7 @@ export function LivePriceChart({
     <div className="relative" style={{ height }}>
       <div ref={hostRef} className="h-full w-full" />
       <span className="pointer-events-none absolute top-2 left-2.5 z-10 rounded-md border border-line-subtle bg-canvas/85 px-1.5 py-0.5 text-[10px] text-fg-3">
-        Reference price: Hyperliquid (off-chain)
+        Reference price: Hyperliquid (offchain)
         {openOrders.length > 0 ? ' · dashed lines: DemoVenue bids (Unichain Sepolia)' : ''}
       </span>
       {q.isLoading ? (
@@ -429,7 +429,7 @@ export function LivePriceChart({
         </div>
       ) : q.isError ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/92 p-4 text-[12.5px] text-fg-3">
-          Live market candle feed temporarily unavailable. On-chain DemoVenue orders remain active.
+          Live market candle feed temporarily unavailable. Onchain DemoVenue orders remain active.
         </div>
       ) : null}
     </div>
@@ -497,7 +497,7 @@ export function LivePriceChart({
 }
 
 // ============================================================================
-// 2. On-Chain Exposure vs Shared Cap Chart (Estuary Teal · Ink · Jingga Bakar)
+// 2. Onchain Exposure vs Shared Cap Chart (Estuary Teal · Ink · Jingga Bakar)
 // ============================================================================
 
 type TimelinePoint = {
@@ -539,7 +539,7 @@ export function ExposureTimelineChart({
     let prevT = 0;
     // The indexer stores each decision's snapshot as the state BEFORE it (only a limit row already
     // carries its new limit). So a decision's after-state is the next decision's snapshot, and the
-    // newest one's is the current on-chain book.
+    // newest one's is the current onchain book.
     const out: TimelinePoint[] = chrono.map((d, i) => {
       const next = chrono[i + 1]?.snapshot;
       const lim = Number(d.snapshot.limit ?? 0);
@@ -560,7 +560,7 @@ export function ExposureTimelineChart({
           filled: currentFilled,
           open: currentOpen,
           type: 'limit',
-          sentence: `Live on-chain book: Cap ${currentLimit}, Filled ${currentFilled}, Open ${currentOpen}.`,
+          sentence: `Live onchain book: Cap ${currentLimit}, Filled ${currentFilled}, Open ${currentOpen}.`,
         });
       }
     }
@@ -678,7 +678,7 @@ export function ExposureTimelineChart({
           </div>
         </div>
         <p className="max-w-[42ch] text-[12.5px] text-fg-3">
-          Submit orders or update caps on <strong className="text-fg-2">{symbol}</strong> (with the indexer running) to plot the stepped block-by-block exposure curve.
+          Submit orders or update caps on <strong className="text-fg-2">{symbol}</strong> (with the indexer running) to plot the stepped block by block exposure curve.
         </p>
       </div>
     ) : (
@@ -725,7 +725,7 @@ export function ExposureTimelineChart({
   return (
     <Panel
       title={`${symbol} Exposure vs Shared Cap`}
-      subtitle="Interactive stepped on-chain timeline"
+      subtitle="Interactive stepped onchain timeline"
       aside={legend}
       bodyClassName="p-0"
     >
@@ -735,7 +735,7 @@ export function ExposureTimelineChart({
 }
 
 // ============================================================================
-// 3. Cross-Chain Reactive Latency Chart (TradingView LWC Histogram + Median)
+// 3. Cross Chain Reactive Latency Chart (TradingView LWC Histogram + Median)
 // ============================================================================
 
 type LatencyPoint = { time: number; loop: Loop };
@@ -828,8 +828,8 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
 
   return (
     <Panel
-      title="Cross-Chain Settlement Latency"
-      subtitle="Verified 3-hop Reactive callback speed per loop (seconds)"
+      title="Cross Chain Settlement Latency"
+      subtitle="Verified 3 hop Reactive callback speed per loop (seconds)"
       aside={
         <div className="flex items-center gap-3 text-[11px]">
           <span className="flex items-center gap-1.5 text-fg-2">
@@ -850,7 +850,7 @@ export function LatencyBarChart({ loops }: { loops: Loop[] }) {
     >
       {points.length === 0 ? (
         <div className="flex h-[160px] items-center justify-center p-4 text-[12.5px] text-fg-3">
-          Completed cross-chain Reactive loops will appear here once indexed.
+          Completed cross chain Reactive loops will appear here once indexed.
         </div>
       ) : (
         <div className="flex flex-col">

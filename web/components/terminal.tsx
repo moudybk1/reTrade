@@ -120,7 +120,7 @@ const STRATEGY_INFO: Record<
   { label: string; short: string; desc: string; defaultQty: string; icon: typeof Scales }
 > = {
   mm: { label: 'Market Maker', short: 'MM', desc: 'Continuous resting liquidity bids', defaultQty: '20', icon: Scales },
-  twap: { label: 'TWAP', short: 'TWAP', desc: 'Time-sliced execution batches', defaultQty: '25', icon: Timer },
+  twap: { label: 'TWAP', short: 'TWAP', desc: 'Time sliced execution batches', defaultQty: '25', icon: Timer },
   agentic: { label: 'Agentic AI', short: 'Agentic', desc: 'Directional autonomous alpha', defaultQty: '50', icon: Robot },
 };
 
@@ -163,7 +163,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     },
   });
 
-  // Exact on-chain contract reads (primary source of truth)
+  // Exact onchain contract reads (primary source of truth)
   const registry = useReadContract({
     address: ADDRESS.registry,
     abi: registryAbi,
@@ -209,7 +209,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     bottomTab === 'caps' || railMode === 'cap',
   );
 
-  // Nansen Smart Money signal (Credit-Saver: lazy-fetched ONLY when Smart Money tab is open, 15-min server disk cache, zero auto-polling)
+  // Nansen Smart Money signal (Credit-Saver: lazy-fetched ONLY when Smart Money tab is open, 15 min server disk cache, zero auto polling)
   const [nansenForceTick, setNansenForceTick] = useState(0);
   // Coin whose Refresh was clicked: only that one fetch bypasses the server cache.
   const nansenForceCoin = useRef<string | null>(null);
@@ -278,7 +278,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     pendingSince.current = null;
   }, [market.symbol, market.defaultPrice]);
 
-  // Auto-snap Limit Price to live Mark Price until manually edited
+  // Auto snap Limit Price to live Mark Price until manually edited
   const liveMark = markQuery.data?.lastPrice ?? 0;
   useEffect(() => {
     if (liveMark > 0 && !priceDirty.current) {
@@ -364,7 +364,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
         if (reserved?.eventName === 'Reserved') {
           const { orderId, requested, accepted } = reserved.args;
           if (accepted < requested) {
-            toast(`Guard auto-trimmed order #${orderId}: requested ${requested}, accepted ${accepted}.`);
+            toast(`Guard auto trimmed order #${orderId}: requested ${requested}, accepted ${accepted}.`);
           } else {
             toast(`Order #${orderId} placed for ${accepted} contracts on DemoVenue.`);
           }
@@ -499,7 +499,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
       };
     } else if (limitStatus === 'unset' || limit === 0n) {
       verdict = {
-        title: 'No Cap Active · Fail-Closed',
+        title: 'No Cap Active · Fail Closed',
         detail: 'Switch to Risk Cap (Base) and publish a max long cap first.',
         tone: 'warn',
         accepted: 0n,
@@ -517,7 +517,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
       };
     } else if (qty > room) {
       verdict = {
-        title: `Auto-Trim · ${qty} → ${room} qty`,
+        title: `Auto Trim · ${qty} → ${room} qty`,
         detail: `Exceeds remaining room by ${qty - room}. Only ${room} contracts reach DemoVenue.`,
         tone: 'accent',
         accepted: room,
@@ -580,7 +580,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     else if (nextCap < filled && open > 0n)
       capPreview = { tone: 'warn', text: `Below filled (${filled}). Cancels open bids newest first, up to 8 per callback (enforce() continues); new orders blocked.` };
     else if (nextCap < filled)
-      capPreview = { tone: 'warn', text: `Below filled (${filled}). New bids blocked; filled positions are never force-sold.` };
+      capPreview = { tone: 'warn', text: `Below filled (${filled}). New bids blocked; filled positions are never force sold.` };
     else if (nextCap < used)
       capPreview = {
         tone: 'accent',
@@ -618,7 +618,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     };
   }
 
-  // 3-hop cap stepper
+  // 3 hop cap stepper
   const latestLimit = limitsApi.data?.items[0];
   const latestLimitLoop = loopsApi.data?.items.find((l) => l.kind === 'limit');
   const inFlight = limitStatus === 'pending';
@@ -735,7 +735,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
       {paused ? (
         <Notice tone="warn">
-          <strong>ExposureGuard is paused</strong> on Unichain Sepolia — new buy bids are blocked while Reactive callbacks and cancels remain active.
+          <strong>ExposureGuard is paused</strong> on Unichain Sepolia. New buy bids are blocked while Reactive callbacks and cancels remain active.
         </Notice>
       ) : null}
 
@@ -825,11 +825,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         {market.symbol} Shared Exposure Guard
                       </h1>
                       <span className="hidden font-mono text-[11px] text-fg-3 sm:inline">
-                        filled ({ready ? filled.toString() : '—'}) + open ({ready ? open.toString() : '—'}) {ready && used > limit ? '>' : '≤'} cap ({ready ? limit.toString() : '—'})
+                        filled ({ready ? filled.toString() : '…'}) + open ({ready ? open.toString() : '…'}) {ready && used > limit ? '>' : '≤'} cap ({ready ? limit.toString() : '…'})
                       </span>
                     </div>
                     <p className="mt-0.5 text-[12px] text-fg-3">
-                      One autonomous on-chain risk cap shared across Market Maker, TWAP, Agentic &amp; Uniswap v4 hedges.
+                      One autonomous onchain risk cap shared across Market Maker, TWAP, Agentic &amp; Uniswap v4 hedges.
                     </p>
                   </div>
                 </div>
@@ -838,7 +838,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   <div className="text-right leading-tight">
                     <span className="label block">Available Room</span>
                     <Num
-                      value={ready ? `${room.toString()} qty` : '—'}
+                      value={ready ? `${room.toString()} qty` : '…'}
                       className={cx('text-[17px] font-bold', room > 0n ? 'text-bid-fg' : 'text-ask-fg')}
                     />
                   </div>
@@ -985,7 +985,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                     { id: 'open', label: 'Open Orders', badge: liveOrders.data ? String(liveList.length) : undefined },
                     { id: 'decisions', label: 'Guard Decisions' },
                     { id: 'history', label: 'Order History' },
-                    { id: 'loops', label: 'Cross-Chain Proofs' },
+                    { id: 'loops', label: 'Cross Chain Proofs' },
                     { id: 'caps', label: 'Cap History' },
                     { id: 'smart', label: 'Smart Money', tag: 'Nansen' },
                   ] as const
@@ -1069,7 +1069,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       </Button>
                     }
                   >
-                    Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to stream resting DemoVenue bids. Your on-chain Shared Exposure Guard above remains live via RPC.
+                    Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to stream resting DemoVenue bids. Your onchain Shared Exposure Guard above remains live via RPC.
                   </Empty>
                 ) : liveList.length === 0 ? (
                   <Empty
@@ -1239,7 +1239,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                                       variant="danger"
                                       size="xs"
                                       disabled={tradeBusy}
-                                      title="Simulate exchange-side cancel (triggers Reactive onCancel callback)"
+                                      title="Simulate exchange side cancel (triggers Reactive onCancel callback)"
                                       onClick={() =>
                                         sendTradeTx(
                                           'venueCancel',
@@ -1300,7 +1300,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         <th className="px-3 py-2.5">Time</th>
                         <th className="px-3 py-2.5">Verdict</th>
                         <th className="px-3 py-2.5">Actor</th>
-                        <th className="px-3 py-2.5">On-Chain Outcome</th>
+                        <th className="px-3 py-2.5">Onchain Outcome</th>
                         <th className="px-4 py-2.5 text-right">Tx</th>
                       </tr>
                     </thead>
@@ -1435,7 +1435,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 )
               ) : null}
 
-              {/* TAB 4: Cross-Chain Proofs */}
+              {/* TAB 4: Cross Chain Proofs */}
               {bottomTab === 'loops' ? (
                 loopsApi.isLoading ? (
                   <div className="flex flex-col gap-2 p-4">
@@ -1444,8 +1444,8 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                     ))}
                   </div>
                 ) : displayLoops.length === 0 ? (
-                  <Empty title={`No cross-chain loops for ${market.symbol} yet`}>
-                    Update a cap on Base or fill an order on Unichain to generate a verified 3-hop Reactive proof.
+                  <Empty title={`No cross chain loops for ${market.symbol} yet`}>
+                    Update a cap on Base or fill an order on Unichain to generate a verified 3 hop Reactive proof.
                   </Empty>
                 ) : (
                   <div>
@@ -1483,13 +1483,13 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                               <TxLink chainId={l.origin.chainId} hash={l.origin.txHash} tag />
                             </td>
                             <td className="px-3 py-2.5">
-                              {l.reactive ? <TxLink chainId={l.reactive.chainId} hash={l.reactive.txHash} /> : <span className="text-fg-3">—</span>}
+                              {l.reactive ? <TxLink chainId={l.reactive.chainId} hash={l.reactive.txHash} /> : <span className="text-fg-3">pending</span>}
                             </td>
                             <td className="px-3 py-2.5">
                               {l.callback ? <TxLink chainId={l.callback.chainId} hash={l.callback.txHash} tag /> : <span className="text-warn">syncing…</span>}
                             </td>
                             <td className="num px-4 py-2.5 text-right font-semibold text-bid-fg">
-                              {l.latencySec !== null ? `${l.latencySec} s` : <span className="text-fg-3">—</span>}
+                              {l.latencySec !== null ? `${l.latencySec} s` : <span className="text-fg-3">pending</span>}
                             </td>
                           </tr>
                         ))}
@@ -1545,7 +1545,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                             <Tag tone={r.status === 'applied' ? 'bid' : r.status === 'pending' ? 'warn' : 'neutral'}>{r.status}</Tag>
                           </td>
                           <td className="num px-3 py-2.5 text-right text-bid-fg">
-                            {r.latencySec !== null ? `${r.latencySec} s` : '—'}
+                            {r.latencySec !== null ? `${r.latencySec} s` : 'pending'}
                           </td>
                           <td className="px-3 py-2.5">
                             <TxLink chainId={BASE} hash={r.originTx} />
@@ -1667,7 +1667,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         <Button
                           variant="quiet"
                           size="xs"
-                          title="Manual refresh (60s cooldown · 15-min disk cache saves Nansen credits)"
+                          title="Manual refresh (60s cooldown · 15 min disk cache saves Nansen credits)"
                           onClick={() => {
                             nansenForceCoin.current = market.base;
                             setNansenForceTick((n) => n + 1);
@@ -1684,7 +1684,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       <span>{nansenQuery.data.recommendation?.detail}</span>
                       <span className="num shrink-0">
                         {nansenQuery.data.cached ? 'Disk Cache' : 'Fresh Call'} ·{' '}
-                        {nansenQuery.data.fetchedAt ? clock(Math.floor(nansenQuery.data.fetchedAt / 1000)) : '—'} ·{' '}
+                        {nansenQuery.data.fetchedAt ? clock(Math.floor(nansenQuery.data.fetchedAt / 1000)) : 'n/a'} ·{' '}
                         {Math.round((nansenQuery.data.ttlSec ?? 900) / 60)}m TTL
                       </span>
                     </div>
@@ -1692,7 +1692,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                     {/* Live Smart Money Trades Table */}
                     {(nansenQuery.data.trades?.length ?? 0) === 0 ? (
                       <Empty title={`No recent Smart Money whale fills on ${market.base}`}>
-                        No Nansen Hyperliquid smart-money trades ≥ $2,500 found for {market.base} in this window.
+                        No Nansen Hyperliquid Smart Money trades ≥ $2,500 found for {market.base} in this window.
                       </Empty>
                     ) : (
                       <table className="w-full min-w-[680px] text-[12px]">
@@ -1900,7 +1900,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         Order Size
                       </label>
                       <span className="num text-[11px] text-fg-3">
-                        Shared Room: <strong className="text-fg">{ready ? room.toString() : '—'}</strong>
+                        Shared Room: <strong className="text-fg">{ready ? room.toString() : '…'}</strong>
                       </span>
                     </div>
                     <div className="relative">
@@ -1936,7 +1936,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                             variant="ghost"
                             size="xs"
                             className="border-accent/45 bg-accent/10 text-accent"
-                            title="Set size +15 above room to test ExposureGuard auto-trimming"
+                            title="Set size +15 above room to test ExposureGuard auto trimming"
                             onClick={() => setQtyInput((room + 15n).toString())}
                           >
                             <Lightning size={11} weight="fill" aria-hidden />
@@ -2014,8 +2014,8 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         Viewer Wallet Connected
                       </div>
                       <p className="mt-1 text-fg-3">
-                        On-chain bids require the authorized Owner (<span className="font-mono text-fg-2">{short(TRADER)}</span>
-                        <CopyButton value={TRADER} label="Copy owner address" />) or Operator wallet. Pre-trade guard simulation above remains interactive.
+                        Onchain bids require the authorized Owner (<span className="font-mono text-fg-2">{short(TRADER)}</span>
+                        <CopyButton value={TRADER} label="Copy owner address" />) or Operator wallet. Pretrade guard simulation above remains interactive.
                       </p>
                     </div>
                   ) : null}
@@ -2028,7 +2028,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                 </form>
               </div>
             ) : railMode === 'delta' ? (
-              /* RAIL MODE 2: Uniswap v4 Delta-Neutral Hedge Sync */
+              /* RAIL MODE 2: Uniswap v4 Delta Neutral Hedge Sync */
               <div className="flex flex-col gap-4 p-4">
                 <div className="flex items-center justify-between border-b border-line pb-3">
                   <div>
@@ -2103,7 +2103,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                     </dd>
                   </div>
                   <div className="flex items-center justify-between py-2">
-                    <dt className="text-fg-3">Est. Delta-Neutral APY</dt>
+                    <dt className="text-fg-3">Est. Delta Neutral APY</dt>
                     <dd className="num font-bold text-accent">+{deltaSnap.netApyPct.toFixed(1)}%</dd>
                   </div>
                   <div className="flex items-center justify-between py-2">
@@ -2116,19 +2116,19 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   <strong className="block text-fg">Autonomous Uniswap v4 Callback</strong>
                   When <code className="font-mono text-fg-2">PoolManager.Swap</code> moves LP delta past the drift band,{' '}
                   <code className="font-mono text-fg-2">DeltaNeutralVault</code> resizes the {market.base}-PERP short to the
-                  new LP delta. The hedge is a short, so it never uses the long cap; Bot Orders above are long-only.
+                  new LP delta. The hedge is a short, so it never uses the long cap; Bot Orders above are long only.
                 </div>
 
                 <Link
                   href="/delta"
                   className="inline-flex items-center justify-center gap-1.5 text-[12px] font-bold text-accent hover:underline"
                 >
-                  Open Delta-Neutral Simulator
+                  Open Delta Neutral Simulator
                   <ArrowRight size={13} aria-hidden />
                 </Link>
               </div>
             ) : (
-              /* RAIL MODE 3: Set Max Cap on Base Sepolia + 3-Hop Tracker */
+              /* RAIL MODE 3: Set Max Cap on Base Sepolia + 3 Hop Tracker */
               <div className="flex flex-col gap-4 p-4">
                 {/* Flat Active vs Proposed Cap Strip */}
                 <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
@@ -2139,7 +2139,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         Enforced Max Cap
                       </span>
                       <div className="flex items-baseline gap-1.5">
-                        <Num value={ready ? limit.toString() : '—'} className="text-[20px] font-bold text-fg" />
+                        <Num value={ready ? limit.toString() : '…'} className="text-[20px] font-bold text-fg" />
                         {nextCap !== null && capDelta !== null && capDelta !== 0n ? (
                           <>
                             <ArrowRight size={13} className="text-fg-3" aria-hidden />
@@ -2215,11 +2215,11 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                           variant="ghost"
                           size="xs"
                           className="border-accent/45 bg-accent/10 text-accent"
-                          title="Lower cap below current open exposure to trigger Reactive auto-cancellation"
+                          title="Lower cap below current open exposure to trigger Reactive auto cancellation"
                           onClick={() => setCapInput((filled + open / 2n).toString())}
                         >
                           <Lightning size={11} weight="fill" aria-hidden />
-                          Test Auto-Cancel
+                          Test Auto Cancel
                         </Button>
                       ) : null}
                       {limit >= 20n ? (
@@ -2244,16 +2244,16 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
                   {mounted && isConnected && chainId === BASE && !isOwner ? (
                     <div className="rounded-xl border border-warn/35 bg-warn/8 p-3 text-[11.5px] leading-relaxed text-fg-2">
-                      <span className="font-semibold text-warn">Owner-only governance:</span> Connect trader wallet (
+                      <span className="font-semibold text-warn">Owner only governance:</span> Connect trader wallet (
                       <span className="font-mono">{short(TRADER)}</span>) to publish caps on Base Sepolia.
                     </div>
                   ) : null}
                 </form>
 
-                {/* Live 3-Hop Reactive Pipeline */}
+                {/* Live 3 Hop Reactive Pipeline */}
                 <div className="border-t border-line pt-3.5">
                   <div className="mb-3 flex items-center justify-between">
-                    <span className="label">3-Hop Reactive Pipeline</span>
+                    <span className="label">3 Hop Reactive Pipeline</span>
                     <Link href="/loop" className="text-[11px] font-semibold text-accent hover:underline">
                       Full Proof →
                     </Link>
@@ -2315,7 +2315,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   </Button>
                 ) : (
                   <Link href="/loop" className="text-[11px] font-medium text-fg-2 transition-colors hover:text-accent">
-                    3-Hop Audit →
+                    3 Hop Audit →
                   </Link>
                 )}
               </div>

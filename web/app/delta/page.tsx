@@ -85,7 +85,7 @@ export default function DeltaNeutralPage() {
   const [simRunning, setSimRunning] = useState(false);
   const simTimers = useRef<number[]>([]);
 
-  // Live on-chain DeltaNeutralVault rebalances from the local indexer
+  // Live onchain DeltaNeutralVault rebalances from the local indexer
   const onChainRebalances = useApi<Page<DeltaRebalanceRow>>(
     `/delta/rebalances?market=${market.symbol}&limit=15`,
     5000,
@@ -105,7 +105,7 @@ export default function DeltaNeutralPage() {
     },
   });
 
-  // Live on-chain DeltaNeutralVault position (only when deployed via `npm run deploy -- --with-delta`)
+  // Live onchain DeltaNeutralVault position (only when deployed via `npm run deploy -- --with-delta`)
   const vaultPosition = useReadContract({
     address: ADDRESS.deltaVault || undefined,
     abi: deltaVaultAbi,
@@ -228,7 +228,7 @@ export default function DeltaNeutralPage() {
             <span>Uniswap v4 × Reactive Omni · Every Second Counts</span>
           </div>
           <h1 className="text-[24px] font-bold tracking-[-0.025em] text-fg sm:text-[26px]">
-            Delta-Neutral Liquidity Engine
+            Delta Neutral Liquidity Engine
           </h1>
           <p className="max-w-[68ch] text-[13px] text-fg-2">
             Monitors canonical Uniswap v4 <code className="font-mono text-fg">PoolManager.Swap</code> events on{' '}
@@ -302,7 +302,7 @@ export default function DeltaNeutralPage() {
         </div>
 
         <div className="flex flex-col gap-1 px-4 py-3.5">
-          <span className="label">Est. Delta-Neutral APY</span>
+          <span className="label">Est. Delta Neutral APY</span>
           <Num
             value={`+${snap.netApyPct.toFixed(1)}%`}
             className="text-[20px] font-bold text-accent"
@@ -315,7 +315,7 @@ export default function DeltaNeutralPage() {
 
       {/* Main 2-Column Workstation */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
-        {/* LEFT: Delta Profile Curve + 3-Hop Swap Simulator + Latency Leakage Proof */}
+        {/* LEFT: Delta Profile Curve + 3 Hop Swap Simulator + Latency Leakage Proof */}
         <div className="flex min-w-0 flex-col gap-4">
           {/* 1. Uniswap v4 LP Spot Delta vs Reactive Rebalanced Hedge Curve */}
           <section className="panel">
@@ -326,7 +326,7 @@ export default function DeltaNeutralPage() {
                 </h2>
                 <p className="text-[11.5px] text-fg-3">
                   As price moves inside [{`$${fmtUsd(snap.lowerPrice)}`}, {`$${fmtUsd(snap.upperPrice)}`}], Uniswap v4
-                  LP inventory shifts — Reactive adjusts the short hedge within ~2 s.
+                  LP inventory shifts and Reactive adjusts the short hedge within ~2 s.
                 </p>
               </div>
               <div className="flex items-center gap-3 text-[11px] text-fg-2">
@@ -423,7 +423,7 @@ export default function DeltaNeutralPage() {
                 </Button>
               </div>
 
-              {/* Live 3-Hop Reactive Pipeline Strip */}
+              {/* Live 3 Hop Reactive Pipeline Strip */}
               <div className="mt-3.5 grid grid-cols-1 gap-2 border-t border-line pt-3 text-[11.5px] sm:grid-cols-3">
                 <div className="flex items-center gap-2">
                   <span
@@ -485,7 +485,7 @@ export default function DeltaNeutralPage() {
             </div>
           </section>
 
-          {/* 2. "Every Second Counts" — Why Latency Directly Costs Money in Delta-Neutral LPing */}
+          {/* 2. "Every Second Counts": Why Latency Directly Costs Money in Delta Neutral LPing */}
           <section className="panel">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div>
@@ -500,7 +500,7 @@ export default function DeltaNeutralPage() {
                   . Every second unhedged compounds adverse selection.
                 </p>
               </div>
-              <Tag tone="bid">15×–150× Faster</Tag>
+              <Tag tone="bid">15× to 150× Faster</Tag>
             </div>
 
             <div className="scroll">
@@ -557,7 +557,7 @@ export default function DeltaNeutralPage() {
             </div>
           </section>
 
-          {/* 3. Live On-Chain & Session Delta Rebalance Ledger */}
+          {/* 3. Live Onchain & Session Delta Rebalance Ledger */}
           <section className="panel">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
               <div>
@@ -566,12 +566,12 @@ export default function DeltaNeutralPage() {
                 </h2>
                 <p className="text-[11.5px] text-fg-3">
                   Streams live <code className="font-mono text-fg-2">DeltaRebalanced</code> callbacks from{' '}
-                  <code className="font-mono text-fg-2">/api/v1/delta/rebalances</code> alongside interactive swap-shock runs.
+                  <code className="font-mono text-fg-2">/api/v1/delta/rebalances</code> alongside interactive swap shock runs.
                 </p>
               </div>
               <Tag tone={(onChainRebalances.data?.items.length ?? 0) > 0 ? 'bid' : 'neutral'}>
                 {(onChainRebalances.data?.items.length ?? 0) > 0
-                  ? `${onChainRebalances.data!.items.length} On-Chain`
+                  ? `${onChainRebalances.data!.items.length} Onchain`
                   : `${simHistory.length} Session Runs`}
               </Tag>
             </div>
@@ -594,7 +594,7 @@ export default function DeltaNeutralPage() {
                     {onChainRebalances.data!.items.map((r) => (
                       <tr key={r.id} className="hover:bg-raised/45">
                         <td className="num px-4 py-2.5 text-fg-3">{clock(r.appliedTs)}</td>
-                        <td className="px-3 py-2.5"><Tag tone="bid">On-Chain</Tag></td>
+                        <td className="px-3 py-2.5"><Tag tone="bid">Onchain</Tag></td>
                         <td className="num px-3 py-2.5 text-right text-fg-2">{r.tick}</td>
                         <td className="num px-3 py-2.5 text-right text-fg">
                           {fmtQty(fromWad(BigInt(r.spotDelta)))}
@@ -620,7 +620,7 @@ export default function DeltaNeutralPage() {
                       <th className="label px-3 py-2.5">Mode</th>
                       <th className="label px-3 py-2.5">Origin Pool</th>
                       <th className="label px-3 py-2.5 text-right">Swap Shock</th>
-                      <th className="label px-3 py-2.5 text-right">Re-centered Hedge</th>
+                      <th className="label px-3 py-2.5 text-right">Recentered Hedge</th>
                       <th className="label px-4 py-2.5 text-right">Callback</th>
                     </tr>
                   </thead>
@@ -647,7 +647,7 @@ export default function DeltaNeutralPage() {
             ) : (
               <div className="px-4 py-5 text-center text-[12px] text-fg-3">
                 Click <strong className="text-fg">Fire Swap → Reactive Rebalance</strong> above to trace a live rebalance, or deploy{' '}
-                <code className="font-mono text-fg-2">DeltaNeutralVault</code> (<code className="font-mono text-fg-2">deploy --with-delta</code>) to stream on-chain callbacks here.
+                <code className="font-mono text-fg-2">DeltaNeutralVault</code> (<code className="font-mono text-fg-2">deploy --with-delta</code>) to stream onchain callbacks here.
               </div>
             )}
           </section>
@@ -660,7 +660,7 @@ export default function DeltaNeutralPage() {
               <Scales size={15} className="text-accent" aria-hidden />
               <h2 className="text-[14px] font-bold text-fg">Uniswap v4 Position Config</h2>
             </div>
-            <Tag tone={vault ? 'bid' : 'accent'}>{vault ? 'Vault On-Chain' : 'Simulator'}</Tag>
+            <Tag tone={vault ? 'bid' : 'accent'}>{vault ? 'Vault Onchain' : 'Simulator'}</Tag>
           </div>
 
           <div className="flex flex-col gap-4 p-4">
@@ -832,7 +832,7 @@ export default function DeltaNeutralPage() {
                 </dd>
               </div>
               <div className="flex items-center justify-between py-2">
-                <dt className="font-semibold text-fg">Delta-neutral net</dt>
+                <dt className="font-semibold text-fg">Delta neutral net</dt>
                 <dd className={cx('num font-bold', snap.hedgedPnlUsd >= 0 ? 'text-bid-fg' : 'text-ask-fg')}>
                   {fmtPnl(snap.hedgedPnlUsd)}
                 </dd>
@@ -873,7 +873,7 @@ export default function DeltaNeutralPage() {
               </Link>
               <Link href="/loop" className="inline-flex items-center gap-1 font-bold text-accent hover:underline">
                 <Broadcast size={12} aria-hidden />
-                3-Hop Proofs
+                3 Hop Proofs
                 <ArrowRight size={11} aria-hidden />
               </Link>
             </div>

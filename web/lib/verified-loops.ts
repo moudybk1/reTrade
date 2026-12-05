@@ -270,12 +270,12 @@ export const LATENCY_BENCHMARKS = [
     route: 'Base (200ms) → Lasna (~1s) → Unichain (1s)',
     medianSec: 2.0,
     wallSec: 3.0,
-    trustModel: 'Autonomous on-chain · Zero keeper',
+    trustModel: 'Autonomous onchain · Zero keeper',
     highlight: true,
   },
   {
     id: 'keeper',
-    name: 'Off-Chain Polling Keeper / Cron',
+    name: 'Offchain Polling Keeper / Cron',
     route: 'RPC poll loop → EOA tx → confirm',
     medianSec: 32.0,
     wallSec: 36.0,
@@ -284,11 +284,11 @@ export const LATENCY_BENCHMARKS = [
   },
   {
     id: 'bridge',
-    name: 'Standard Cross-Chain Bridge',
+    name: 'Standard Cross Chain Bridge',
     route: 'Origin finality → Relayer batch → Dest',
     medianSec: 300.0,
     wallSec: 360.0,
-    trustModel: 'Multi-minute lag · High delta drift',
+    trustModel: 'Minutes of lag · High delta drift',
     highlight: false,
   },
 ] as const;
