@@ -9,7 +9,7 @@ The MVP proves that a cross-chain exposure cap is enforced strictly on-chain thr
 | P0 (Core) | Four Solidity contracts (`LimitRegistry`, `DemoVenue`, `ExposureGuard`, `ExposureReactive`), Foundry test suite (`29/29`: 18 Guard + 11 DeltaNeutral), live 3-chain deployment | Proves autonomous Reactive enforcement without any keeper |
 | P0 (Core) | `runner/demo.ts` + `LOOP.md` + `runner/latency.ts` | Generates verifiable 3-hop tx hashes and latency benchmarks (~2 s median) |
 | P1 (Product) | 3-strategy bot runner (`MM`, `TWAP`, `Agentic`), SQLite indexer + REST API | Demonstrates continuous multi-strategy shared cap enforcement |
-| P1 (Product) | Pro Perpetual Web Terminal (`Terminal`, `Markets`, `Reactive Proof`) with TradingView charts & live L2 depth | Makes the full cross-chain risk workflow interactive and intuitive |
+| P1 (Product) | Pro Perpetual Web Terminal (`Terminal`, `Delta Neutral`, `Reactive Proof`) with TradingView charts & live L2 depth | Makes the full cross-chain risk workflow interactive and intuitive |
 
 ## 9-Step Acceptance Scenario (`npm run demo`)
 

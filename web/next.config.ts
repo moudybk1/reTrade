@@ -54,6 +54,10 @@ const nextConfig: NextConfig = {
     NEXT_PUBLIC_APP_URL: pub('NEXT_PUBLIC_APP_URL', ''),
     NEXT_PUBLIC_REPO_URL: pub('NEXT_PUBLIC_REPO_URL', 'https://github.com/moudybk1/reTrade'),
   },
+  // The Markets page was folded into the terminal's market switcher; keep old links working.
+  async redirects() {
+    return [{ source: '/markets', destination: '/trade', permanent: true }];
+  },
   // Standard browser security headers. A script-src policy is not set yet: it needs
   // nonces for Next's inline bootstrap and a trial run with wallet extensions.
   async headers() {

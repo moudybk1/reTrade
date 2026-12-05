@@ -10,7 +10,6 @@ import {
   LockSimple,
   Robot,
   Scales,
-  SquaresFour,
   Timer,
   Waves,
 } from '@phosphor-icons/react';
@@ -453,21 +452,21 @@ export function LandingPage() {
       </section>
 
       {/* =====================================================================
-          SECTION 3: Four App Modules (Direct Entry Doors into the App)
+          SECTION 3: Three App Modules (Direct Entry Doors into the App)
           ===================================================================== */}
       <section id="modules" className="border-b border-line py-20 lg:py-28">
         <div className="mx-auto flex w-full max-w-[1380px] flex-col gap-10 px-4 sm:px-6 lg:px-8">
           <div data-sr className="max-w-[60ch]">
             <span className="eyebrow !text-ask-fg">03 · Inside the application</span>
             <h2 className="mt-3 font-display text-[34px] leading-[0.98] font-medium tracking-[-0.045em] text-fg uppercase sm:text-[48px]">
-              Four live modules, one unified risk engine.
+              Three live modules, one unified risk engine.
             </h2>
             <p className="mt-2.5 text-[14.5px] leading-relaxed text-fg-2">
-              Jump directly into the trading terminal, monitor Uniswap v4 delta-neutral hedging, inspect multi-market risk books, or audit every 3-hop Reactive transaction hash.
+              Jump directly into the trading terminal, monitor Uniswap v4 delta-neutral hedging, or audit every 3-hop Reactive transaction hash.
             </p>
           </div>
 
-          <div data-sr-stagger className="grid gap-4 md:grid-cols-2">
+          <div data-sr-stagger className="grid gap-4 md:grid-cols-3">
             <ModuleCard
               href={appHref('/trade')}
               icon={ChartLineUp}
@@ -481,13 +480,6 @@ export function LandingPage() {
               title="Delta-Neutral Reactive Vault"
               desc="Autonomous LP gamma protection across Reactive Network. Watches pool swaps and triggers cross-chain hedge rebalances via DeltaNeutralVault & UniswapDeltaReactive."
               cta="Open Delta Neutral"
-            />
-            <ModuleCard
-              href={appHref('/markets')}
-              icon={SquaresFour}
-              title="Isolated Perpetual Markets"
-              desc="Compare BTC-PERP, ETH-PERP, and SOL-PERP mark prices, sparklines, shared cap utilization, and remaining capacity across isolated on-chain exposure books."
-              cta="Browse Guarded Markets"
             />
             <ModuleCard
               href={appHref('/loop')}
@@ -513,10 +505,10 @@ export function LandingPage() {
               </h2>
             </div>
             <Link
-              href={appHref('/markets')}
+              href={appHref('/trade')}
               className="inline-flex items-center gap-1.5 text-[13px] font-bold text-accent transition-colors hover:underline"
             >
-              View full portfolio matrix
+              Open the terminal
               <ArrowRight size={14} aria-hidden />
             </Link>
           </div>

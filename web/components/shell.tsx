@@ -11,7 +11,6 @@ import {
   Gauge,
   GitBranch,
   SignOut,
-  SquaresFour,
   Wallet,
   Waves,
 } from '@phosphor-icons/react';
@@ -36,7 +35,6 @@ import { BrandWordmark, Button, ButtonLink, Notice, Tag, cx } from './ui';
 const NAV = [
   { href: '/trade', label: 'Terminal', icon: ChartLineUp },
   { href: '/delta', label: 'Delta', icon: Waves },
-  { href: '/markets', label: 'Markets', icon: SquaresFour },
   { href: '/limit', label: 'Risk Cap', icon: Gauge },
   { href: '/loop', label: 'Proof', icon: GitBranch },
   { href: '/history', label: 'History', icon: ClockCounterClockwise },
@@ -74,7 +72,7 @@ function ShellInner({ children }: { children: ReactNode }) {
       <Field />
       <div className="field-vignette" aria-hidden />
       <Header landing={isLanding} />
-      {DEPLOYED && !isLanding && path !== '/markets' ? <MarketInstrumentBar /> : null}
+      {DEPLOYED && !isLanding ? <MarketInstrumentBar /> : null}
       <main
         className={cx(
           'relative z-[1] flex w-full flex-1 flex-col',
@@ -577,9 +575,6 @@ function Footer({ fullBleed }: { fullBleed: boolean }) {
         <div className="flex flex-wrap items-center gap-4">
           <Link href={appHref('/delta')} className="transition-colors hover:text-fg">
             Delta Neutral
-          </Link>
-          <Link href={appHref('/markets')} className="transition-colors hover:text-fg">
-            Markets
           </Link>
           <Link href={appHref('/loop')} className="transition-colors hover:text-fg">
             3-Hop Proofs
