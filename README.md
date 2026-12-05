@@ -4,6 +4,8 @@ reTrade keeps one long exposure cap for several trading bots at once and enforce
 
 Live: [retradex.xyz](https://retradex.xyz) (landing page) and [app.retradex.xyz](https://app.retradex.xyz) (trading terminal).
 
+Demo video: [youtube.com/watch?v=5Iy9GPApROM](https://www.youtube.com/watch?v=5Iy9GPApROM)
+
 Built for the Reactive Omni Buildathon, *Every Second Counts* track. Testnet pilot, unaudited, not financial advice.
 
 ![reTrade terminal: shared cap bar, live chart with the bots' resting bids, order book and order ticket](docs/assets/terminal.jpg)

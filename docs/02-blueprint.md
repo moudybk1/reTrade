@@ -49,7 +49,7 @@ flowchart TB
 
 ## Uniswap v4 Delta-Neutral Extension
 
-In addition to the 4 core exposure-guard contracts, `contracts/src/` includes two optional contracts for Uniswap v4 liquidity hedging: one Reactive contract (`UniswapDeltaReactive`) and one destination callback contract (`DeltaNeutralVault`). **Neither is deployed on the testnets**: they are code + Foundry tests (`contracts/test/DeltaNeutral.t.sol`) only.
+Next to the 4 core contracts, `contracts/src/` has two contracts for Uniswap v4 liquidity hedging: the Reactive contract `UniswapDeltaReactive` and the callback contract `DeltaNeutralVault`. Both are deployed on testnet (addresses in the [README](../README.md#deployed-contracts) and `deployments.json`) and tested in `contracts/test/DeltaNeutral.t.sol`.
 
 - **`UniswapDeltaReactive` (Reactive Lasna)**: Subscribes to canonical Uniswap v4 `PoolManager.Swap` events on Unichain Sepolia (`0x00b036b58a818b1bc34d502d3fe730db729e62ac`) or Base Sepolia (`0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408`), drops sub-threshold noise ticks (`< minTickDelta`), and triggers `DeltaNeutralVault.onUniswapSwap()` in ~2 s.
 - **`DeltaNeutralVault` (Unichain Sepolia)**: Recomputes the LP's base inventory exactly from the pool's `sqrtPriceX96` within `[sqrtPriceLower, sqrtPriceUpper]` and, when `|net delta - targetDelta|` crosses the drift band, resizes the target perp short hedge (`shortHedge = spotDelta - targetDelta`, never negative). The hedge is a short, so it is not limited by `ExposureGuard`'s long cap. It records the hedge trades and places no orders.
