@@ -7,5 +7,8 @@ import { app } from './api.ts';
 import { run } from './sync.ts';
 
 const port = Number(process.env.PORT ?? 4000);
-serve({ fetch: app.fetch, port }, () => console.log(`API on http://localhost:${port}/api/v1`));
+// Loopback only: in prod Caddy proxies /api/v1 from 127.0.0.1, so the API (and its per-IP limiter, which trusts
+// Caddy's X-Forwarded-For) is never reachable directly. INDEXER_HOST=0.0.0.0 opens it to the LAN.
+const hostname = process.env.INDEXER_HOST ?? '127.0.0.1';
+serve({ fetch: app.fetch, port, hostname }, () => console.log(`API on http://${hostname}:${port}/api/v1`));
 await run();
