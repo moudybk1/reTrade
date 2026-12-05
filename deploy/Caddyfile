@@ -1,12 +1,12 @@
-# reTrade (Cross-Chain Exposure Guard) on degentel.xyz
-# degentel.xyz = landing page, app.degentel.xyz = app; web/proxy.ts splits them by host.
+# reTrade (Cross-Chain Exposure Guard) on retradex.xyz
+# retradex.xyz = landing page, app.retradex.xyz = app; web/proxy.ts splits them by host.
 # Frontend Next.js -> 127.0.0.1:3400 | Hono Indexer API (/api/v1/*) -> 127.0.0.1:4400 (on both hosts)
 
-www.degentel.xyz {
-	redir https://degentel.xyz{uri} permanent
+www.retradex.xyz {
+	redir https://retradex.xyz{uri} permanent
 }
 
-degentel.xyz, app.degentel.xyz {
+retradex.xyz, app.retradex.xyz {
 	encode zstd gzip
 
 	header {

@@ -17,7 +17,7 @@ DEPLOY_SSH="${DEPLOY_SSH:-$(from_env DEPLOY_SSH)}"
 DEPLOY_SSH_KEY="${DEPLOY_SSH_KEY:-$(from_env DEPLOY_SSH_KEY)}"
 DEPLOY_DIR="${DEPLOY_DIR:-$(from_env DEPLOY_DIR)}"
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/retrade}"
-SITE_URL="${SITE_URL:-https://app.degentel.xyz}"
+SITE_URL="${SITE_URL:-https://app.retradex.xyz}"
 
 read -rs -p "Nansen API key (hidden): " KEY
 echo
