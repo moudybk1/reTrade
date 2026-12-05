@@ -5,7 +5,7 @@ No keeper, no centralized server in the enforcement path.
 
 **Testnet pilot. Unaudited. Not financial advice.**
 
-Built for the Reactive Omni Buildathon — track *Every Second Counts*.
+Built for the Reactive Omni Buildathon, *Every Second Counts* track.
 
 **Live:** https://degentel.xyz (landing page) · https://app.degentel.xyz (web terminal on Unichain Sepolia / Base Sepolia / Reactive Lasna testnets).
 
@@ -43,8 +43,8 @@ flowchart LR
 
 1. **Set Max Cap (Base Sepolia).** The trader calls `LimitRegistry.setLimit(market, maxLong)`. `ExposureReactive` on Reactive Lasna listens for `LimitSet` and triggers `ExposureGuard.onLimitSet()` on Unichain Sepolia (~2 s).
 2. **Place Bot Order (Unichain Sepolia).** Any strategy calls `ExposureGuard.placeBid()`. The guard calculates `room = limit - filled - open`, automatically trims the order if it exceeds remaining room, reserves capacity, and forwards the order to `DemoVenue` in the same transaction. Zero room emits `Rejected` instead of reverting.
-3. **Venue Fills & Cancels.** `DemoVenue` knows nothing about `ExposureGuard` — it simply emits `OrderFilled` and `OrderCancelled`. Reactive Network converts those logs into `onFill()` and `onCancel()` callbacks back to `ExposureGuard`.
-4. **Automatic Cap Lowering.** Inside `onLimitSet()`, if the new cap is below current exposure, `ExposureGuard` immediately cancels the newest open bids until `filled + open <= limit` — with zero reliance on any runner, indexer, or frontend.
+3. **Venue Fills & Cancels.** `DemoVenue` knows nothing about `ExposureGuard`. It only emits `OrderFilled` and `OrderCancelled`. Reactive Network converts those logs into `onFill()` and `onCancel()` callbacks back to `ExposureGuard`.
+4. **Automatic Cap Lowering.** Inside `onLimitSet()`, if the new cap is below current exposure, `ExposureGuard` immediately cancels the newest open bids until `filled + open <= limit`, without relying on any runner, indexer, or frontend.
 5. **Uniswap v4 delta-neutral extension (live on testnet).** `UniswapDeltaReactive` subscribes to Uniswap v4 `PoolManager.Swap` events (Unichain Sepolia `0x00b036b58a818b1bc34d502d3fe730db729e62ac`); when a swap moves the LP tick beyond `minTickDelta`, it calls `DeltaNeutralVault.onUniswapSwap()`, which recomputes the LP's base inventory exactly from the pool's `sqrtPriceX96` (concentrated-liquidity math) and, once net delta drifts past the band, resizes the target perp `shortHedge` to that inventory, so net delta returns to 0 (price down: the short grows; price up: it is bought back). The hedge is a short, so it reduces long exposure and is not limited by `ExposureGuard`'s long cap. The vault records the target short and each hedge trade (`DeltaRebalanced`); it places no orders itself. On testnet it watches a demo ETH/USDC v4 pool on the canonical PoolManager, created by `DemoPoolSwapper` without liquidity: its price moves only on `npm run delta:move`, through a real `PoolManager.Swap`, so Reactive is billed per move (~0.015 lREACT) instead of per market swap (a live pool with ~180 swaps/hour would burn ~1 lREACT/hour). Measured live: Swap on Unichain → Lasna → vault callback in 3.9 s and 4.5 s. Covered by the Foundry tests in `contracts/test/DeltaNeutral.t.sol` and, against the real PoolManager on a fork, `contracts/test/DemoPoolSwapper.fork.t.sol`.
 
 Until a fill callback settles, filled size remains reserved as `open`, so any network delay can only make enforcement stricter, never looser.
