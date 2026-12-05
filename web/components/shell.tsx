@@ -156,25 +156,25 @@ function isActive(href: string, path: string): boolean {
   return path === href;
 }
 
-/** Desktop page links. Active page = bright label + mint underline sitting on the header's bottom border. */
+/** Desktop page links: icon + label. Active page = mint box with a filled mint icon. */
 function PrimaryNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Primary" className="hidden h-full items-stretch lg:flex">
+    <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
       {NAV.map((n) => {
         const on = isActive(n.href, path);
+        const Icon = n.icon;
         return (
           <Link
             key={n.href}
             href={n.href}
             aria-current={on ? 'page' : undefined}
             className={cx(
-              'relative inline-flex items-center px-3 text-[13.5px] font-medium transition-colors duration-200',
-              on
-                ? 'text-fg after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-accent'
-                : 'text-fg-3 hover:text-fg',
+              'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium transition-colors duration-200',
+              on ? 'bg-accent/12 text-fg ring-1 ring-accent/30 ring-inset' : 'text-fg-3 hover:bg-raised/60 hover:text-fg',
             )}
           >
+            <Icon size={15} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : ''} aria-hidden />
             {n.label}
           </Link>
         );
