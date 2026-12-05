@@ -59,7 +59,7 @@ export function LandingPage() {
     })),
   });
 
-  // ---- Interactive Hero Device: Live Shared Cap & Auto-Trim Simulator ----
+  // ---- Interactive Hero Device: Live Shared Cap & Auto Trim Simulator ----
   const [simCap, setSimCap] = useState(100);
   const [simFilled] = useState(30);
   const [simOrders, setSimOrders] = useState<SimOrder[]>([
@@ -70,7 +70,7 @@ export function LandingPage() {
   const [simVerdict, setSimVerdict] = useState<SimLog>({
     id: 0,
     tone: 'bid',
-    text: 'Try clicking a bot below or dragging Max Cap down to see on-chain auto-trim & auto-cancel live.',
+    text: 'Try clicking a bot below or dragging Max Cap down to see onchain auto trim & auto cancel live.',
   });
 
   const simOpen = simOrders.reduce((acc, o) => acc + o.qty, 0);
@@ -84,7 +84,7 @@ export function LandingPage() {
       setSimVerdict({
         id: Date.now(),
         tone: 'ask',
-        text: `Rejected · ${bot.label} requested ${req}, but Max Cap is 0 (fail-closed). Nothing reached DemoVenue.`,
+        text: `Rejected · ${bot.label} requested ${req}, but Max Cap is 0 (fail closed). Nothing reached DemoVenue.`,
       });
       return;
     }
@@ -92,7 +92,7 @@ export function LandingPage() {
       setSimVerdict({
         id: Date.now(),
         tone: 'ask',
-        text: `Rejected · ${bot.label} requested ${req} with 0 room left. Blocked on-chain without reverting.`,
+        text: `Rejected · ${bot.label} requested ${req} with 0 room left. Blocked onchain without reverting.`,
       });
       return;
     }
@@ -104,7 +104,7 @@ export function LandingPage() {
       setSimVerdict({
         id: Date.now(),
         tone: 'warn',
-        text: `Auto-Trimmed · ${bot.label} requested ${req}, ExposureGuard trimmed to ${accepted} to hold cap ${simCap}.`,
+        text: `Auto Trimmed · ${bot.label} requested ${req}, ExposureGuard trimmed to ${accepted} to hold cap ${simCap}.`,
       });
     } else {
       setSimVerdict({
@@ -117,7 +117,7 @@ export function LandingPage() {
 
   function handleSimCapChange(nextCap: number) {
     setSimCap(nextCap);
-    // Simulate ExposureGuard.onLimitSet() newest-first automatic open-bid cancellation
+    // Simulate ExposureGuard.onLimitSet() newest-first automatic open bid cancellation
     let currentOpen = simOrders.reduce((a, o) => a + o.qty, 0);
     if (simFilled + currentOpen <= nextCap) {
       setSimVerdict({
@@ -140,7 +140,7 @@ export function LandingPage() {
       setSimVerdict({
         id: Date.now(),
         tone: 'warn',
-        text: `Auto-Cancelled via Reactive · Cap lowered to ${nextCap} cancelled newest open bids: ${labels}. Filled (${simFilled}) never force-sold.`,
+        text: `Auto Cancelled via Reactive · Cap lowered to ${nextCap} cancelled newest open bids: ${labels}. Filled (${simFilled}) never force sold.`,
       });
     } else {
       setSimVerdict({
@@ -243,11 +243,11 @@ export function LandingPage() {
             <p className="mt-5 max-w-[50ch] text-[15.5px] leading-[1.7] text-fg-2">
               This sandbox mirrors <code className="font-mono text-accent">ExposureGuard</code> exactly: oversized bids are
               trimmed to the remaining room, zero room is rejected without reverting, and lowering the cap cancels the newest
-              open bids first. On testnet the same rules run on-chain in about two seconds.
+              open bids first. On testnet the same rules run onchain in about two seconds.
             </p>
           </div>
 
-          {/* Right Interactive Device: Live Shared Cap & Auto-Trim Playground */}
+          {/* Right Interactive Device: Live Shared Cap & Auto Trim Playground */}
           <div className="lg:col-span-6">
             <div className="bezel-shell">
               <div className="bezel-core flex flex-col gap-5 p-5 sm:p-6">
@@ -298,7 +298,7 @@ export function LandingPage() {
                   />
                   <div className="mt-1.5 flex items-center justify-between text-[10.5px] text-fg-3">
                     <span>0 (Freeze)</span>
-                    <span>Drop below {simUsed} to watch auto-cancel</span>
+                    <span>Drop below {simUsed} to watch auto cancel</span>
                     <span>150</span>
                   </div>
                 </div>
@@ -338,7 +338,7 @@ export function LandingPage() {
                   </div>
                 </div>
 
-                {/* Live On-Chain Verdict Readout */}
+                {/* Live Onchain Verdict Readout */}
                 <div
                   className={cx(
                     'rounded-xl border px-3.5 py-2.5 text-[12px] leading-relaxed transition-colors',
@@ -391,7 +391,7 @@ export function LandingPage() {
       </section>
 
       {/* =====================================================================
-          SECTION 2: Autonomous 3-Chain Relay Architecture
+          SECTION 2: Autonomous 3 Chain Relay Architecture
           ===================================================================== */}
       <section id="architecture" className="border-b border-line bg-void/30 py-20 lg:py-28">
         <div className="mx-auto flex w-full max-w-[1380px] flex-col gap-10 px-4 sm:px-6 lg:px-8">
@@ -417,7 +417,7 @@ export function LandingPage() {
               speed="200ms flashblocks"
               contract="LimitRegistry"
               address={ADDRESS.registry}
-              desc="Trader publishes one shared maxLong cap per perpetual market. Emits LimitSet with a monotonic nonce—zero trust in off-chain bots."
+              desc="Trader publishes one shared maxLong cap per perpetual market. Emits LimitSet with a monotonic nonce, so no offchain bot has to be trusted."
             />
 
             <FlowArrow label="Event Logs" tone="warn" />
@@ -431,14 +431,14 @@ export function LandingPage() {
               speed="~1s relay"
               contract="ExposureReactive"
               address={ADDRESS.reactive}
-              desc="Listens to LimitSet on Base and OrderFilled / OrderCancelled on Unichain. Dispatches authenticated cross-chain callbacks without any keeper."
+              desc="Listens to LimitSet on Base and OrderFilled / OrderCancelled on Unichain. Dispatches authenticated cross chain callbacks without any keeper."
             />
 
             <FlowArrow label="Callback (~2s)" tone="bid" />
 
             <ChainCard
               step="03"
-              badge="On-Chain Enforcement"
+              badge="Onchain Enforcement"
               badgeTone="solid"
               chain={CHAIN[UNICHAIN].name}
               chainId={UNICHAIN}
@@ -462,7 +462,7 @@ export function LandingPage() {
               Three live modules, one unified risk engine.
             </h2>
             <p className="mt-2.5 text-[14.5px] leading-relaxed text-fg-2">
-              Jump directly into the trading terminal, monitor Uniswap v4 delta-neutral hedging, or audit every 3-hop Reactive transaction hash.
+              Jump directly into the trading terminal, monitor Uniswap v4 delta neutral hedging, or audit every 3 hop Reactive transaction hash.
             </p>
           </div>
 
@@ -471,20 +471,20 @@ export function LandingPage() {
               href={appHref('/trade')}
               icon={ChartLineUp}
               title="Pro Trading & Exposure Guard"
-              desc="TradingView candlesticks with resting open-bid overlays, live L2 order book, Nansen Smart Money flow signals, pre-trade accept/trim/reject verdicts, and Base cap controls."
+              desc="TradingView candlesticks with resting open bid overlays, live L2 order book, Nansen Smart Money flow signals, pretrade accept/trim/reject verdicts, and Base cap controls."
               cta="Open Trading Terminal"
             />
             <ModuleCard
               href={appHref('/delta')}
               icon={Waves}
-              title="Delta-Neutral Reactive Vault"
-              desc="Autonomous LP gamma protection across Reactive Network. Watches pool swaps and triggers cross-chain hedge rebalances via DeltaNeutralVault & UniswapDeltaReactive."
+              title="Delta Neutral Reactive Vault"
+              desc="Autonomous LP gamma protection across Reactive Network. Watches pool swaps and triggers cross chain hedge rebalances via DeltaNeutralVault & UniswapDeltaReactive."
               cta="Open Delta Neutral"
             />
             <ModuleCard
               href={appHref('/loop')}
               icon={GitBranch}
-              title="3-Hop Cryptographic Proofs"
+              title="3 Hop Cryptographic Proofs"
               desc="Audit every Base Origin → Reactive Lasna → Unichain Callback transaction pair, interactive latency histogram (~2 s median), and verified testnet contract addresses."
               cta="Inspect Proof Explorer"
             />
@@ -493,7 +493,7 @@ export function LandingPage() {
       </section>
 
       {/* =====================================================================
-          SECTION 4: Live On-Chain Markets Telemetry Strip
+          SECTION 4: Live Onchain Markets Telemetry Strip
           ===================================================================== */}
       <section id="markets-live" className="border-b border-line bg-void/30 py-20 lg:py-24">
         <div className="mx-auto flex w-full max-w-[1380px] flex-col gap-8 px-4 sm:px-6 lg:px-8">
@@ -541,7 +541,7 @@ export function LandingPage() {
 
                   <div className="flex items-baseline justify-between border-y border-line py-3">
                     <span className="num text-[22px] font-bold text-fg">
-                      {tk?.lastPrice ? `$${fmtPrice(tk.lastPrice)}` : '—'}
+                      {tk?.lastPrice ? `$${fmtPrice(tk.lastPrice)}` : '…'}
                     </span>
                     {tk ? (
                       <span
@@ -558,7 +558,7 @@ export function LandingPage() {
 
                   <div className="grid grid-cols-2 gap-3 text-[12px]">
                     <div>
-                      <span className="block text-[10px] font-bold tracking-wider text-fg-3 uppercase">On-Chain Cap</span>
+                      <span className="block text-[10px] font-bold tracking-wider text-fg-3 uppercase">Onchain Cap</span>
                       <span className="num mt-0.5 block text-[14px] font-bold text-ask-fg">
                         {capNum !== null ? (oc.limitStatus === 'unset' ? 'Unset' : `${capNum} qty`) : '…'}
                       </span>
@@ -586,7 +586,7 @@ export function LandingPage() {
             <div className="relative z-10 flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
               <div className="max-w-[58ch]">
                 <h2 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-[#F7F4EE] sm:text-[38px]">
-                  Step into the live cross-chain terminal.
+                  Step into the live cross chain terminal.
                 </h2>
                 <p className="mt-3 text-[15px] leading-relaxed text-[#F7F4EE]/80">
                   Publish a shared cap on Base Sepolia, simulate Market Maker / TWAP / Agentic bids on Unichain, and watch Reactive Network enforce your risk ceiling in ~2 seconds.
@@ -665,7 +665,7 @@ function ChainCard({
             <ArrowUpRight size={12} aria-hidden />
           </a>
         ) : (
-          <span className="font-mono text-fg-3">{address ? short(address) : '—'}</span>
+          <span className="font-mono text-fg-3">{address ? short(address) : 'Not deployed'}</span>
         )}
       </div>
     </article>

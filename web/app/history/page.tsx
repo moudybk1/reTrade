@@ -39,7 +39,7 @@ export default function HistoryPage() {
           </ButtonLink>
           <div>
             <h1 className="text-[20px] font-bold tracking-[-0.02em] text-fg">{market.symbol} Guard Decision Ledger</h1>
-            <p className="text-[12.5px] text-fg-3">Inspect exact on-chain cap, filled, and open math recorded at every block.</p>
+            <p className="text-[12.5px] text-fg-3">Inspect exact onchain cap, filled, and open math recorded at every block.</p>
           </div>
         </div>
       </div>
@@ -87,7 +87,7 @@ export default function HistoryPage() {
       <div className="grid items-start gap-5 lg:grid-cols-12">
         <Panel
           title={`${market.symbol} Guard Events`}
-          subtitle="Click any row to inspect block-level exposure math"
+          subtitle="Click any row to inspect block level exposure math"
           aside={events.data ? `${events.data.items.length}${events.data.nextCursor ? '+' : ''}` : null}
           className="lg:col-span-8"
         >
@@ -176,7 +176,7 @@ export default function HistoryPage() {
                 <p className="text-fg-2">Select any decision row to inspect the exact cap, filled, open, and room math recorded at that block.</p>
                 <dl className="flex flex-col gap-2.5 border-t border-line pt-3.5">
                   <LegendRow type="reserved" text="Fit within shared room; placed in full." />
-                  <LegendRow type="trimmed" text="Exceeded room; auto-trimmed to fit cap." />
+                  <LegendRow type="trimmed" text="Exceeded room; auto trimmed to fit cap." />
                   <LegendRow type="rejected" text="0 room left or paused; blocked safely." />
                   <LegendRow type="released" text="Open bid cancelled by operator, venue, or cap drop." />
                   <LegendRow type="fill" text="Reactive settled a DemoVenue fill." />

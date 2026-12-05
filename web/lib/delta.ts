@@ -1,7 +1,7 @@
 /**
- * Concentrated-liquidity Uniswap v4 Delta-Neutral math.
+ * Concentrated-liquidity Uniswap v4 Delta Neutral math.
  * Computes exact base-asset inventory (spot delta), quote USDC inventory,
- * offsetting perpetual short hedge size, impermanent loss vs delta-neutral PnL,
+ * offsetting perpetual short hedge size, impermanent loss vs delta neutral PnL,
  * and "Every Second Counts" unhedged drift across latency tiers.
  */
 
@@ -69,7 +69,7 @@ export type DeltaSnapshot = {
   driftNotionalUsd: number;
   /** Estimated gross LP fee APR % (scaled by concentration multiplier) */
   lpFeeAprPct: number;
-  /** Combined net Delta-Neutral APY % */
+  /** Combined net Delta Neutral APY % */
   netApyPct: number;
   inRange: boolean;
 };

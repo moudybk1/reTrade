@@ -49,7 +49,7 @@ const UNISWAP_CONTRACTS = [
     badge: '200ms Swap Origin',
     chainId: BASE,
     address: UNISWAP_V4.basePoolManager,
-    role: 'Canonical Uniswap v4 PoolManager on Base Sepolia for sub-second delta rebalance signals.',
+    role: 'Canonical Uniswap v4 PoolManager on Base Sepolia for subsecond delta rebalance signals.',
   },
 ] as const;
 
@@ -57,7 +57,7 @@ const PATH_INFO: Record<'limit' | 'fill' | 'cancel', { title: string; route: str
   limit: {
     title: 'Cap Sync Path',
     route: 'Base (200ms) → Lasna → Uni (1s)',
-    desc: 'Applies new cap & auto-cancels excess open bids',
+    desc: 'Applies new cap & auto cancels excess open bids',
     tone: 'accent',
   },
   fill: {
@@ -135,13 +135,13 @@ export default function LoopPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-accent uppercase">
             <GitBranch size={13} aria-hidden />
-            Every Second Counts · Cryptographic Cross-Chain Audit
+            Every Second Counts · Cryptographic Cross Chain Audit
           </span>
           <h1 className="mt-1.5 text-[24px] font-bold tracking-[-0.025em] text-fg sm:text-[26px]">
-            Reactive 3-Hop Proof &amp; Latency Explorer
+            Reactive 3 Hop Proof &amp; Latency Explorer
           </h1>
           <p className="mt-1 max-w-[68ch] text-[13px] text-fg-2">
-            Zero centralized keepers or off-chain servers in the enforcement path. Every cap update, fill, venue cancel,
+            Zero centralized keepers or offchain servers in the enforcement path. Every cap update, fill, venue cancel,
             and Uniswap v4 delta rebalance settles autonomously through Reactive Lasna in ~2 s.
           </p>
         </div>
@@ -158,15 +158,15 @@ export default function LoopPage() {
         </div>
       </div>
 
-      {/* 1. Flat 3-Chain Architecture Pipeline Visualizer */}
+      {/* 1. Flat 3 Chain Architecture Pipeline Visualizer */}
       <section className="panel">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div className="flex items-center gap-2">
             <Broadcast size={15} className="text-accent" aria-hidden />
-            <h2 className="text-[14px] font-bold text-fg">Autonomous 3-Chain Enforcement Topology</h2>
+            <h2 className="text-[14px] font-bold text-fg">Autonomous 3 Chain Enforcement Topology</h2>
           </div>
 
-          <div role="tablist" aria-label="Highlight cross-chain path" className="flex flex-wrap items-center gap-1 rounded-lg bg-raised/70 p-1">
+          <div role="tablist" aria-label="Highlight cross chain path" className="flex flex-wrap items-center gap-1 rounded-lg bg-raised/70 p-1">
             {KINDS.map((k) => {
               const on = kind === k;
               return (
@@ -236,7 +236,7 @@ export default function LoopPage() {
             <p className="mt-1 text-[12px] leading-relaxed text-fg-3">
               <code className="font-mono text-fg-2">ExposureGuard</code> enforces{' '}
               <code className="font-mono text-fg-2">filled + open ≤ cap</code> while{' '}
-              <code className="font-mono text-fg-2">DeltaNeutralVault</code> re-centers LP hedge delta to 0.
+              <code className="font-mono text-fg-2">DeltaNeutralVault</code> recenters LP hedge delta to 0.
             </p>
           </div>
         </div>
@@ -367,12 +367,12 @@ export default function LoopPage() {
         })}
       </section>
 
-      {/* 4. On-Chain Latency Histogram */}
+      {/* 4. Onchain Latency Histogram */}
       <LatencyBarChart loops={effectiveLoops} />
 
-      {/* 5. Filter Toolbar + 3-Hop Proof Ledger */}
+      {/* 5. Filter Toolbar + 3 Hop Proof Ledger */}
       <Panel
-        title="3-Hop Cross-Chain Proof Ledger"
+        title="3 Hop Cross Chain Proof Ledger"
         subtitle={
           loopsSnap
             ? 'Verified Base Sepolia → Reactive Lasna → Unichain Sepolia transactions (LOOP.md)'
@@ -415,7 +415,7 @@ export default function LoopPage() {
           </div>
         ) : effectiveLoops.length === 0 ? (
           <Empty
-            title="No matching cross-chain loops"
+            title="No matching cross chain loops"
             action={
               <ButtonLink href="/limit" variant="ghost" size="xs">
                 Publish Cap on Base
@@ -424,7 +424,7 @@ export default function LoopPage() {
           >
             {kind || onlySelected
               ? `No ${kind ? `${kind} ` : ''}loops recorded${onlySelected ? ` for ${market.symbol}` : ''} yet.`
-              : 'Publish a cap or fill an order to record a 3-hop proof.'}
+              : 'Publish a cap or fill an order to record a 3 hop proof.'}
           </Empty>
         ) : (
           <div className="scroll">
@@ -444,7 +444,7 @@ export default function LoopPage() {
                 {effectiveLoops.map((l) => (
                   <tr key={l.id} className="transition-colors hover:bg-raised/50">
                     <td className="num px-4 py-3 text-fg-3 sm:px-5">{clock(l.origin.timestamp)}</td>
-                    <td className="px-4 py-3 text-[12px] font-bold text-fg">{l.market ?? '—'}</td>
+                    <td className="px-4 py-3 text-[12px] font-bold text-fg">{l.market ?? 'n/a'}</td>
                     <td className="px-4 py-3">
                       <Tag tone={l.kind === 'limit' ? 'accent' : l.kind === 'fill' ? 'bid' : 'neutral'}>{l.kind}</Tag>
                     </td>
@@ -480,10 +480,10 @@ export default function LoopPage() {
         )}
       </Panel>
 
-      {/* 6. Verified On-Chain Contracts (Core Guard + Official Uniswap v4 PoolManagers) */}
+      {/* 6. Verified Onchain Contracts (Core Guard + Official Uniswap v4 PoolManagers) */}
       <section id="contracts" className="scroll-mt-32 flex flex-col gap-3">
         <div>
-          <h2 className="text-[16px] font-bold text-fg">Verified On-Chain Contracts &amp; Uniswap v4 Endpoints</h2>
+          <h2 className="text-[16px] font-bold text-fg">Verified Onchain Contracts &amp; Uniswap v4 Endpoints</h2>
           <p className="text-[12.5px] text-fg-3">
             Live deployed contracts across Base Sepolia, Reactive Lasna, and Unichain Sepolia plus official Uniswap v4 PoolManager integrations.
           </p>

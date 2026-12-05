@@ -191,7 +191,7 @@ function PrimaryNav() {
 }
 
 /**
- * Sticky Market Instrument & Live On-Chain Guard Ribbon:
+ * Sticky Market Instrument & Live Onchain Guard Ribbon:
  * Reads directly from Base Sepolia + Unichain Sepolia RPC (instant truth) + Hyperliquid Mark Feed.
  */
 function MarketInstrumentBar() {
@@ -236,7 +236,7 @@ function MarketInstrumentBar() {
           {/* Live Mark Price + Delta */}
           <div className="flex items-center gap-2.5">
             <span className="num text-[17px] font-bold tracking-[-0.02em] text-fg">
-              {lastPrice > 0 ? `$${fmtMark(lastPrice)}` : '—'}
+              {lastPrice > 0 ? `$${fmtMark(lastPrice)}` : '…'}
             </span>
             {ticker.data ? (
               <span
@@ -253,7 +253,7 @@ function MarketInstrumentBar() {
 
           <span className="hidden h-6 w-px bg-line md:block" aria-hidden />
 
-          {/* Live On-Chain Exposure Telemetry */}
+          {/* Live Onchain Exposure Telemetry */}
           <div className="hidden flex-wrap items-center gap-x-5 gap-y-1 sm:flex">
             <TickerStat
               label="Max Cap"
@@ -352,8 +352,8 @@ function NetworkPill() {
       href="/loop"
       title={
         indexerOnline
-          ? `3-Chain Reactive Mesh · Indexer lag ${data.lagSec}s`
-          : 'Direct RPC mode active · Click to inspect cross-chain contracts'
+          ? `3 Chain Reactive Mesh · Indexer lag ${data.lagSec}s`
+          : 'Direct RPC mode active · Click to inspect cross chain contracts'
       }
       className="hidden h-8 items-center gap-2 px-1.5 text-[11.5px] font-bold whitespace-nowrap text-fg-2 transition-colors hover:text-fg sm:inline-flex"
       role="status"
@@ -538,7 +538,7 @@ function Footer({ fullBleed }: { fullBleed: boolean }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-display text-[13px] font-bold text-fg">reTrade</span>
           <span aria-hidden>·</span>
-          <span>Dua arus, satu batas · Cross-Chain Exposure Guard</span>
+          <span>Dua arus, satu batas · Cross Chain Exposure Guard</span>
           <span className="hidden rounded border border-line bg-void px-1.5 py-0.5 text-[10px] font-bold text-fg-3 sm:inline">
             Testnet Pilot · Unaudited
           </span>
@@ -548,7 +548,7 @@ function Footer({ fullBleed }: { fullBleed: boolean }) {
             Delta Neutral
           </Link>
           <Link href={appHref('/loop')} className="transition-colors hover:text-fg">
-            3-Hop Proofs
+            3 Hop Proofs
           </Link>
           <Link href={appHref('/loop#contracts')} className="transition-colors hover:text-fg">
             Contracts

@@ -176,7 +176,7 @@ export default function LimitPage() {
             Terminal
           </ButtonLink>
           <div>
-            <h1 className="text-[20px] font-bold tracking-[-0.02em] text-fg">Cross-Chain Cap Governance</h1>
+            <h1 className="text-[20px] font-bold tracking-[-0.02em] text-fg">Cross Chain Cap Governance</h1>
             <p className="text-[12.5px] text-fg-3">Set shared strategy limits on Base Sepolia; Reactive enforces them on Unichain.</p>
           </div>
         </div>
@@ -269,7 +269,7 @@ export default function LimitPage() {
                             onClick={() => setInput((filled + open / 2n).toString())}
                           >
                             <Lightning size={11} weight="fill" aria-hidden />
-                            Test Auto-Cancel
+                            Test Auto Cancel
                           </Button>
                         ) : null}
                         {limit >= 20n ? (
@@ -325,7 +325,7 @@ export default function LimitPage() {
         </div>
 
         <Panel
-          title="Cross-Chain Propagation"
+          title="Cross Chain Propagation"
           subtitle="Base → Lasna → Unichain"
           className="lg:col-span-5"
           bodyClassName="flex flex-col gap-4 p-5"
@@ -362,7 +362,7 @@ export default function LimitPage() {
           </Empty>
         ) : !history.data || history.data.items.length === 0 ? (
           <Empty title={`No cap updates published for ${market.symbol} yet`}>
-            Publish a cap above on Base Sepolia to create your first cross-chain enforcement record.
+            Publish a cap above on Base Sepolia to create your first cross chain enforcement record.
           </Empty>
         ) : (
           <div className="scroll">
@@ -388,7 +388,7 @@ export default function LimitPage() {
                       <Tag tone={r.status === 'applied' ? 'bid' : r.status === 'pending' ? 'warn' : 'neutral'}>{r.status}</Tag>
                     </td>
                     <td className="num px-4 py-2.5 text-right text-bid-fg">
-                      {r.latencySec !== null ? `${r.latencySec} s` : <span className="text-fg-3">—</span>}
+                      {r.latencySec !== null ? `${r.latencySec} s` : <span className="text-fg-3">pending</span>}
                     </td>
                     <td className="px-4 py-2.5">
                       <TxLink chainId={BASE} hash={r.originTx} />

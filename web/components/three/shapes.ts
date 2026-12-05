@@ -4,7 +4,7 @@
  * between any two of them by interpolating per-particle positions.
  *
  * `pulse` is a per-particle phase in [0, 1) used by the shader to send
- * bright "packets" travelling along rings and arcs (the cross-chain relay).
+ * bright "packets" travelling along rings and arcs (the cross chain relay).
  * A negative pulse means the particle never lights up.
  */
 
