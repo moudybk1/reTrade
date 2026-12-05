@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="reTrade">
-  <rect x="2" y="2" width="116" height="116" rx="26" fill="#F6F3EC" stroke="#20394B" stroke-opacity="0.14" stroke-width="4" />
-  <g transform="translate(14 14) scale(0.92)">
-    <path fill="#20394B" d="M5 49V43C5 22 21 9 41 9H59V2L78 17L59 32V25H42C30 25 21 33 21 44V49Z" />
-    <path fill="#007C76" transform="rotate(180 50 50)" d="M5 49V43C5 22 21 9 41 9H59V2L78 17L59 32V25H42C30 25 21 33 21 44V49Z" />
-    <path fill="#D9683B" d="M32 43h42l-8 14H24Z" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="reTrade">
+  <!-- Estuary symbol, no background. On dark tabs the navy arm would vanish, so it turns cream there. -->
+  <style>@media (prefers-color-scheme: dark) { .ink { fill: #F6F3EC; } }</style>
+  <path class="ink" fill="#20394B" d="M5 49V43C5 22 21 9 41 9H59V2L78 17L59 32V25H42C30 25 21 33 21 44V49Z" />
+  <path fill="#007C76" transform="rotate(180 50 50)" d="M5 49V43C5 22 21 9 41 9H59V2L78 17L59 32V25H42C30 25 21 33 21 44V49Z" />
+  <path fill="#D9683B" d="M32 43h42l-8 14H24Z" />
 </svg>
