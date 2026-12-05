@@ -45,7 +45,7 @@ flowchart LR
 2. **Place Bot Order (Unichain Sepolia).** Any strategy calls `ExposureGuard.placeBid()`. The guard calculates `room = limit - filled - open`, automatically trims the order if it exceeds remaining room, reserves capacity, and forwards the order to `DemoVenue` in the same transaction. Zero room emits `Rejected` instead of reverting.
 3. **Venue Fills & Cancels.** `DemoVenue` knows nothing about `ExposureGuard` — it simply emits `OrderFilled` and `OrderCancelled`. Reactive Network converts those logs into `onFill()` and `onCancel()` callbacks back to `ExposureGuard`.
 4. **Automatic Cap Lowering.** Inside `onLimitSet()`, if the new cap is below current exposure, `ExposureGuard` immediately cancels the newest open bids until `filled + open <= limit` — with zero reliance on any runner, indexer, or frontend.
-5. **Uniswap v4 delta-neutral extension (code + tests only, not deployed).** `UniswapDeltaReactive` subscribes to Uniswap v4 `PoolManager.Swap` events (Unichain Sepolia `0x00b036b58a818b1bc34d502d3fe730db729e62ac`); when a swap moves the LP tick beyond `minTickDelta`, it calls `DeltaNeutralVault.onUniswapSwap()`, which recomputes LP delta and records a target `shortHedge`, bounded by `ExposureGuard`'s cap (cap 0 = hedge 0). The vault places no orders. Neither contract is deployed on the testnets yet: deploy them with `npm run deploy -- --with-delta`. Covered by the Foundry tests in `contracts/test/DeltaNeutral.t.sol`.
+5. **Uniswap v4 delta-neutral extension (live on testnet).** `UniswapDeltaReactive` subscribes to Uniswap v4 `PoolManager.Swap` events (Unichain Sepolia `0x00b036b58a818b1bc34d502d3fe730db729e62ac`); when a swap moves the LP tick beyond `minTickDelta`, it calls `DeltaNeutralVault.onUniswapSwap()`, which recomputes the LP's base inventory exactly from the pool's `sqrtPriceX96` (concentrated-liquidity math) and, once net delta drifts past the band, resizes the target perp `shortHedge` to that inventory, so net delta returns to 0 (price down: the short grows; price up: it is bought back). The hedge is a short, so it reduces long exposure and is not limited by `ExposureGuard`'s long cap. The vault records the target short and each hedge trade (`DeltaRebalanced`); it places no orders itself. On testnet it watches a demo ETH/USDC v4 pool on the canonical PoolManager, created by `DemoPoolSwapper` without liquidity: its price moves only on `npm run delta:move`, through a real `PoolManager.Swap`, so Reactive is billed per move (~0.015 lREACT) instead of per market swap (a live pool with ~180 swaps/hour would burn ~1 lREACT/hour). Measured live: Swap on Unichain → Lasna → vault callback in 3.9 s and 4.5 s. Covered by the Foundry tests in `contracts/test/DeltaNeutral.t.sol` and, against the real PoolManager on a fork, `contracts/test/DemoPoolSwapper.fork.t.sol`.
 
 Until a fill callback settles, filled size remains reserved as `open`, so any network delay can only make enforcement stricter, never looser.
 
@@ -59,7 +59,7 @@ Until a fill callback settles, filled size remains reserved as `open`, so any ne
 
 - The trading venue never calls the risk guard directly; Reactive watches its events autonomously with no centralized keeper.
 - Risk limits are governed on **Base Sepolia (200ms blocks)** and enforced on **Unichain Sepolia (1s blocks)**.
-- The shared exposure cap stays enforced even if the frontend, indexer, and strategy runners are completely offline. (The delta-neutral contracts would follow the same model once deployed; today they are code + tests only.)
+- The shared exposure cap stays enforced even if the frontend, indexer, and strategy runners are completely offline. The delta-neutral hedge follows the same model: the vault reacts to the pool's Swap events with no runner in the path.
 
 ## Live Testnet Contracts
 
@@ -71,8 +71,11 @@ Until a fill callback settles, filled size remains reserved as `open`, so any ne
 | `DemoVenue` | Unichain Sepolia (`1301`) | [`0x0a36356d793cb77647890ab43e94e19d49f85c77`](https://sepolia.uniscan.xyz/address/0x0a36356d793cb77647890ab43e94e19d49f85c77) |
 | `Uniswap v4 PoolManager` | Unichain Sepolia (`1301`) | [`0x00b036b58a818b1bc34d502d3fe730db729e62ac`](https://sepolia.uniscan.xyz/address/0x00b036b58a818b1bc34d502d3fe730db729e62ac) |
 | `Uniswap v4 PoolManager` | Base Sepolia (`84532`) | [`0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408`](https://sepolia.basescan.org/address/0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408) |
+| `DeltaNeutralVault` | Unichain Sepolia (`1301`) | [`0x3d19c9cba454fc91a087c176ad3e31536f0be0e4`](https://sepolia.uniscan.xyz/address/0x3d19c9cba454fc91a087c176ad3e31536f0be0e4) |
+| `UniswapDeltaReactive` | Reactive Lasna (`5318007`) | [`0x0a36356d793cb77647890ab43e94e19d49f85c77`](https://lasna.reactscan.net/address/0x0a36356d793cb77647890ab43e94e19d49f85c77) |
+| `DemoPoolSwapper` (demo ETH/USDC v4 pool `0xc31287…443c`) | Unichain Sepolia (`1301`) | [`0xd500b663587ad3147f5d89bacdaafa2f22a07856`](https://sepolia.uniscan.xyz/address/0xd500b663587ad3147f5d89bacdaafa2f22a07856) |
 
-Not deployed: **`DeltaNeutralVault.sol`** and **`UniswapDeltaReactive.sol`** in `contracts/src/` are code + Foundry tests only (`npm run deploy -- --with-delta` deploys them).
+The delta pair was added later with `npm run deploy -- --delta-only --demo-pool` (core contracts untouched); the ETH-PERP position is $100k, ±10% around $1,413.85, 1% drift band (`npm run delta:configure`).
 
 Source is verified on Blockscout (Base Sepolia, Unichain Sepolia) and Sourcify (Lasna); re-run with `bash contracts/script/verify.sh` (set `ETHERSCAN_API_KEY` to also verify on Basescan/Uniscan).
 
@@ -95,9 +98,9 @@ Re-measure anytime with `npm run latency -- --path limit|fill|cancel --count 10`
 
 ## Web Terminal Features
 
-- **Landing page (`/`)** and **Unified Pro Trading Terminal (`/trade`)**: Flat Shared Exposure Guard command strip, TradingView candlestick & volume chart and live side-by-side L2 Market Depth (reference data: Hyperliquid mainnet, off-chain) with DemoVenue open-bid (Unichain Sepolia) and simulated LP range overlays, stepped Exposure History chart, 3-mode execution ticket (`Bot Order` · `Delta Hedge` (simulated) · `Risk Cap`), and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History / **Smart Money (Nansen)**.
+- **Landing page (`/`)** and **Unified Pro Trading Terminal (`/trade`)**: Flat Shared Exposure Guard command strip, TradingView candlestick & volume chart and live side-by-side L2 Market Depth (reference data: Hyperliquid mainnet, off-chain) with DemoVenue open-bid (Unichain Sepolia) and simulated LP range overlays, stepped Exposure History chart, 3-mode execution ticket (`Bot Order` (long only) · `Delta Hedge` (simulated perp short) · `Risk Cap`), and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History / **Smart Money (Nansen)**.
 - **Nansen Smart Money Signal Layer (`/api/nansen` + `runner/run.ts`)**: Server-side integration with `POST https://api.nansen.ai/api/v1/smart-money/perp-trades` restricted to `BTC`, `ETH`, and `SOL` with 15-minute disk+memory caching (`.nansen-cache.json`) and 60s refresh cooldown to minimize credit usage. Classifies true directional order flow (`Open/Add Long` + `Reduce/Close Short` = Buying pressure vs `Open/Add Short` + `Reduce/Close Long` = Selling pressure) and bridges signals directly to `Agentic AI` bids or `Base Sepolia` Risk Cap tightening.
-- **Uniswap v4 Delta-Neutral Simulator (`/delta`)**: Client-side simulator: concentrated liquidity delta curve across `[Pa, Pb]`, swap shock with an illustrative 3-hop rebalance trace, and unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge). The `DeltaRebalanced` feed (`/api/v1/delta/rebalances`) stays empty until the delta contracts are deployed with `npm run deploy -- --with-delta`.
+- **Uniswap v4 Delta-Neutral Simulator (`/delta`)**: Client-side simulator with the vault's rules: concentrated liquidity delta curve across `[Pa, Pb]`, a perp short opened at LP delta, swap shock with a 3-hop rebalance trace that resizes the short only when drift crosses the band, hedged vs unhedged P&L (the residual is the gamma cost), live vault state on Unichain Sepolia, and unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge). The `DeltaRebalanced` feed (`/api/v1/delta/rebalances`) streams the vault's real hedge trades.
 - **Perpetual Markets Overview (`/markets`)**: Multi-market portfolio across `BTC-PERP`, `ETH-PERP`, and `SOL-PERP` with live mark prices, cap utilization, and 1-click Terminal / Delta / Cap navigation.
 - **Reactive Proof & Latency Explorer (`/loop`)**: Live 3-hop cross-chain transaction ledger (with verified testnet snapshot fallback when offline), interactive Risk Window Leakage benchmark, latency histogram, and verified contract addresses.
 - **Single-VPS Deployment Kit (`deploy/`)**: systemd units (`deploy/systemd/`), `Caddyfile` (auto-HTTPS), and `deploy-vps.sh`. See [Production Deployment](#production-deployment).
@@ -145,6 +148,9 @@ npm run build:web && cd web && npm run start   # starts web terminal on :3000
 | `npm run check:testnet` | Pre-flight check for `.env`, RPC connectivity, and ETH / lREACT balances |
 | `npm run deploy` | Deploys all 4 contracts using deterministic nonce prediction on Lasna |
 | `npm run deploy -- --with-delta` | Also deploys `DeltaNeutralVault` (Unichain) + `UniswapDeltaReactive` (Lasna); optional `UNISWAP_V4_POOL_MANAGER`, `UNISWAP_V4_POOL_ID` |
+| `npm run deploy -- --delta-only [--demo-pool]` | Adds only the delta pair to an existing deployment (core contracts and indexer DB untouched); `--demo-pool` also creates the liquidity-free demo ETH/USDC pool at the live ETH price. `DELTA_VAULT_FUND_ETH`, `DELTA_REACTIVE_FUND_REACT` set the funding |
+| `npm run delta:configure -- --market ETH-PERP --capital 100000 --range 10 --band 1` | Registers the LP position on the vault around the pool's current price and opens the matching short (owner) |
+| `npm run delta:move -- --shock=-3` (or `--price 1450`, `--mark`) | Moves the demo pool with one real v4 Swap and prints the vault's Reactive callback (owner) |
 | `bash contracts/script/verify.sh` | Verifies the deployed sources on Blockscout + Sourcify (and Basescan/Uniscan when `ETHERSCAN_API_KEY` is set) |
 | `npm run demo` | Executes the 9-step acceptance scenario and writes `LOOP.md` |
 | `npm run runner` | Runs Market Maker, TWAP, and Agentic strategies continuously through the guard |
@@ -177,7 +183,7 @@ The script installs dependencies, builds the web app, syncs the systemd units an
 ## Repository Structure
 
 ```text
-contracts/   LimitRegistry, DemoVenue, ExposureGuard, ExposureReactive, DeltaNeutralVault, UniswapDeltaReactive, 25 Foundry tests & scripts
+contracts/   LimitRegistry, DemoVenue, ExposureGuard, ExposureReactive, DeltaNeutralVault, UniswapDeltaReactive, DemoPoolSwapper, 29 Foundry tests (+2 fork) & scripts
 runner/      Guard client, 9-step demo, 3-bot runner, taker, latency benchmark, local relay
 indexer/     3-chain event syncer, SQLite read model, read-only Hono REST API
 web/         Next.js landing page + Pro Trading Terminal (Estuary light/dark theme)
@@ -185,11 +191,13 @@ shared/      Chain definitions, active market registry, and contract ABIs
 docs/        Full English engineering specifications (architecture, PRD, UX, API, DB, security)
 ```
 
-### Smart Contract Test Coverage (`25/25` Passing: 18 Guard + 7 DeltaNeutral)
+### Smart Contract Test Coverage (`29/29` Passing: 18 Guard + 11 DeltaNeutral)
 
 Foundry tests in `contracts/test/Guard.t.sol` verify: fail-closed rejection before cap is set, automatic order trimming, idempotent & out-of-order fills, newest-first cancellation on cap lowering (including O(1) live-list traversal past >60 closed orders), stale nonce rejection, callback sender authentication, venue cancels, operator cancel settling filled orders, multi-market isolation, emergency `pause`/`unpause`, owner `withdraw`, reentrancy protection, 256-run fuzz invariant with in-flight callbacks, reactive payload deduplication, and worst-case `onLimitSet` callback gas (`~370k` vs `1,000,000` gas limit).
 
-`contracts/test/DeltaNeutral.t.sol` (undeployed extension) verifies: initial delta-neutral position, Uniswap v4 swap → Reactive → vault rebalance in both directions, noise ticks and foreign pools filtered in the reactive contract, hedge bounded by the `ExposureGuard` cap, cap 0 means hedge 0 (fail-closed), callback sender authentication, and a 256-run fuzz that net delta converges within the drift band.
+`contracts/test/DemoPoolSwapper.fork.t.sol` (2 tests, run with `UNICHAIN_SEPOLIA_RPC` set; skipped otherwise) checks against the real Uniswap v4 PoolManager on a fork that the demo pool is created, every move emits a real `Swap` exactly at the target price with zero amounts, and that Swap drives `UniswapDeltaReactive` → `DeltaNeutralVault`.
+
+`contracts/test/DeltaNeutral.t.sol` verifies: the position starts fully hedged, LP delta equals the exact concentrated-liquidity inventory x(P), a price drop grows the short and a rise buys it back (Uniswap v4 swap → Reactive → vault), out-of-range moves hedge all or nothing, in-band drift trades nothing, `targetDelta` keeps a residual long without ever flipping the hedge long, re-pointing a market to another pool, noise ticks and foreign pools filtered in the reactive contract, owner-only and input validation, callback sender authentication, and a 256-run fuzz that LP delta matches x(P) and net delta ends at 0 or inside the band.
 
 ## Limitations
 

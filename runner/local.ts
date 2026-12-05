@@ -8,7 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { parseEventLogs } from 'viem';
 import { deploy } from '../contracts/script/deploy.ts';
 import { mockSystemAbi } from '../shared/abi.ts';
-import { CHAINS, DEPLOYMENTS_PATH, LOCAL, publicClient, sleep, walletClient } from '../shared/config.ts';
+import { CHAINS, DEPLOYMENTS_PATH, LOCAL, deployments, publicClient, sleep, walletClient } from '../shared/config.ts';
 import type { ChainKey } from '../shared/config.ts';
 
 if (!LOCAL) throw new Error('Run with LOCAL=1 (npm run local).');
@@ -44,20 +44,25 @@ const lasna = publicClient('lasna');
 const uni = publicClient('unichain');
 const lasnaRelay = walletClient('lasna', 'relay');
 const uniRelay = walletClient('unichain', 'relay');
-const origins: { chain: ChainKey; address: `0x${string}`; deployBlock: number; reactive: `0x${string}` }[] = [
-  { ...d.contracts.registry, reactive: d.contracts.reactive.address },
-  { ...d.contracts.venue, reactive: d.contracts.reactive.address },
-  ...(d.delta ? [{ ...d.delta.vault, reactive: d.delta.reactive.address }] : []),
-];
-const next = origins.map((o) => BigInt(o.deployBlock));
+type Origin = { chain: ChainKey; address: `0x${string}`; deployBlock: number; reactive: `0x${string}` };
+const next = new Map<string, bigint>(); // origin address -> next block to read
 
 for (;;) {
-  for (const [i, origin] of origins.entries()) {
+  // Re-read every cycle so a delta pair added later (`deploy --delta-only`) is relayed too.
+  const cur = deployments();
+  const origins: Origin[] = [
+    { ...cur.contracts.registry, reactive: cur.contracts.reactive.address },
+    { ...cur.contracts.venue, reactive: cur.contracts.reactive.address },
+    // The delta reactive watches PoolManager.Swap (a mock PoolManager on anvil), not the vault.
+    ...(cur.delta ? [{ ...cur.delta.vault, address: cur.delta.poolManager, reactive: cur.delta.reactive.address }] : []),
+  ];
+  for (const origin of origins) {
     const client = publicClient(origin.chain);
     const head = await client.getBlockNumber();
-    if (head < next[i]) continue;
-    const logs = await client.getLogs({ address: origin.address, fromBlock: next[i], toBlock: head });
-    next[i] = head + 1n;
+    const from = next.get(origin.address) ?? BigInt(origin.deployBlock);
+    if (head < from) continue;
+    const logs = await client.getLogs({ address: origin.address, fromBlock: from, toBlock: head });
+    next.set(origin.address, head + 1n);
 
     for (const log of logs) {
       const topic = (n: number) => BigInt(log.topics[n] ?? 0);

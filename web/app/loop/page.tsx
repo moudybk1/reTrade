@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowRight, ArrowUpRight, Broadcast, GitBranch, Lightning, ShieldCheck, Waves } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { LatencyBarChart } from '@/components/charts';
 import { CopyButton, Empty, TxLink, short } from '@/components/guard';
 import { useMarket } from '@/components/market';
@@ -89,13 +89,23 @@ export default function LoopPage() {
   const latency = useApi<Latency>('/stats/latency');
   const now = useNow();
 
-  // Seamless fallback to verified testnet transactions from LOOP.md when local indexer is offline
-  const usingSnapshot = loops.isError || latency.isError;
-  const rawSnapshot = VERIFIED_SNAPSHOT_LOOPS.filter(
-    (l) => (!kind || l.kind === kind) && (!onlySelected || l.market === market.symbol),
+  // Fallback to verified testnet transactions from LOOP.md, per query, only when that query has no data at all
+  // (React Query keeps the last good data after an error; that is still live data, not the snapshot).
+  const loopsSnap = !loops.data && loops.isError;
+  const latencySnap = !latency.data && latency.isError;
+  const usingSnapshot = loopsSnap || latencySnap;
+  // Memoized: useNow() re-renders this page every second, and a new array would rebuild the latency chart.
+  const effectiveLoops = useMemo(
+    () =>
+      loops.data?.items ??
+      (loopsSnap
+        ? VERIFIED_SNAPSHOT_LOOPS.filter(
+            (l) => (!kind || l.kind === kind) && (!onlySelected || l.market === market.symbol),
+          )
+        : []),
+    [loops.data, loopsSnap, kind, onlySelected, market.symbol],
   );
-  const effectiveLoops = loops.data?.items ?? (usingSnapshot ? rawSnapshot : []);
-  const effectiveLatency = latency.data ?? (usingSnapshot ? VERIFIED_SNAPSHOT_LATENCY : undefined);
+  const effectiveLatency = latency.data ?? (latencySnap ? VERIFIED_SNAPSHOT_LATENCY : undefined);
 
   return (
     <div className="flex flex-col gap-5">
@@ -105,8 +115,11 @@ export default function LoopPage() {
           <div className="flex items-center gap-2">
             <span className="size-2 rounded-full bg-accent" aria-hidden />
             <span>
-              <strong className="text-fg">Verified Testnet Snapshot (LOOP.md):</strong> Displaying real Base Sepolia →
-              Reactive Lasna → Unichain Sepolia tx hashes. Run{' '}
+              <strong className="text-fg">Verified Testnet Snapshot (LOOP.md):</strong>{' '}
+              {loopsSnap
+                ? 'Displaying real Base Sepolia → Reactive Lasna → Unichain Sepolia tx hashes.'
+                : 'Path latency stats are from the snapshot; the ledger below is live.'}{' '}
+              Run{' '}
               <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-fg">npm run indexer</code> for
               live streaming.
             </span>
@@ -361,7 +374,7 @@ export default function LoopPage() {
       <Panel
         title="3-Hop Cross-Chain Proof Ledger"
         subtitle={
-          usingSnapshot
+          loopsSnap
             ? 'Verified Base Sepolia → Reactive Lasna → Unichain Sepolia transactions (LOOP.md)'
             : 'Live Origin Tx → Reactive Lasna Relay → Unichain Callback'
         }
@@ -394,7 +407,7 @@ export default function LoopPage() {
           </div>
         }
       >
-        {loops.isLoading && !usingSnapshot ? (
+        {loops.isLoading && !loopsSnap ? (
           <div className="flex flex-col gap-2 p-5">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-9" />

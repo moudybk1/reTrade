@@ -56,13 +56,22 @@ export const reactiveAbi = parseAbi([
 ]);
 
 export const deltaVaultAbi = parseAbi([
-  'function configurePool(bytes32 market, bytes32 poolId, uint256 liquidityUnits, int24 lowerTick, int24 upperTick, int24 initialTick, uint16 driftThresholdBps)',
-  'function manualRebalance(bytes32 market, int24 currentTick)',
+  'function configurePool(bytes32 market, bytes32 poolId, uint256 liquidityUnits, uint160 sqrtPriceLowerX96, uint160 sqrtPriceUpperX96, uint160 sqrtPriceX96, int24 tick, uint16 driftThresholdBps)',
+  'function manualRebalance(bytes32 market, int24 tick, uint160 sqrtPriceX96)',
   'function setTargetDelta(bytes32 market, int256 targetDelta)',
   'function netDeltaOf(bytes32 market) view returns (int256 netDelta, uint256 driftBps, bool needsRebalance)',
-  'function computeSpotDelta(uint256 liquidityUnits, int24 lowerTick, int24 upperTick, int24 currentTick) view returns (uint256)',
-  'event PoolConfigured(bytes32 indexed market, bytes32 indexed poolId, uint256 liquidityUnits, int24 lowerTick, int24 upperTick, uint256 initialSpotDelta, uint256 initialHedge)',
+  'function computeSpotDelta(uint256 liquidityUnits, uint160 sqrtPriceLowerX96, uint160 sqrtPriceUpperX96, uint160 sqrtPriceX96) view returns (uint256)',
+  'event PoolConfigured(bytes32 indexed market, bytes32 indexed poolId, uint256 liquidityUnits, uint160 sqrtPriceLowerX96, uint160 sqrtPriceUpperX96, uint256 initialSpotDelta, uint256 initialHedge)',
   'event DeltaRebalanced(bytes32 indexed market, bytes32 indexed poolId, int24 tick, uint256 spotDelta, uint256 prevHedge, uint256 newHedge, uint256 originTimestamp, uint256 timestamp)',
+  'event SwapObservedWithinBand(bytes32 indexed market, bytes32 indexed poolId, int24 tick, int256 netDelta, uint256 driftBps, uint256 timestamp)',
+]);
+
+/** Demo-only liquidity-free v4 pool whose price the owner moves (contracts/src/DemoPoolSwapper.sol). */
+export const demoPoolAbi = parseAbi([
+  'function moveTo(uint160 sqrtPriceX96)',
+  'function currentSqrtPriceX96() view returns (uint160)',
+  'function poolId() view returns (bytes32)',
+  'event Moved(uint160 fromSqrtPriceX96, uint160 toSqrtPriceX96)',
 ]);
 
 export const uniswapDeltaReactiveAbi = parseAbi([

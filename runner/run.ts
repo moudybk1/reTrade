@@ -126,11 +126,16 @@ async function agentic(tick: number) {
 }
 
 for (let tick = 0; ; tick++) {
-  await refreshLiveMid();
-  await marketMaker();
-  await twap();
-  await agentic(tick);
-  const e = await exposure();
-  console.log(`         mid $${Math.round(mid)}  limit ${e.limit}  filled ${e.filled}  open ${e.open}  remaining ${e.remaining}\n`);
+  // One failed RPC call or tx must not stop all three bots: log it and retry next tick.
+  try {
+    await refreshLiveMid();
+    await marketMaker();
+    await twap();
+    await agentic(tick);
+    const e = await exposure();
+    console.log(`         mid $${Math.round(mid)}  limit ${e.limit}  filled ${e.filled}  open ${e.open}  remaining ${e.remaining}\n`);
+  } catch (e) {
+    console.error('tick failed, retrying:', e instanceof Error ? e.message.split('\n')[0] : e);
+  }
   await sleep(TICK_MS);
 }

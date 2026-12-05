@@ -4,7 +4,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Broadcast,
-  CheckCircle,
   Lightning,
   Scales,
   ShieldCheck,
@@ -13,27 +12,16 @@ import {
 } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
-import { useAccount, useConnect, useReadContract, useSwitchChain, useWriteContract } from 'wagmi';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { formatUnits } from 'viem';
+import { useReadContract } from 'wagmi';
 import { DeltaProfileChart } from '@/components/charts';
 import { CopyButton, Num, TxLink, short, useToast } from '@/components/guard';
 import { AssetBadge, useMarket } from '@/components/market';
-import { Button, Tag, cx } from '@/components/ui';
+import { Tag, Button, cx } from '@/components/ui';
 import { clock, useApi } from '@/lib/api';
 import type { DeltaRebalanceRow, Page } from '@/lib/api';
-import {
-  ADDRESS,
-  BASE,
-  MARKETS,
-  OPERATOR,
-  STRATEGY_ID,
-  TRADER,
-  UNICHAIN,
-  UNISWAP_V4,
-  deltaVaultAbi,
-  explorer,
-  guardAbi,
-} from '@/lib/config';
+import { ADDRESS, BASE, MARKETS, UNICHAIN, UNISWAP_V4, deltaVaultAbi, explorer } from '@/lib/config';
 import { buildDeltaCurve, estimateLatencyDriftUsd } from '@/lib/delta';
 import { LATENCY_BENCHMARKS } from '@/lib/verified-loops';
 
@@ -56,14 +44,26 @@ function fmtQty(n: number): string {
   return n.toFixed(4);
 }
 
-type SimStep = 'idle' | 'swap' | 'reactive' | 'rebalanced';
+/** Signed USD, e.g. +$1,234 / −$56. */
+function fmtPnl(n: number): string {
+  return `${n >= 0 ? '+' : '−'}$${fmtUsd(Math.abs(n))}`;
+}
+
+/** Vault amounts are base-token units with 18 decimals. */
+const fromWad = (v: bigint) => Number(formatUnits(v, 18));
+
+// 'settled': the vault reacted to the swap, either by resizing the short or by leaving it (drift inside the band).
+type SimStep = 'idle' | 'swap' | 'reactive' | 'settled';
 type SimLedgerEntry = {
   id: string;
   ts: number;
   market: string;
+  base: string;
   origin: string;
   shockPct: number;
   spotDelta: string;
+  /** Hedge trade: > 0 sold more perp, < 0 bought back, 0 = within band */
+  trade: number;
   newHedge: string;
   latencyMs: number;
 };
@@ -71,10 +71,6 @@ type SimLedgerEntry = {
 export default function DeltaNeutralPage() {
   const toast = useToast();
   const { market, setMarket } = useMarket();
-  const { address, chainId, isConnected } = useAccount();
-  const { connect, connectors } = useConnect();
-  const { switchChain } = useSwitchChain();
-  const hedgeWrite = useWriteContract();
 
   const [originPool, setOriginPool] = useState<'unichain' | 'base'>('unichain');
   const [capitalUsd, setCapitalUsd] = useState<number>(100_000);
@@ -82,11 +78,12 @@ export default function DeltaNeutralPage() {
   const [shockPct, setShockPct] = useState<number>(-4);
   const [feeTierBps, setFeeTierBps] = useState<number>(30);
   const [driftBandPct, setDriftBandPct] = useState<number>(1.0);
-  const [simStep, setSimStep] = useState<SimStep>('rebalanced');
-  const [rebalanceCount, setRebalanceCount] = useState<number>(3);
-  const [lastSimMs, setLastSimMs] = useState<number>(1940);
+  const [simStep, setSimStep] = useState<SimStep>('idle');
+  const [rebalanceCount, setRebalanceCount] = useState<number>(0);
+  const [lastSimMs, setLastSimMs] = useState<number | null>(null);
   const [simHistory, setSimHistory] = useState<SimLedgerEntry[]>([]);
-  const [mounted, setMounted] = useState(false);
+  const [simRunning, setSimRunning] = useState(false);
+  const simTimers = useRef<number[]>([]);
 
   // Live on-chain DeltaNeutralVault rebalances from the local indexer
   const onChainRebalances = useApi<Page<DeltaRebalanceRow>>(
@@ -94,7 +91,8 @@ export default function DeltaNeutralPage() {
     5000,
   );
 
-  useEffect(() => setMounted(true), []);
+  // A simulated run must not land (state + toast) after the page is gone.
+  useEffect(() => () => simTimers.current.forEach(clearTimeout), []);
 
   // Live mark price from Hyperliquid candle route
   const ticker = useQuery<{ lastPrice: number; changePct: number }>({
@@ -107,29 +105,27 @@ export default function DeltaNeutralPage() {
     },
   });
 
-  // Live on-chain ExposureGuard book on Unichain Sepolia
-  const book = useReadContract({
-    address: ADDRESS.guard,
-    abi: guardAbi,
-    functionName: 'books',
+  // Live on-chain DeltaNeutralVault position (only when deployed via `npm run deploy -- --with-delta`)
+  const vaultPosition = useReadContract({
+    address: ADDRESS.deltaVault || undefined,
+    abi: deltaVaultAbi,
+    functionName: 'positionOf',
     args: [market.id],
     chainId: UNICHAIN,
-    query: { refetchInterval: 3000 },
+    query: { enabled: Boolean(ADDRESS.deltaVault), refetchInterval: 3000 },
   });
-
-  // Live on-chain DeltaNeutralVault read (auto-activates when deployed via `deploy --with-delta`)
-  const vaultDelta = useReadContract({
-    address: ADDRESS.deltaVault || ADDRESS.guard,
+  const vaultNet = useReadContract({
+    address: ADDRESS.deltaVault || undefined,
     abi: deltaVaultAbi,
     functionName: 'netDeltaOf',
     args: [market.id],
     chainId: UNICHAIN,
     query: { enabled: Boolean(ADDRESS.deltaVault), refetchInterval: 3000 },
   });
+  const vault = vaultPosition.data?.active ? vaultPosition.data : null;
 
-  const liveMark = ticker.data?.lastPrice ?? Number(market.defaultPrice);
-  const [guardCap, , guardFilled, guardOpen] = book.data ?? [0n, 0n, 0n, 0n];
-  const guardRoom = guardCap > guardFilled + guardOpen ? guardCap - guardFilled - guardOpen : 0n;
+  // `||`: the candles route reports lastPrice 0 when the upstream feed is empty.
+  const liveMark = ticker.data?.lastPrice || Number(market.defaultPrice);
 
   const { snap, pts } = useMemo(
     () =>
@@ -140,37 +136,51 @@ export default function DeltaNeutralPage() {
         shockPct,
         feeTierBps,
         fundingAprPct: 8.4,
+        driftBandPct,
       }),
-    [liveMark, capitalUsd, rangePct, shockPct, feeTierBps],
+    [liveMark, capitalUsd, rangePct, shockPct, feeTierBps, driftBandPct],
   );
 
-  const isRebalanced = simStep === 'rebalanced' || shockPct === 0;
-  const activeHedgeQty = isRebalanced ? snap.targetShortHedgeQty : snap.entrySpotQty;
+  // Before the vault reacts, the short is still the one opened at entry.
+  const settled = simStep === 'settled' || shockPct === 0;
+  const activeHedgeQty = settled ? snap.hedgeAfterQty : snap.entryHedgeQty;
   const liveNetDelta = snap.currentSpotQty - activeHedgeQty;
-  const activeDriftPct =
-    snap.entrySpotQty > 0 ? (Math.abs(snap.deltaDriftQty) / snap.entrySpotQty) * 100 : 0;
-
-  // Map contract size for on-chain ExposureGuard execution (whole contracts >= 1)
-  const guardContractsNeeded = Math.max(1, Math.round(Math.abs(snap.deltaDriftQty) || snap.targetShortHedgeQty));
-  const fitsGuardCap = guardCap === 0n || BigInt(guardContractsNeeded) <= guardRoom;
+  const liveNetBps = snap.maxBaseQty > 0 ? (Math.abs(liveNetDelta) / snap.maxBaseQty) * 10_000 : 0;
+  const bandBps = driftBandPct * 100;
+  const netState: { tone: 'bid' | 'neutral' | 'warn'; label: string } =
+    liveNetBps < 0.5
+      ? { tone: 'bid', label: 'Neutral' }
+      : liveNetBps < bandBps
+        ? { tone: 'neutral', label: 'Within band' }
+        : { tone: 'warn', label: 'Rebalance due' };
+  const trade = snap.hedgeTradeQty;
+  const tradeText =
+    Math.abs(trade) < 1e-9
+      ? 'No trade'
+      : `${trade > 0 ? 'Sell' : 'Buy back'} ${fmtQty(Math.abs(trade))} ${market.base}-PERP`;
 
   const poolManagerAddr =
     originPool === 'unichain' ? UNISWAP_V4.unichainPoolManager : UNISWAP_V4.basePoolManager;
   const poolChainId = originPool === 'unichain' ? UNICHAIN : BASE;
   const poolHref = explorer(poolChainId, 'address', poolManagerAddr);
 
-  const addrLower = address?.toLowerCase();
-  const isOperator =
-    !!addrLower &&
-    (addrLower === TRADER.toLowerCase() || (!!OPERATOR && addrLower === OPERATOR.toLowerCase()));
+  /** Cancels an in-flight simulated run (the user changed the shock it was simulating). */
+  function stopSim() {
+    simTimers.current.forEach(clearTimeout);
+    simTimers.current = [];
+    setSimRunning(false);
+  }
 
-  function triggerReactiveRebalance(nextShock?: number) {
-    const s = nextShock ?? (shockPct === 0 ? -5 : shockPct);
-    if (nextShock !== undefined) setShockPct(nextShock);
+  function triggerReactiveRebalance() {
+    if (simRunning) return;
+    const s = shockPct === 0 ? -5 : shockPct;
+    setShockPct(s); // the UI always shows the shock the run actually simulates
+    setSimRunning(true);
     setSimStep('swap');
     const started = performance.now();
-    setTimeout(() => setSimStep('reactive'), 420);
-    setTimeout(() => {
+    const toReactive = window.setTimeout(() => setSimStep('reactive'), 420);
+    const toSettled = window.setTimeout(() => {
+      setSimRunning(false);
       const elapsed = Math.round(1750 + (performance.now() - started) * 0.25);
       const nextSnap = buildDeltaCurve({
         markPrice: liveMark,
@@ -179,58 +189,33 @@ export default function DeltaNeutralPage() {
         shockPct: s,
         feeTierBps,
         fundingAprPct: 8.4,
+        driftBandPct,
       }).snap;
-      setSimStep('rebalanced');
-      setRebalanceCount((c) => c + 1);
+      setSimStep('settled');
+      if (nextSnap.needsRebalance) setRebalanceCount((c) => c + 1);
       setLastSimMs(elapsed);
       setSimHistory((prev) => [
         {
           id: `sim-${Date.now()}`,
           ts: Math.floor(Date.now() / 1000),
           market: market.symbol,
+          base: market.base,
           origin: originPool === 'unichain' ? 'Unichain v4 (1s)' : 'Base v4 (200ms)',
           shockPct: s,
           spotDelta: fmtQty(nextSnap.currentSpotQty),
-          newHedge: fmtQty(nextSnap.targetShortHedgeQty),
+          trade: nextSnap.hedgeTradeQty,
+          newHedge: fmtQty(nextSnap.hedgeAfterQty),
           latencyMs: elapsed,
         },
         ...prev.slice(0, 9),
       ]);
       toast(
-        `Reactive callback settled on Unichain: ${market.base} hedge re-centered to ${fmtQty(nextSnap.targetShortHedgeQty)} (Δ = 0.000).`,
+        nextSnap.needsRebalance
+          ? `Vault ${nextSnap.hedgeTradeQty > 0 ? 'sold' : 'bought back'} ${fmtQty(Math.abs(nextSnap.hedgeTradeQty))} ${market.base}-PERP: short is now ${fmtQty(nextSnap.hedgeAfterQty)}, net delta 0.`
+          : `Drift ${(nextSnap.driftBps / 100).toFixed(2)}% is inside the ${driftBandPct}% band: short unchanged, no trade.`,
       );
     }, 1150);
-  }
-
-  function executeOnChainHedge() {
-    if (!mounted || !isConnected) {
-      connect({ connector: connectors[0] });
-      return;
-    }
-    if (chainId !== UNICHAIN) {
-      switchChain({ chainId: UNICHAIN });
-      return;
-    }
-    if (!isOperator) {
-      toast('Connected wallet is in Viewer mode. Connect the Owner or Operator wallet to submit on-chain.', 'warn');
-      return;
-    }
-    const px = BigInt(Math.max(1, Math.round(snap.shockedPrice)));
-    const qty = BigInt(Math.max(1, Math.min(guardContractsNeeded, 1000)));
-    hedgeWrite.writeContract(
-      {
-        address: ADDRESS.guard,
-        abi: guardAbi,
-        functionName: 'placeBid',
-        args: [market.id, STRATEGY_ID.mm, px, qty],
-        chainId: UNICHAIN,
-      },
-      {
-        onSuccess: () =>
-          toast(`Submitted ${qty.toString()} ${market.base} hedge contracts through ExposureGuard on Unichain Sepolia.`),
-        onError: (err) => toast(err.message.split('\n')[0], 'warn'),
-      },
-    );
+    simTimers.current = [toReactive, toSettled];
   }
 
   return (
@@ -248,8 +233,8 @@ export default function DeltaNeutralPage() {
           <p className="max-w-[68ch] text-[13px] text-fg-2">
             Monitors canonical Uniswap v4 <code className="font-mono text-fg">PoolManager.Swap</code> events on{' '}
             {originPool === 'unichain' ? 'Unichain Sepolia (1s blocks)' : 'Base Sepolia (200ms Denim blocks)'} and
-            re-centers perpetual hedge delta to zero via <code className="font-mono text-fg">DeltaNeutralVault</code>{' '}
-            in ~2 s — bounded by <code className="font-mono text-fg">ExposureGuard</code>.
+            resizes the perp short hedge so net delta returns to zero via{' '}
+            <code className="font-mono text-fg">DeltaNeutralVault</code> in ~2 s, whenever drift crosses the band.
           </p>
         </div>
 
@@ -295,7 +280,9 @@ export default function DeltaNeutralPage() {
             className="text-[20px] font-bold text-bid-fg"
           />
           <span className="num text-[11.5px] text-fg-3">
-            Rebalanced {rebalanceCount}× · ~{(lastSimMs / 1000).toFixed(2)}s callback
+            {rebalanceCount > 0 && lastSimMs !== null
+              ? `Rebalanced ${rebalanceCount}× · ~${(lastSimMs / 1000).toFixed(2)}s callback`
+              : 'Opened at entry = LP delta'}
           </span>
         </div>
 
@@ -304,17 +291,13 @@ export default function DeltaNeutralPage() {
           <div className="flex items-baseline gap-2">
             <Num
               value={`${liveNetDelta >= 0 ? '+' : '−'}${fmtQty(Math.abs(liveNetDelta))}`}
-              className={cx(
-                'text-[20px] font-bold',
-                Math.abs(liveNetDelta) < 0.0005 ? 'text-bid-fg' : 'text-ask-fg',
-              )}
+              className={cx('text-[20px] font-bold', netState.tone === 'warn' ? 'text-ask-fg' : 'text-bid-fg')}
             />
-            <Tag tone={Math.abs(liveNetDelta) < 0.0005 ? 'bid' : 'warn'}>
-              {Math.abs(liveNetDelta) < 0.0005 ? 'Neutral' : 'Drifting'}
-            </Tag>
+            <Tag tone={netState.tone}>{netState.label}</Tag>
           </div>
           <span className="num text-[11.5px] text-fg-3">
-            {snap.inRange ? 'LP In Range · Earning Fees' : 'Out of Range · Re-center LP'}
+            {(liveNetBps / 100).toFixed(2)}% drift · band {driftBandPct}% ·{' '}
+            {snap.inRange ? 'LP in range' : 'LP out of range'}
           </span>
         </div>
 
@@ -396,7 +379,8 @@ export default function DeltaNeutralPage() {
                       type="button"
                       onClick={() => {
                         setShockPct(p);
-                        setSimStep(p === 0 ? 'rebalanced' : 'idle');
+                        stopSim();
+                        setSimStep(p === 0 ? 'settled' : 'idle');
                       }}
                       className={cx(
                         'num rounded-md px-2 py-0.5 text-[11px] font-bold transition-colors',
@@ -422,7 +406,8 @@ export default function DeltaNeutralPage() {
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     setShockPct(v);
-                    setSimStep(v === 0 ? 'rebalanced' : 'idle');
+                    stopSim();
+                    setSimStep(v === 0 ? 'settled' : 'idle');
                   }}
                   className="pro-slider flex-1"
                 />
@@ -430,6 +415,7 @@ export default function DeltaNeutralPage() {
                   variant="primary"
                   size="sm"
                   onClick={() => triggerReactiveRebalance()}
+                  disabled={simRunning}
                   className="shrink-0"
                 >
                   <Lightning size={14} weight="fill" aria-hidden />
@@ -445,7 +431,7 @@ export default function DeltaNeutralPage() {
                       'size-2 shrink-0 rounded-full',
                       simStep === 'swap'
                         ? 'live-dot bg-warn'
-                        : simStep === 'reactive' || simStep === 'rebalanced'
+                        : simStep === 'reactive' || simStep === 'settled'
                           ? 'bg-bid'
                           : 'bg-fg-3/50',
                     )}
@@ -464,7 +450,7 @@ export default function DeltaNeutralPage() {
                       'size-2 shrink-0 rounded-full',
                       simStep === 'reactive'
                         ? 'live-dot bg-warn'
-                        : simStep === 'rebalanced'
+                        : simStep === 'settled'
                           ? 'bg-bid'
                           : 'bg-fg-3/50',
                     )}
@@ -479,15 +465,19 @@ export default function DeltaNeutralPage() {
                   <span
                     className={cx(
                       'size-2 shrink-0 rounded-full',
-                      simStep === 'rebalanced' ? 'bg-bid' : 'bg-fg-3/50',
+                      simStep === 'settled' ? 'bg-bid' : 'bg-fg-3/50',
                     )}
                   />
                   <div className="min-w-0">
                     <span className="block font-bold text-fg">3. DeltaNeutralVault</span>
                     <span className="block truncate text-fg-3">
-                      {simStep === 'rebalanced'
-                        ? `Rebalanced Δ → 0 in ${(lastSimMs / 1000).toFixed(2)}s`
-                        : `Pending ${fmtQty(Math.abs(snap.deltaDriftQty))} ${market.base} hedge`}
+                      {simStep === 'settled'
+                        ? snap.needsRebalance
+                          ? `${tradeText} → short ${fmtQty(snap.hedgeAfterQty)}, Δ → 0`
+                          : `Drift ${(snap.driftBps / 100).toFixed(2)}% < ${driftBandPct}% band: no trade`
+                        : snap.needsRebalance
+                          ? `Pending: ${tradeText}`
+                          : `Drift ${(snap.driftBps / 100).toFixed(2)}% inside band`}
                     </span>
                   </div>
                 </div>
@@ -606,9 +596,11 @@ export default function DeltaNeutralPage() {
                         <td className="num px-4 py-2.5 text-fg-3">{clock(r.appliedTs)}</td>
                         <td className="px-3 py-2.5"><Tag tone="bid">On-Chain</Tag></td>
                         <td className="num px-3 py-2.5 text-right text-fg-2">{r.tick}</td>
-                        <td className="num px-3 py-2.5 text-right text-fg">{r.spotDelta}</td>
+                        <td className="num px-3 py-2.5 text-right text-fg">
+                          {fmtQty(fromWad(BigInt(r.spotDelta)))}
+                        </td>
                         <td className="num px-3 py-2.5 text-right font-bold text-bid-fg">
-                          {r.prevHedge} → {r.newHedge}
+                          −{fmtQty(fromWad(BigInt(r.prevHedge)))} → −{fmtQty(fromWad(BigInt(r.newHedge)))}
                         </td>
                         <td className="num px-3 py-2.5 text-right font-bold text-bid-fg">~{r.latencySec} s</td>
                         <td className="px-4 py-2.5 text-right">
@@ -642,7 +634,9 @@ export default function DeltaNeutralPage() {
                           {h.shockPct > 0 ? `+${h.shockPct}%` : `${h.shockPct}%`}
                         </td>
                         <td className="num px-3 py-2.5 text-right font-bold text-bid-fg">
-                          −{h.newHedge} {market.base} (Δ = 0)
+                          {Math.abs(h.trade) < 1e-9
+                            ? `−${h.newHedge} ${h.base} (in band)`
+                            : `${h.trade > 0 ? 'Sell' : 'Buy'} ${fmtQty(Math.abs(h.trade))} → −${h.newHedge} ${h.base}`}
                         </td>
                         <td className="num px-4 py-2.5 text-right text-fg">{(h.latencyMs / 1000).toFixed(2)} s</td>
                       </tr>
@@ -666,9 +660,7 @@ export default function DeltaNeutralPage() {
               <Scales size={15} className="text-accent" aria-hidden />
               <h2 className="text-[14px] font-bold text-fg">Uniswap v4 Position Config</h2>
             </div>
-            <Tag tone={vaultDelta.data ? 'bid' : 'accent'}>
-              {vaultDelta.data ? 'Vault On-Chain' : 'v4 PoolManager'}
-            </Tag>
+            <Tag tone={vault ? 'bid' : 'accent'}>{vault ? 'Vault On-Chain' : 'Simulator'}</Tag>
           </div>
 
           <div className="flex flex-col gap-4 p-4">
@@ -810,46 +802,69 @@ export default function DeltaNeutralPage() {
               </div>
             </div>
 
-            {/* ExposureGuard Cap Safety Check (flat left-border indicator, zero nested card) */}
-            <div
-              className={cx(
-                'flex flex-col gap-1 border-l-2 py-1 pl-3 text-[11.5px]',
-                fitsGuardCap ? 'border-bid text-fg-2' : 'border-warn text-ask-fg',
-              )}
-            >
+            {/* Hedge order the vault sends after this swap (always a short: it only ever reduces delta) */}
+            <div className="flex flex-col gap-1 border-l-2 border-accent py-1 pl-3 text-[11.5px]">
               <div className="flex items-center justify-between font-bold">
-                <span className="inline-flex items-center gap-1.5 text-fg">
-                  <ShieldCheck size={13} className="text-bid-fg" aria-hidden />
-                  ExposureGuard Cap Link
-                </span>
-                <span className="num text-bid-fg">
-                  {book.data ? `${guardRoom.toString()} / ${guardCap.toString()} room` : 'Reading RPC…'}
+                <span className="text-fg">Hedge Order · {market.base}-PERP</span>
+                <span className={cx('num', Math.abs(trade) < 1e-9 ? 'text-fg-2' : trade > 0 ? 'text-ask-fg' : 'text-bid-fg')}>
+                  {tradeText}
                 </span>
               </div>
               <p className="text-fg-3">
-                {activeDriftPct >= driftBandPct
-                  ? `Drift ${activeDriftPct.toFixed(1)}% exceeds ${driftBandPct}% band → Reactive callback auto-hedges ${guardContractsNeeded} ${guardContractsNeeded === 1 ? 'contract' : 'contracts'}.`
-                  : `Drift ${activeDriftPct.toFixed(1)}% within ${driftBandPct}% deadband → zero callback gas spent.`}
+                {snap.needsRebalance
+                  ? `Drift ${(snap.driftBps / 100).toFixed(2)}% ≥ ${driftBandPct}% band: short ${fmtQty(snap.entryHedgeQty)} → ${fmtQty(snap.hedgeAfterQty)} ${market.base}, net delta back to 0.`
+                  : `Drift ${(snap.driftBps / 100).toFixed(2)}% < ${driftBandPct}% band: short stays ${fmtQty(snap.entryHedgeQty)} ${market.base}, no callback trade.`}
               </p>
             </div>
 
-            {/* On-Chain Action CTA */}
-            <Button
-              variant="buy"
-              size="lg"
-              onClick={executeOnChainHedge}
-              disabled={hedgeWrite.isPending}
-              className="w-full"
-            >
-              <CheckCircle size={15} weight="bold" aria-hidden />
-              {!mounted || !isConnected
-                ? 'Connect Wallet to Sync Hedge'
-                : chainId !== UNICHAIN
-                  ? 'Switch to Unichain Sepolia'
-                  : hedgeWrite.isPending
-                    ? 'Confirm in Wallet…'
-                    : `Execute ${guardContractsNeeded} ${market.base} Hedge on Guard`}
-            </Button>
+            {/* P&L of the move: the short offsets the LP's price exposure; what remains is the gamma cost */}
+            <dl className="divide-y divide-line-subtle border-y border-line text-[12px]">
+              <div className="flex items-center justify-between py-2">
+                <dt className="text-fg-3">LP position (unhedged)</dt>
+                <dd className={cx('num font-bold', snap.lpPnlUsd >= 0 ? 'text-bid-fg' : 'text-ask-fg')}>
+                  {fmtPnl(snap.lpPnlUsd)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <dt className="text-fg-3">Perp short −{fmtQty(snap.entryHedgeQty)}</dt>
+                <dd className={cx('num font-bold', snap.hedgePnlUsd >= 0 ? 'text-bid-fg' : 'text-ask-fg')}>
+                  {fmtPnl(snap.hedgePnlUsd)}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <dt className="font-semibold text-fg">Delta-neutral net</dt>
+                <dd className={cx('num font-bold', snap.hedgedPnlUsd >= 0 ? 'text-bid-fg' : 'text-ask-fg')}>
+                  {fmtPnl(snap.hedgedPnlUsd)}
+                </dd>
+              </div>
+              <p className="py-2 text-[11px] text-fg-3">
+                At {shockPct > 0 ? '+' : ''}
+                {shockPct}%. The residual is the LP&apos;s gamma (curvature) cost, paid for by swap fees; IL vs holding{' '}
+                {snap.ilPct.toFixed(2)}%.
+              </p>
+            </dl>
+
+            {/* Live vault state on Unichain, when deployed */}
+            <div className="flex flex-col gap-1 border-l-2 border-line-2 py-1 pl-3 text-[11.5px]">
+              <span className="inline-flex items-center gap-1.5 font-bold text-fg">
+                <ShieldCheck size={13} className="text-bid-fg" aria-hidden />
+                DeltaNeutralVault · {market.symbol}
+              </span>
+              {vault ? (
+                <p className="num text-fg-2">
+                  LP +{fmtQty(fromWad(vault.spotDelta))} · short −{fmtQty(fromWad(vault.shortHedge))} · net{' '}
+                  {fmtQty(fromWad(vault.spotDelta) - fromWad(vault.shortHedge))}
+                  {vaultNet.data ? ` (${(Number(vaultNet.data[1]) / 100).toFixed(2)}% drift)` : ''} · rebalanced{' '}
+                  {vault.rebalanceCount.toString()}×
+                </p>
+              ) : (
+                <p className="text-fg-3">
+                  {ADDRESS.deltaVault
+                    ? `Deployed; no LP position configured for ${market.symbol} yet (configurePool).`
+                    : 'Not deployed on this network: the numbers above are the simulator. Deploy with npm run deploy -- --with-delta and Reactive resizes the short on every Uniswap v4 swap.'}
+                </p>
+              )}
+            </div>
 
             <div className="flex items-center justify-between border-t border-line pt-3 text-[11.5px] text-fg-3">
               <Link href="/trade" className="inline-flex items-center gap-1 font-bold text-fg-2 hover:text-fg">

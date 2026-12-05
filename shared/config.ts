@@ -101,7 +101,9 @@ export type ContractName = 'registry' | 'venue' | 'guard' | 'reactive';
 export type Deployed = { chain: ChainKey; address: Address; deployBlock: number; deployTx: Hex };
 export type Deployments = {
   contracts: Record<ContractName, Deployed>;
-  delta?: { vault: Deployed; reactive: Deployed };
+  /** Optional delta-neutral extension: the reactive watches PoolManager.Swap for poolId.
+   *  demoPool: DemoPoolSwapper that owns and moves that pool (testnet demo, `--demo-pool`). */
+  delta?: { vault: Deployed; reactive: Deployed; poolManager: Address; poolId: Hex; demoPool?: Deployed };
   trader: Address;
   operator: Address;
   /** Callback proxy on Unichain Sepolia; MockSystem address on local anvil. */

@@ -86,5 +86,5 @@ export const venueAbi = parseAbi([
 ]);
 export const deltaVaultAbi = parseAbi([
   'function netDeltaOf(bytes32 market) view returns (int256 netDelta, uint256 driftBps, bool needsRebalance)',
-  'function configurePool(bytes32 market, bytes32 poolId, uint256 liquidityUnits, int24 lowerTick, int24 upperTick, int24 initialTick, uint16 driftThresholdBps)',
+  'function positionOf(bytes32 market) view returns ((bytes32 poolId, uint256 liquidityUnits, uint160 sqrtPriceLowerX96, uint160 sqrtPriceUpperX96, uint160 lastSqrtPriceX96, int24 lastTick, uint256 spotDelta, uint256 shortHedge, int256 targetDelta, uint16 driftThresholdBps, uint256 rebalanceCount, uint256 lastRebalanceAt, uint256 totalDriftAbsorbed, bool active))',
 ]);

@@ -45,6 +45,8 @@ const CACHE_FILE = path.join(ROOT_DIR, '.nansen-cache.json');
 
 // In-memory mirror so warm requests don't even touch disk
 let memCache: DiskCache | null = null;
+// One upstream call per coin at a time: concurrent requests (force=1 included) share it.
+const inflight = new Map<string, Promise<Response>>();
 
 function readRootEnv(key: string): string {
   if (process.env[key]) return process.env[key]!;
@@ -212,7 +214,7 @@ export async function GET(req: Request) {
   }
 
   const apiKey = readRootEnv('NANSEN_API_KEY');
-  const ttlSec = Math.max(120, Number(readRootEnv('NANSEN_CACHE_TTL_SEC') || 900));
+  const ttlSec = Math.max(120, Number(readRootEnv('NANSEN_CACHE_TTL_SEC')) || 900);
   const ttlMs = ttlSec * 1000;
 
   if (!apiKey) {
@@ -230,6 +232,15 @@ export async function GET(req: Request) {
     });
   }
 
+  let pending = inflight.get(coin);
+  if (!pending) {
+    pending = refresh(coin, apiKey, existing, ttlSec).finally(() => inflight.delete(coin));
+    inflight.set(coin, pending);
+  }
+  return (await pending).clone();
+}
+
+async function refresh(coin: string, apiKey: string, existing: CacheEntry | undefined, ttlSec: number): Promise<Response> {
   try {
     // 1 focused query per coin (5 credits), cached 15 min on disk + memory
     const res = await fetch('https://api.nansen.ai/api/v1/smart-money/perp-trades', {
@@ -238,6 +249,7 @@ export async function GET(req: Request) {
         'Content-Type': 'application/json',
         apikey: apiKey,
       },
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         only_new_positions: false,
         filters: {
@@ -264,6 +276,7 @@ export async function GET(req: Request) {
     const raw = (await res.json()) as { data?: RawNansenTrade[] };
     const trades = normalizeTrades(raw.data ?? [], coin);
     const entry: CacheEntry = { fetchedAt: Date.now(), trades };
+    const cache = loadCache();
     cache[coin] = entry;
     saveCache(cache);
 

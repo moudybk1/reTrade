@@ -246,7 +246,7 @@ export const VERIFIED_SNAPSHOT_LOOPS: Loop[] = [
     },
     callback: {
       chainId: UNICHAIN,
-      txHash: '0x5d6e17730c849239bd379898836cbecfca8a7d73df14b291d8297ecf737a07689c',
+      txHash: '0x5d6e1773c49239bd379898836cbecfca8a7d73df14b291d8297ecf737a07689c',
       timestamp: 1796123063,
     },
     latencySec: 2,

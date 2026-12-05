@@ -18,6 +18,8 @@ export type DeltaPositionInput = {
   feeTierBps: number;
   /** Annualized perp funding yield in % (positive = shorts receive funding) */
   fundingAprPct: number;
+  /** Rebalance trigger: |net delta| in % of the LP's max base inventory (the vault's drift band). Default 1. */
+  driftBandPct?: number;
 };
 
 export type DeltaSnapshot = {
@@ -35,14 +37,34 @@ export type DeltaSnapshot = {
   currentQuoteUsd: number;
   /** Base token share of LP value (%) */
   baseSharePct: number;
+  /** Base inventory at or below the lower bound (the vault's liquidityUnits) */
+  maxBaseQty: number;
+  /** Short hedge opened at entry: equal to the LP's base inventory, so net delta starts at 0 */
+  entryHedgeQty: number;
   /** Required short perp contracts to bring Net Delta -> 0 */
   targetShortHedgeQty: number;
   /** Unhedged LP value at shocked price */
   lpValueUsd: number;
   /** Unhedged IL % relative to 50/50 HODL */
   ilPct: number;
-  /** Delta drift (contracts) caused by shock before rebalance */
+  /** Net delta after the shock, before any rebalance: LP delta - entry hedge */
   deltaDriftQty: number;
+  /** |drift| in basis points of maxBaseQty (what the vault compares to its band) */
+  driftBps: number;
+  /** The drift reached the band: the vault resizes the short */
+  needsRebalance: boolean;
+  /** Short hedge after the vault reacts: target if the band was crossed, else unchanged */
+  hedgeAfterQty: number;
+  /** Hedge trade: > 0 sells more perp (short grows), < 0 buys back (short shrinks) */
+  hedgeTradeQty: number;
+  /** Net delta after the vault reacts: 0 if rebalanced, else the in-band residual */
+  netDeltaAfterQty: number;
+  /** LP value change from entry to the shocked price (what an unhedged LP gains or loses) */
+  lpPnlUsd: number;
+  /** P&L of the entry short over the same move: -entryHedge * (P - P0) */
+  hedgePnlUsd: number;
+  /** LP + hedge: what is left is the gamma (curvature) cost, which LP fees must pay for */
+  hedgedPnlUsd: number;
   /** Dollar directional exposure unhedged if rebalance is delayed */
   driftNotionalUsd: number;
   /** Estimated gross LP fee APR % (scaled by concentration multiplier) */
@@ -104,11 +126,23 @@ export function computeDeltaSnapshot(input: DeltaPositionInput): DeltaSnapshot {
   const deltaDriftQty = currentSpotQty - entrySpotQty;
   const driftNotionalUsd = Math.abs(deltaDriftQty) * shockedPrice;
 
+  // Hedge leg, same rules as DeltaNeutralVault: short = LP delta at entry; after the move the
+  // short is resized to the new LP delta only if |net| crossed the band (in bps of max inventory).
+  const maxBaseQty = concentratedBaseQty(liquidityL, lowerPrice, upperPrice, lowerPrice);
+  const entryHedgeQty = entrySpotQty;
+  const driftBps = maxBaseQty > 0 ? (Math.abs(deltaDriftQty) / maxBaseQty) * 10_000 : 0;
+  const needsRebalance = driftBps >= (input.driftBandPct ?? 1) * 100;
+  const hedgeAfterQty = needsRebalance ? currentSpotQty : entryHedgeQty;
+  const lpPnlUsd = lpValueUsd - capitalUsd;
+  const hedgePnlUsd = -entryHedgeQty * (shockedPrice - entryPrice);
+
   // Concentration multiplier relative to full-range (~1 / (1 - sqrt(Pa/Pb)))
   const concMult = Math.min(18, 1 / Math.max(0.05, 1 - Math.sqrt(lowerPrice / upperPrice)));
   const basePoolApr = input.feeTierBps >= 30 ? 4.8 : input.feeTierBps >= 5 ? 3.2 : 1.9;
   const lpFeeAprPct = Number((basePoolApr * Math.pow(concMult, 0.72)).toFixed(1));
-  const netApyPct = Number((lpFeeAprPct + input.fundingAprPct * 0.5 - 1.4).toFixed(1));
+  // Funding accrues on the short's notional, which is the base share of the LP at entry.
+  const hedgeNotionalShare = (entryHedgeQty * entryPrice) / capitalUsd;
+  const netApyPct = Number((lpFeeAprPct + input.fundingAprPct * hedgeNotionalShare).toFixed(1));
 
   return {
     entryPrice,
@@ -120,10 +154,20 @@ export function computeDeltaSnapshot(input: DeltaPositionInput): DeltaSnapshot {
     currentSpotQty,
     currentQuoteUsd,
     baseSharePct,
+    maxBaseQty,
+    entryHedgeQty,
     targetShortHedgeQty: currentSpotQty,
     lpValueUsd,
     ilPct,
     deltaDriftQty,
+    driftBps,
+    needsRebalance,
+    hedgeAfterQty,
+    hedgeTradeQty: hedgeAfterQty - entryHedgeQty,
+    netDeltaAfterQty: currentSpotQty - hedgeAfterQty,
+    lpPnlUsd,
+    hedgePnlUsd,
+    hedgedPnlUsd: lpPnlUsd + hedgePnlUsd,
     driftNotionalUsd,
     lpFeeAprPct,
     netApyPct,
@@ -134,8 +178,9 @@ export function computeDeltaSnapshot(input: DeltaPositionInput): DeltaSnapshot {
 /** Generates price curve points across [lowerPrice * 0.94, upperPrice * 1.06] for charting Spot LP Delta vs Rebalanced Hedge. */
 export function buildDeltaCurve(input: DeltaPositionInput, steps = 40) {
   const snap = computeDeltaSnapshot(input);
-  const minP = snap.lowerPrice * 0.94;
-  const maxP = snap.upperPrice * 1.06;
+  // Always include the shocked price, even when the shock lands outside a narrow range.
+  const minP = Math.min(snap.lowerPrice * 0.94, snap.shockedPrice * 0.97);
+  const maxP = Math.max(snap.upperPrice * 1.06, snap.shockedPrice * 1.03);
   const pts: {
     price: number;
     spotDelta: number;

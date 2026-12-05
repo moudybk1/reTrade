@@ -260,7 +260,7 @@ export function LandingPage() {
                         Interactive ExposureGuard Sandbox
                       </span>
                       <span className="font-mono text-[11px] text-fg-3">
-                        filled ({simFilled}) + open ({simOpen}) ≤ maxLongCap ({simCap})
+                        filled ({simFilled}) + open ({simOpen}) {simUsed > simCap ? '>' : '≤'} maxLongCap ({simCap})
                       </span>
                     </div>
                   </div>

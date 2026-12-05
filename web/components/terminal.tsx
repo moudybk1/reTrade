@@ -211,16 +211,22 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
   // Nansen Smart Money signal (Credit-Saver: lazy-fetched ONLY when Smart Money tab is open, 15-min server disk cache, zero auto-polling)
   const [nansenForceTick, setNansenForceTick] = useState(0);
+  // Coin whose Refresh was clicked: only that one fetch bypasses the server cache.
+  const nansenForceCoin = useRef<string | null>(null);
   const nansenQuery = useQuery<NansenPayload>({
     queryKey: ['nansen-smart-money', market.base, nansenForceTick],
     enabled: bottomTab === 'smart',
     staleTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
     refetchInterval: false,
+    retry: false,
     queryFn: async () => {
-      const qs = nansenForceTick > 0 ? `&force=1` : '';
-      const res = await fetch(`/api/nansen?coin=${market.base}${qs}`);
-      return res.json();
+      const force = nansenForceCoin.current === market.base;
+      nansenForceCoin.current = null;
+      const res = await fetch(`/api/nansen?coin=${market.base}${force ? '&force=1' : ''}`);
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body) throw new Error(body?.error ?? `Nansen request failed (${res.status})`);
+      return body;
     },
   });
 
@@ -239,12 +245,13 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const [strategy, setStrategy] = useState<StrategyKey>('mm');
   const [priceInput, setPriceInput] = useState<string>(market.defaultPrice);
   const [qtyInput, setQtyInput] = useState('20');
-  const [pendingOrders, setPendingOrders] = useState<Record<string, { label: string; baselineFilled: string }>>({});
+  const [pendingOrders, setPendingOrders] = useState<Record<string, { label: string; baselineFilled: string; market: string }>>({});
   const priceDirty = useRef(false);
   const lastTradeError = useRef<Error | null>(null);
   const lastCapError = useRef<Error | null>(null);
   const lastTradeAction = useRef<{
     kind: ActionKind;
+    market: string;
     orderId?: string;
     qty?: string;
     baselineFilled?: string;
@@ -314,6 +321,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
       let changed = false;
       const next = { ...prev };
       for (const id of keys) {
+        if (prev[id].market !== market.symbol) continue; // items only cover the shown market
         const live = items.find((o) => o.orderId === id);
         if (!live || live.filled !== prev[id].baselineFilled) {
           delete next[id];
@@ -322,7 +330,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
       }
       return changed ? next : prev;
     });
-  }, [liveOrders.data]);
+  }, [liveOrders.data, market.symbol]);
 
   const [, regNonce, regAt] = registry.data ?? [0n, 0n, 0n];
   const [limit, guardNonce, filled, open] = book.data ?? [0n, 0n, 0n, 0n];
@@ -367,7 +375,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
         if (act.orderId) {
           setPendingOrders((p) => ({
             ...p,
-            [act.orderId!]: { label: 'Syncing fill…', baselineFilled: act.baselineFilled ?? '0' },
+            [act.orderId!]: { label: 'Syncing fill…', baselineFilled: act.baselineFilled ?? '0', market: act.market },
           }));
         }
         toast(`Filled ${act.qty} of order #${act.orderId}. Reactive settles onFill in ~2 s.`);
@@ -377,7 +385,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
         if (act.orderId) {
           setPendingOrders((p) => ({
             ...p,
-            [act.orderId!]: { label: 'Syncing cancel…', baselineFilled: act.baselineFilled ?? '0' },
+            [act.orderId!]: { label: 'Syncing cancel…', baselineFilled: act.baselineFilled ?? '0', market: act.market },
           }));
         }
         toast(`Venue cancelled order #${act.orderId}. Reactive settles onCancel in ~2 s.`);
@@ -456,7 +464,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     fn: () => void,
     meta?: { orderId?: string; qty?: string; baselineFilled?: string; nextPaused?: boolean },
   ) {
-    lastTradeAction.current = { kind, ...meta };
+    lastTradeAction.current = { kind, market: market.symbol, ...meta };
     fn();
   }
 
@@ -567,16 +575,16 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
     if (nextCap === limit && limitStatus === 'applied')
       capPreview = { tone: 'neutral', text: 'Matches your active enforced cap on Unichain.' };
     else if (nextCap === 0n && open > 0n)
-      capPreview = { tone: 'warn', text: `Auto-cancels all ${open} open contracts and blocks new bids. Filled (${filled}) is untouched.` };
+      capPreview = { tone: 'warn', text: `Cancels open bids newest first, up to 8 per callback (enforce() continues), and blocks new bids. Filled (${filled}) is untouched.` };
     else if (nextCap === 0n) capPreview = { tone: 'warn', text: 'Cap 0 freezes all new buy orders across every bot.' };
     else if (nextCap < filled && open > 0n)
-      capPreview = { tone: 'warn', text: `Below filled (${filled}). Cancels all ${open} open bids; new orders blocked.` };
+      capPreview = { tone: 'warn', text: `Below filled (${filled}). Cancels open bids newest first, up to 8 per callback (enforce() continues); new orders blocked.` };
     else if (nextCap < filled)
       capPreview = { tone: 'warn', text: `Below filled (${filled}). New bids blocked; filled positions are never force-sold.` };
     else if (nextCap < used)
       capPreview = {
         tone: 'accent',
-        text: `Reactive callback will auto-cancel up to ${used - nextCap} open contracts (newest first) on Unichain.`,
+        text: `Reactive callback cancels newest bids to free ${used - nextCap}+ contracts, up to 8 bids per callback (enforce() continues).`,
       };
     else if (nextCap < limit)
       capPreview = { tone: 'neutral', text: 'Tightens available room without needing to cancel existing open bids.' };
@@ -654,14 +662,17 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
   const chartLpRange =
     railMode === 'delta' ? { lower: deltaSnap.lowerPrice, upper: deltaSnap.upperPrice } : null;
   const otherMarketsWithOpen = (allMarketsApi.data?.items ?? []).filter((m) => m.symbol !== market.symbol && m.liveOrders > 0);
-  const usingSnapshotLoops = loopsApi.isError;
-  const displayLoops = loopsApi.data?.items ?? (usingSnapshotLoops ? VERIFIED_SNAPSHOT_LOOPS : []);
+  // A failed refetch keeps the last data (TanStack): only treat a query as down when it has nothing to show.
+  const down = (q: { isError: boolean; data?: unknown }) => q.isError && q.data === undefined;
+  const usingSnapshotLoops = down(loopsApi);
+  const displayLoops =
+    loopsApi.data?.items ?? (usingSnapshotLoops ? VERIFIED_SNAPSHOT_LOOPS.filter((l) => l.market === market.symbol) : []);
   const anyApiError =
-    liveOrders.isError ||
-    (bottomTab === 'history' && allOrders.isError) ||
-    ((bottomTab === 'decisions' || chartMode === 'exposure') && decisionsApi.isError) ||
-    (bottomTab === 'loops' && loopsApi.isError) ||
-    (bottomTab === 'caps' && limitsApi.isError);
+    down(liveOrders) ||
+    (bottomTab === 'history' && down(allOrders)) ||
+    ((bottomTab === 'decisions' || chartMode === 'exposure') && down(decisionsApi)) ||
+    (bottomTab === 'loops' && down(loopsApi)) ||
+    (bottomTab === 'caps' && down(limitsApi));
 
   const strategyRows =
     exposureApi.data?.byStrategy ??
@@ -814,7 +825,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                         {market.symbol} Shared Exposure Guard
                       </h1>
                       <span className="hidden font-mono text-[11px] text-fg-3 sm:inline">
-                        filled ({ready ? filled.toString() : '—'}) + open ({ready ? open.toString() : '—'}) ≤ cap ({ready ? limit.toString() : '—'})
+                        filled ({ready ? filled.toString() : '—'}) + open ({ready ? open.toString() : '—'}) {ready && used > limit ? '>' : '≤'} cap ({ready ? limit.toString() : '—'})
                       </span>
                     </div>
                     <p className="mt-0.5 text-[12px] text-fg-3">
@@ -1049,7 +1060,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       <Skeleton key={i} className="h-10" />
                     ))}
                   </div>
-                ) : liveOrders.isError ? (
+                ) : down(liveOrders) ? (
                   <Empty
                     title="Live order table requires the local indexer"
                     action={
@@ -1266,7 +1277,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       <Skeleton key={i} className="h-9" />
                     ))}
                   </div>
-                ) : decisionsApi.isError ? (
+                ) : down(decisionsApi) ? (
                   <Empty
                     title="Decision audit log unavailable"
                     action={
@@ -1366,7 +1377,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       <Skeleton key={i} className="h-9" />
                     ))}
                   </div>
-                ) : allOrders.isError ? (
+                ) : down(allOrders) ? (
                   <Empty
                     title="Order history unavailable"
                     action={
@@ -1496,7 +1507,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       <Skeleton key={i} className="h-9" />
                     ))}
                   </div>
-                ) : limitsApi.isError ? (
+                ) : down(limitsApi) ? (
                   <Empty
                     title="Cap history unavailable"
                     action={
@@ -1556,12 +1567,12 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       <Skeleton key={i} className="h-9" />
                     ))}
                   </div>
-                ) : !nansenQuery.data?.configured ? (
+                ) : nansenQuery.data && !nansenQuery.data.configured ? (
                   <Empty title="Nansen Smart Money key not configured">
                     Add <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">NANSEN_API_KEY</code> to{' '}
                     <code className="font-mono">.env</code> to stream Hyperliquid Smart Money signals for BTC, ETH, and SOL.
                   </Empty>
-                ) : nansenQuery.data.error || !nansenQuery.data.summary ? (
+                ) : !nansenQuery.data || nansenQuery.data.error || !nansenQuery.data.summary ? (
                   <Empty
                     title="Unable to load Nansen Smart Money feed"
                     action={
@@ -1570,7 +1581,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       </Button>
                     }
                   >
-                    {nansenQuery.data.error ?? 'Check your Nansen API key or credit balance.'}
+                    {nansenQuery.data?.error ?? nansenQuery.error?.message ?? 'Check your Nansen API key or credit balance.'}
                   </Empty>
                 ) : (
                   <div className="flex flex-col">
@@ -1657,7 +1668,10 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                           variant="quiet"
                           size="xs"
                           title="Manual refresh (60s cooldown · 15-min disk cache saves Nansen credits)"
-                          onClick={() => setNansenForceTick((n) => n + 1)}
+                          onClick={() => {
+                            nansenForceCoin.current = market.base;
+                            setNansenForceTick((n) => n + 1);
+                          }}
                         >
                           <ArrowsClockwise size={12} aria-hidden />
                           Refresh
@@ -2100,32 +2114,16 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
 
                 <div className="border-l-2 border-accent py-1 pl-3 text-[11.5px] text-fg-3">
                   <strong className="block text-fg">Autonomous Uniswap v4 Callback</strong>
-                  When <code className="font-mono text-fg-2">PoolManager.Swap</code> shifts LP delta,{' '}
-                  <code className="font-mono text-fg-2">DeltaNeutralVault</code> re-centers hedge within{' '}
-                  {ready ? `${room.toString()} shared guard room` : 'on-chain cap'}.
+                  When <code className="font-mono text-fg-2">PoolManager.Swap</code> moves LP delta past the drift band,{' '}
+                  <code className="font-mono text-fg-2">DeltaNeutralVault</code> resizes the {market.base}-PERP short to the
+                  new LP delta. The hedge is a short, so it never uses the long cap; Bot Orders above are long-only.
                 </div>
-
-                <Button
-                  variant="buy"
-                  size="lg"
-                  className="w-full"
-                  onClick={() => {
-                    const hedgeContracts = Math.max(1, Math.round(deltaSnap.targetShortHedgeQty));
-                    setStrategy('mm');
-                    setQtyInput(String(hedgeContracts));
-                    setRailMode('trade');
-                    toast(`Loaded ${hedgeContracts} ${market.base} hedge size into Bot Order ticket.`);
-                  }}
-                >
-                  <Lightning size={15} weight="fill" aria-hidden />
-                  Load Hedge Order ({Math.max(1, Math.round(deltaSnap.targetShortHedgeQty))} qty)
-                </Button>
 
                 <Link
                   href="/delta"
                   className="inline-flex items-center justify-center gap-1.5 text-[12px] font-bold text-accent hover:underline"
                 >
-                  Open Full Uniswap v4 Swap Shock Simulator
+                  Open Delta-Neutral Simulator
                   <ArrowRight size={13} aria-hidden />
                 </Link>
               </div>
