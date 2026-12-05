@@ -596,14 +596,14 @@ export function LandingPage() {
               <div className="flex flex-wrap items-center gap-3">
                 <Link
                   href={appHref('/trade')}
-                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#007C76] px-6 text-[14.5px] font-bold text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.98]"
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-[#007C76] px-6 font-button text-[14.5px] font-bold text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.98]"
                 >
                   Enter reTrade App
                   <ArrowRight size={15} weight="bold" aria-hidden />
                 </Link>
                 <Link
                   href={appHref('/loop#contracts')}
-                  className="inline-flex h-12 items-center gap-1.5 rounded-full border border-white/25 bg-white/8 px-5 text-[14px] font-bold text-[#F7F4EE] transition-colors hover:bg-white/15"
+                  className="inline-flex h-12 items-center gap-1.5 rounded-full border border-white/25 bg-white/8 px-5 font-button text-[14px] font-bold text-[#F7F4EE] transition-colors hover:bg-white/15"
                 >
                   <LockSimple size={15} aria-hidden />
                   Verified Contracts

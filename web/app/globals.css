@@ -82,6 +82,7 @@
   --font-display: var(--font-display-face), var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-text), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-figures), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-button: var(--font-button-face), ui-serif, Georgia, serif;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }

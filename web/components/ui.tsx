@@ -9,7 +9,7 @@ export { cx };
    ========================================================================== */
 
 const BTN =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-bold whitespace-nowrap transition-[background-color,color,border-color,transform,box-shadow,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg font-button font-bold whitespace-nowrap transition-[background-color,color,border-color,transform,box-shadow,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] disabled:opacity-40 disabled:active:scale-100';
 
 const VARIANT = {
   primary:

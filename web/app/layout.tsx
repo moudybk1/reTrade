@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Be_Vietnam_Pro, Figtree } from 'next/font/google';
+import { Be_Vietnam_Pro, Figtree, Newsreader } from 'next/font/google';
 import localFont from 'next/font/local';
 import { Shell } from '@/components/shell';
 import './globals.css';
@@ -30,6 +30,14 @@ const mono = Be_Vietnam_Pro({
   preload: false,
 });
 
+// Newsreader for buttons and CTA links (variable weight; opsz keeps 11 to 14px labels crisp).
+const button = Newsreader({
+  subsets: ['latin'],
+  axes: ['opsz'],
+  variable: '--font-button-face',
+  display: 'swap',
+});
+
 const description =
   'Cross chain shared exposure guard and Uniswap v4 delta neutral hedging engine powered by Reactive Network across Base Sepolia (200ms), Reactive Lasna (~1s), and Unichain Sepolia (1s).';
 
@@ -55,7 +63,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       data-theme="dark"
       data-scroll-behavior="smooth"
-      className={`${display.variable} ${text.variable} ${mono.variable}`}
+      className={`${display.variable} ${text.variable} ${mono.variable} ${button.variable}`}
       suppressHydrationWarning
     >
       <body>
