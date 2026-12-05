@@ -7,7 +7,7 @@ No keeper, no centralized server in the enforcement path.
 
 Built for the Reactive Omni Buildathon, *Every Second Counts* track.
 
-**Live:** https://degentel.xyz (landing page) · https://app.degentel.xyz (web terminal on Unichain Sepolia / Base Sepolia / Reactive Lasna testnets).
+**Live:** https://retradex.xyz (landing page) · https://app.retradex.xyz (web terminal on Unichain Sepolia / Base Sepolia / Reactive Lasna testnets).
 
 ## The Problem
 
@@ -161,7 +161,7 @@ npm run build:web && cd web && npm run start   # starts web terminal on :3000
 
 ### Production Deployment
 
-Prod runs on a single VPS, from a git clone in `/opt/retrade`: the landing page at https://degentel.xyz and the app at https://app.degentel.xyz. Both are the same Next.js build; `web/proxy.ts` splits them by host when `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL` are set (old `degentel.xyz/trade`-style links redirect to the app host). There is no CI/CD: merging to `main` does not deploy. To ship `main`, run on the VPS:
+Prod runs on a single VPS, from a git clone in `/opt/retrade`: the landing page at https://retradex.xyz and the app at https://app.retradex.xyz. Both are the same Next.js build; `web/proxy.ts` splits them by host when `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_APP_URL` are set (old `retradex.xyz/trade`-style links redirect to the app host). There is no CI/CD: merging to `main` does not deploy. To ship `main`, run on the VPS:
 
 ```bash
 cd /opt/retrade && git pull origin main && bash deploy/deploy-vps.sh
@@ -172,12 +172,12 @@ The script installs dependencies, builds the web app, syncs the systemd units an
 | Piece | Where |
 | --- | --- |
 | Web (Next.js) | systemd `retrade-web`, `127.0.0.1:3400` |
-| Indexer API | systemd `retrade-indexer`, `:4400` |
+| Indexer API | systemd `retrade-indexer`, `127.0.0.1:4400` |
 | Reverse proxy | Caddy, `/etc/caddy/Caddyfile` (copy in `deploy/Caddyfile`); `/api/v1/*` goes to the indexer, the rest to web |
 | Node.js | `/opt/node22/bin` (not on the default `PATH`) |
 | Secrets and public URLs | `/opt/retrade/.env`, never committed (`NEXT_PUBLIC_API_URL=/api/v1`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_URL`) |
 | Logs | `journalctl -u retrade-web -u retrade-indexer -f` |
-| Health | `https://degentel.xyz/api/v1/health` |
+| Health | `https://retradex.xyz/api/v1/health` |
 
 ## Repository Structure
 

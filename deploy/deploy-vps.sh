@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys the checked-out code to prod (https://degentel.xyz). Run on the VPS:
+# Deploys the checked-out code to prod (https://retradex.xyz). Run on the VPS:
 #   cd /opt/retrade && git pull origin main && bash deploy/deploy-vps.sh
 # Prod runs as systemd services (deploy/systemd/*.service) behind Caddy (deploy/Caddyfile).
 # Do not use PM2 here: it would start a second indexer on the same database.
