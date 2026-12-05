@@ -210,9 +210,9 @@
   .panel-elevated {
     border: 1px solid var(--line-2);
     border-radius: 16px;
-    background: var(--canvas);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
-    backdrop-filter: blur(var(--glass-blur)) saturate(1.2);
+    /* Opaque: these menus open inside blurred sticky bars, where a nested backdrop-filter
+       cannot reach the page below, so a translucent fill lets the content read through. */
+    background: rgb(11 17 14);
     box-shadow: var(--shadow-elevated);
   }
 

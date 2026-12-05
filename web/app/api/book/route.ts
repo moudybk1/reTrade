@@ -16,6 +16,7 @@ export async function GET(req: Request) {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ type: 'l2Book', coin }),
       next: { revalidate: 3 },
+      signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) {
       return NextResponse.json({ error: `Upstream status ${res.status}` }, { status: 502 });

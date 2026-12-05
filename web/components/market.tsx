@@ -26,9 +26,12 @@ export function MarketProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       // ?market= wins: the landing page links here from another origin, where sessionStorage is not shared.
-      const saved = (new URLSearchParams(window.location.search).get('market') ??
-        window.sessionStorage.getItem(STORAGE_KEY)) as MarketSymbol | null;
-      if (saved && MARKETS.some((m) => m.symbol === saved)) {
+      // An empty or unknown ?market= falls back to the saved market.
+      const known = (s: string | null): s is MarketSymbol => MARKETS.some((m) => m.symbol === s);
+      const param = new URLSearchParams(window.location.search).get('market');
+      const stored = window.sessionStorage.getItem(STORAGE_KEY);
+      const saved = known(param) ? param : known(stored) ? stored : null;
+      if (saved) {
         setSymbol(saved);
         window.sessionStorage.setItem(STORAGE_KEY, saved);
       }

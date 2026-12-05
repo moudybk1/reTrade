@@ -537,12 +537,14 @@ export function ExposureTimelineChart({
   const points = useMemo<TimelinePoint[]>(() => {
     const chrono = [...decisions].reverse();
     let prevT = 0;
-    const out: TimelinePoint[] = chrono.map((d) => {
+    // The indexer stores each decision's snapshot as the state BEFORE it (only a limit row already
+    // carries its new limit). So a decision's after-state is the next decision's snapshot, and the
+    // newest one's is the current on-chain book.
+    const out: TimelinePoint[] = chrono.map((d, i) => {
+      const next = chrono[i + 1]?.snapshot;
       const lim = Number(d.snapshot.limit ?? 0);
-      const fil = Number(d.snapshot.filled ?? 0);
-      let opn = Number(d.snapshot.open ?? 0);
-      if (d.type === 'reserved' || d.type === 'trimmed') opn += Number(d.accepted ?? 0);
-      else if (d.type === 'released') opn = Math.max(0, opn - Number(d.accepted ?? 0));
+      const fil = next ? Number(next.filled ?? 0) : currentFilled;
+      const opn = next ? Number(next.open ?? 0) : currentOpen;
       const t = d.timestamp > prevT ? d.timestamp : prevT + 1;
       prevT = t;
       return { time: t, ts: d.timestamp, limit: lim, filled: fil, open: opn, type: d.type, sentence: d.sentence };

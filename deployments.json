@@ -28,5 +28,27 @@
   "trader": "0x6b913ae2653EBfDC3188eA38C50F018131664758",
   "operator": "0x221B79a228172508b868af9aC72612E316C0b46e",
   "callbackProxy": "0x775c9B990ADe401060B78D0e98684eEf8d2466C1",
-  "deployedAt": 1796123015571
+  "deployedAt": 1796123015571,
+  "delta": {
+    "vault": {
+      "chain": "unichain",
+      "address": "0x3d19c9cba454fc91a087c176ad3e31536f0be0e4",
+      "deployBlock": 69596090,
+      "deployTx": "0xf7fa8b44a39ac27837458a4fcdf6c08bbe64cb3d26eee32b9cc0aaa33930d511"
+    },
+    "reactive": {
+      "chain": "lasna",
+      "address": "0x0a36356d793cb77647890ab43e94e19d49f85c77",
+      "deployBlock": 9989623,
+      "deployTx": "0xe5a2abb054f9dbf6619c501a2057d7ee1b251a62a2663519c45fa5ceb5e098b7"
+    },
+    "poolManager": "0x00b036b58a818b1bc34d502d3fe730db729e62ac",
+    "poolId": "0xc31287399eceb5ca3d866c8ad635aa269225ae3ac49ad2919e50f8409b17443c",
+    "demoPool": {
+      "chain": "unichain",
+      "address": "0xd500b663587ad3147f5d89bacdaafa2f22a07856",
+      "deployBlock": 69596087,
+      "deployTx": "0xf6c0d5e8d3c63085006aad2e16975cf452daa40d9877264957db5b9a760ebc82"
+    }
+  }
 }

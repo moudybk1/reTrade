@@ -4,36 +4,32 @@ pragma solidity ^0.8.24;
 import {IPayable} from "@reactive/src/interfaces/IPayable.sol";
 import {AbstractCallback} from "@reactive/src/base/AbstractCallback.sol";
 
-interface IExposureGuardView {
-    function books(bytes32 market)
-        external
-        view
-        returns (uint256 limit, uint256 limitNonce, uint256 filled, uint256 open);
-}
-
 /// @title DeltaNeutralVault (Unichain Sepolia, destination)
-/// @notice Autonomous delta-neutral hedge vault linked to Uniswap v4 PoolManager positions
-///         and bounded by ExposureGuard's shared risk cap.
-///         - Receives sub-2-second Reactive callbacks whenever a subscribed Uniswap v4 pool swaps
-///           across a meaningful tick threshold.
-///         - Recomputes concentrated-liquidity spot delta from (lowerTick, upperTick, currentTick)
-///           deterministically on-chain and re-centers the offsetting perp short hedge back to
-///           targetDelta (0 = delta neutral).
-///         - Never exceeds ExposureGuard's enforced market cap when sizing hedges (no cap = no hedge).
-///         - Records the target shortHedge only: it places no perp orders itself.
-/// @dev Built against reactive-lib-omni v0.1.0 and Uniswap v4 PoolManager on Unichain Sepolia
-///      (0x00b036b58a818b1bc34d502d3fe730db729e62ac) / Base Sepolia (0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408).
+/// @notice Keeps a Uniswap v4 concentrated-liquidity LP position delta neutral with a perp short.
+///         - LP delta is the position's base-token inventory, computed exactly from the pool's
+///           sqrtPriceX96 (Uniswap v3/v4 concentrated-liquidity math). Reactive delivers the price
+///           on every meaningful PoolManager.Swap.
+///         - Target short hedge = LP delta - targetDelta (0 = delta neutral). The hedge is moved only
+///           when |net delta - targetDelta| crosses the drift band, so noise costs no hedge trades.
+///         - The hedge is a short: it only ever reduces long exposure, so it is not limited by
+///           ExposureGuard's long cap (cutting the hedge would leave the LP unhedged).
+///         - Records the target short and each hedge trade (DeltaRebalanced: prevHedge -> newHedge);
+///           the perp executor follows it. The vault itself places no orders.
+/// @dev Base amounts are base-token units (18-decimal fixed point by convention). Prices are the
+///      pool's sqrtPriceX96 with the base asset as token0, so the range bounds and the swap prices
+///      share one convention. Built against reactive-lib-omni v0.1.0.
 contract DeltaNeutralVault is AbstractCallback {
     struct Position {
         bytes32 poolId;
-        uint256 liquidityUnits; // Base asset notional at lower bound (e.g. 100 contracts)
-        int24 lowerTick;
-        int24 upperTick;
+        uint256 liquidityUnits; // base inventory at or below the lower bound (the LP is all base there)
+        uint160 sqrtPriceLowerX96;
+        uint160 sqrtPriceUpperX96;
+        uint160 lastSqrtPriceX96;
         int24 lastTick;
-        uint256 spotDelta; // Current base-asset delta from Uniswap v4 LP position
-        uint256 shortHedge; // Active offsetting perp short hedge
-        int256 targetDelta; // Default 0 (delta neutral)
-        uint16 driftThresholdBps; // Minimum |netDelta| / liquidityUnits in bps to rebalance
+        uint256 spotDelta; // LP base inventory at the last price
+        uint256 shortHedge; // target perp short
+        int256 targetDelta; // 0 = delta neutral
+        uint16 driftThresholdBps; // rebalance when |net - target| / liquidityUnits reaches this
         uint256 rebalanceCount;
         uint256 lastRebalanceAt;
         uint256 totalDriftAbsorbed;
@@ -41,21 +37,20 @@ contract DeltaNeutralVault is AbstractCallback {
     }
 
     address public immutable owner;
-    IExposureGuardView public immutable guard;
     bool public paused;
     uint256 private _locked = 1;
 
-    /// market (keccak256("BTC-PERP")) => delta-neutral vault position
+    /// market (keccak256("BTC-PERP")) => LP position and its hedge
     mapping(bytes32 => Position) internal _positions;
-    /// Uniswap v4 PoolId => market key
+    /// Uniswap v4 PoolId => market
     mapping(bytes32 => bytes32) public poolToMarket;
 
     event PoolConfigured(
         bytes32 indexed market,
         bytes32 indexed poolId,
         uint256 liquidityUnits,
-        int24 lowerTick,
-        int24 upperTick,
+        uint160 sqrtPriceLowerX96,
+        uint160 sqrtPriceUpperX96,
         uint256 initialSpotDelta,
         uint256 initialHedge
     );
@@ -103,76 +98,83 @@ contract DeltaNeutralVault is AbstractCallback {
         _locked = 1;
     }
 
-    constructor(IPayable callbackProxy_, address callbackSender_, IExposureGuardView guard_)
+    constructor(IPayable callbackProxy_, address callbackSender_)
         payable
         AbstractCallback(callbackProxy_, callbackSender_)
     {
         owner = msg.sender;
-        guard = guard_;
     }
 
-    /// @notice Configures a Uniswap v4 concentrated liquidity position and initializes a
-    ///         delta-neutral offsetting hedge bounded by ExposureGuard's active cap.
+    /// @notice Registers (or replaces) the LP position for `market` and opens the matching short hedge.
+    /// @param liquidityUnits Base inventory of the position at or below the lower bound.
+    /// @param sqrtPriceX96 Current pool price; `tick` is informational (reported in events).
     function configurePool(
         bytes32 market,
         bytes32 poolId,
         uint256 liquidityUnits,
-        int24 lowerTick,
-        int24 upperTick,
-        int24 initialTick,
+        uint160 sqrtPriceLowerX96,
+        uint160 sqrtPriceUpperX96,
+        uint160 sqrtPriceX96,
+        int24 tick,
         uint16 driftThresholdBps
     ) external onlyOwner {
-        if (lowerTick >= upperTick) revert InvalidRange();
+        if (sqrtPriceLowerX96 == 0 || sqrtPriceLowerX96 >= sqrtPriceUpperX96 || sqrtPriceX96 == 0) {
+            revert InvalidRange();
+        }
         if (liquidityUnits == 0) revert ZeroLiquidity();
 
-        uint256 spot = computeSpotDelta(liquidityUnits, lowerTick, upperTick, initialTick);
-        uint256 hedge = _boundedHedge(market, spot, 0);
+        Position storage p = _positions[market];
+        // A market moved to another pool must stop following the old one.
+        if (p.active && p.poolId != poolId) delete poolToMarket[p.poolId];
 
-        _positions[market] = Position({
-            poolId: poolId,
-            liquidityUnits: liquidityUnits,
-            lowerTick: lowerTick,
-            upperTick: upperTick,
-            lastTick: initialTick,
-            spotDelta: spot,
-            shortHedge: hedge,
-            targetDelta: 0,
-            driftThresholdBps: driftThresholdBps,
-            rebalanceCount: 0,
-            lastRebalanceAt: block.timestamp,
-            totalDriftAbsorbed: 0,
-            active: true
-        });
+        uint256 spot = computeSpotDelta(liquidityUnits, sqrtPriceLowerX96, sqrtPriceUpperX96, sqrtPriceX96);
+        p.poolId = poolId;
+        p.liquidityUnits = liquidityUnits;
+        p.sqrtPriceLowerX96 = sqrtPriceLowerX96;
+        p.sqrtPriceUpperX96 = sqrtPriceUpperX96;
+        p.lastSqrtPriceX96 = sqrtPriceX96;
+        p.lastTick = tick;
+        p.spotDelta = spot;
+        p.shortHedge = spot; // targetDelta resets to 0: fully hedged from the start
+        p.targetDelta = 0;
+        p.driftThresholdBps = driftThresholdBps;
+        p.rebalanceCount = 0;
+        p.lastRebalanceAt = block.timestamp;
+        p.totalDriftAbsorbed = 0;
+        p.active = true;
         poolToMarket[poolId] = market;
 
-        emit PoolConfigured(market, poolId, liquidityUnits, lowerTick, upperTick, spot, hedge);
+        emit PoolConfigured(market, poolId, liquidityUnits, sqrtPriceLowerX96, sqrtPriceUpperX96, spot, spot);
     }
 
     /// @notice Reactive callback invoked by the callback proxy after UniswapDeltaReactive
-    ///         detects a Uniswap v4 PoolManager.Swap event.
-    ///         Never reverts on unknown pools or paused state so Reactive callbacks are never wasted.
+    ///         sees a Uniswap v4 PoolManager.Swap on the watched pool.
+    ///         Never reverts on unknown pools or while paused, so callbacks are never wasted.
     function onUniswapSwap(
         address reactive_,
         bytes32 poolId,
         int24 newTick,
-        uint160, /* sqrtPriceX96 */
+        uint160 sqrtPriceX96,
         uint128, /* liquidity */
         uint256 originTimestamp
     ) external onlyServiceProvider onlyCallbackSender(reactive_) nonReentrant {
         bytes32 market = poolToMarket[poolId];
         Position storage p = _positions[market];
-        if (!p.active || paused) return;
+        if (!p.active || paused || sqrtPriceX96 == 0) return;
 
-        _applyTick(market, p, newTick, originTimestamp);
+        _applyPrice(market, p, newTick, sqrtPriceX96, originTimestamp);
     }
 
-    /// @notice Owner fallback to force a tick sync and hedge rebalance.
-    function manualRebalance(bytes32 market, int24 currentTick) external onlyOwner nonReentrant {
+    /// @notice Owner fallback: sync the price (and rebalance if the band is crossed) without a swap.
+    function manualRebalance(bytes32 market, int24 tick, uint160 sqrtPriceX96) external onlyOwner nonReentrant {
         Position storage p = _positions[market];
         if (!p.active) revert InactiveMarket();
-        _applyTick(market, p, currentTick, block.timestamp);
+        if (sqrtPriceX96 == 0) revert InvalidRange();
+        _applyPrice(market, p, tick, sqrtPriceX96, block.timestamp);
     }
 
+    /// @notice Non-zero target keeps a deliberate residual long (positive) or short (negative) delta.
+    ///         Applied at the next swap or manualRebalance.
     function setTargetDelta(bytes32 market, int256 targetDelta_) external onlyOwner {
         Position storage p = _positions[market];
         if (!p.active) revert InactiveMarket();
@@ -201,26 +203,24 @@ contract DeltaNeutralVault is AbstractCallback {
     }
 
     // ------------------------------------------------------------------
-    // Views & Concentrated Liquidity Delta Math
+    // Views & concentrated-liquidity math
     // ------------------------------------------------------------------
 
-    /// @notice Computes the base-asset delta of a concentrated Uniswap v4 LP position in
-    ///         [lowerTick, upperTick] at `currentTick`.
-    ///         - Below or at lowerTick: 100% base asset (spotDelta = liquidityUnits).
-    ///         - Above or at upperTick: 0% base asset (spotDelta = 0).
-    ///         - In-range: linearly interpolated over tick distance (exact first-order
-    ///           approximation of sqrt-price concentrated liquidity inventory).
-    function computeSpotDelta(uint256 liquidityUnits, int24 lowerTick, int24 upperTick, int24 currentTick)
-        public
-        pure
-        returns (uint256)
-    {
-        if (currentTick <= lowerTick) return liquidityUnits;
-        if (currentTick >= upperTick) return 0;
-
-        int256 span = int256(upperTick) - int256(lowerTick);
-        int256 remainingAbove = int256(upperTick) - int256(currentTick);
-        return (liquidityUnits * uint256(remainingAbove)) / uint256(span);
+    /// @notice Base inventory of a concentrated LP position at price sqrtP (Uniswap v3/v4):
+    ///         x(P) = L * (1/sqrtP - 1/sqrtPb), and with xMax = x(Pa):
+    ///         x(P) = xMax * sqrtPa * (sqrtPb - sqrtP) / (sqrtP * (sqrtPb - sqrtPa)).
+    ///         At or below the range it holds only base (xMax); at or above, none.
+    /// @dev Overflow-safe for liquidityUnits < 2^96.
+    function computeSpotDelta(
+        uint256 liquidityUnits,
+        uint160 sqrtPriceLowerX96,
+        uint160 sqrtPriceUpperX96,
+        uint160 sqrtPriceX96
+    ) public pure returns (uint256) {
+        if (sqrtPriceX96 <= sqrtPriceLowerX96) return liquidityUnits;
+        if (sqrtPriceX96 >= sqrtPriceUpperX96) return 0;
+        uint256 share = liquidityUnits * (sqrtPriceUpperX96 - sqrtPriceX96) / (sqrtPriceUpperX96 - sqrtPriceLowerX96);
+        return share * sqrtPriceLowerX96 / sqrtPriceX96;
     }
 
     function positionOf(bytes32 market) external view returns (Position memory) {
@@ -235,9 +235,7 @@ contract DeltaNeutralVault is AbstractCallback {
         Position storage p = _positions[market];
         if (!p.active) return (0, 0, false);
         netDelta = int256(p.spotDelta) - int256(p.shortHedge);
-        int256 diff = netDelta - p.targetDelta;
-        uint256 absDiff = diff >= 0 ? uint256(diff) : uint256(-diff);
-        driftBps = (absDiff * 10_000) / p.liquidityUnits;
+        driftBps = _driftBps(p, netDelta);
         needsRebalance = driftBps >= p.driftThresholdBps;
     }
 
@@ -245,46 +243,36 @@ contract DeltaNeutralVault is AbstractCallback {
     // Internals
     // ------------------------------------------------------------------
 
-    function _applyTick(bytes32 market, Position storage p, int24 newTick, uint256 originTimestamp) internal {
-        p.lastTick = newTick;
-        uint256 newSpot = computeSpotDelta(p.liquidityUnits, p.lowerTick, p.upperTick, newTick);
+    function _applyPrice(bytes32 market, Position storage p, int24 tick, uint160 sqrtPriceX96, uint256 originTimestamp)
+        internal
+    {
+        p.lastTick = tick;
+        p.lastSqrtPriceX96 = sqrtPriceX96;
+        uint256 newSpot = computeSpotDelta(p.liquidityUnits, p.sqrtPriceLowerX96, p.sqrtPriceUpperX96, sqrtPriceX96);
         p.spotDelta = newSpot;
 
-        uint256 absDiff;
-        {
-            int256 currentNet = int256(newSpot) - int256(p.shortHedge);
-            int256 diff = currentNet - p.targetDelta;
-            absDiff = diff >= 0 ? uint256(diff) : uint256(-diff);
-            uint256 driftBps = (absDiff * 10_000) / p.liquidityUnits;
-            if (driftBps < p.driftThresholdBps) {
-                emit SwapObservedWithinBand(market, p.poolId, newTick, currentNet, driftBps, block.timestamp);
-                return;
-            }
+        int256 net = int256(newSpot) - int256(p.shortHedge);
+        uint256 driftBps = _driftBps(p, net);
+        if (driftBps < p.driftThresholdBps) {
+            emit SwapObservedWithinBand(market, p.poolId, tick, net, driftBps, block.timestamp);
+            return;
         }
 
         uint256 prevHedge = p.shortHedge;
-        uint256 nextHedge = _boundedHedge(market, newSpot, p.targetDelta);
+        int256 desired = int256(newSpot) - p.targetDelta;
+        uint256 nextHedge = desired > 0 ? uint256(desired) : 0; // the vault only ever holds a short
         p.shortHedge = nextHedge;
         p.rebalanceCount += 1;
         p.lastRebalanceAt = block.timestamp;
-        p.totalDriftAbsorbed += absDiff;
+        p.totalDriftAbsorbed += nextHedge > prevHedge ? nextHedge - prevHedge : prevHedge - nextHedge;
 
-        emit DeltaRebalanced(market, p.poolId, newTick, newSpot, prevHedge, nextHedge, originTimestamp, block.timestamp);
+        emit DeltaRebalanced(market, p.poolId, tick, newSpot, prevHedge, nextHedge, originTimestamp, block.timestamp);
     }
 
-    /// @dev Desired hedge = max(0, spotDelta - targetDelta), capped by ExposureGuard's limit.
-    ///      Fail-closed like ExposureGuard: a market with no cap set (cap 0) gets hedge 0.
-    function _boundedHedge(bytes32 market, uint256 spotDelta, int256 targetDelta) internal view returns (uint256) {
-        int256 desired = int256(spotDelta) - targetDelta;
-        if (desired <= 0) return 0;
-        uint256 hedge = uint256(desired);
-
-        if (address(guard) != address(0)) {
-            (uint256 cap,,,) = guard.books(market);
-            if (hedge > cap) {
-                hedge = cap;
-            }
-        }
-        return hedge;
+    /// @dev |net - target| in basis points of the position's full base inventory.
+    function _driftBps(Position storage p, int256 net) internal view returns (uint256) {
+        int256 diff = net - p.targetDelta;
+        uint256 absDiff = diff >= 0 ? uint256(diff) : uint256(-diff);
+        return absDiff * 10_000 / p.liquidityUnits;
     }
 }

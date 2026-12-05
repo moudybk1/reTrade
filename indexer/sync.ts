@@ -221,7 +221,10 @@ function fold(r: Raw): boolean {
 
     case 'Rejected': {
       if (!isMarket(a.market)) return true;
-      decide(r, { market: a.market, strategy: a.strategy, type: 'rejected', requested: a.requested, accepted: '0', snap: a, remainingBefore: '0' });
+      // Room left over means the guard was paused, not full.
+      const used = BigInt(a.filled) + BigInt(a.open);
+      const room = BigInt(a.limit) > used ? BigInt(a.limit) - used : 0n;
+      decide(r, { market: a.market, strategy: a.strategy, type: 'rejected', requested: a.requested, accepted: '0', snap: a, remainingBefore: room.toString() });
       return true;
     }
 
@@ -235,6 +238,17 @@ function fold(r: Raw): boolean {
     }
 
     case 'FillApplied': {
+      const id = `fill:${a.orderId}:${a.filledTotal}`;
+      const loop = loopOf(id);
+      if (loop) {
+        db.prepare("UPDATE loops SET callback_tx = ?, callback_ts = ?, latency_sec = ?, status = 'complete' WHERE id = ?").run(
+          r.tx_hash, ts, ts - loop.origin_ts, id);
+      }
+      // Smaller fill totals for this order were superseded (the guard settled past them, e.g. two
+      // quick fills or a cancel that settled both): their callbacks change nothing, so they never
+      // land as FillApplied. Same treatment as superseded limit nonces.
+      db.prepare("UPDATE loops SET status = 'complete' WHERE kind = 'fill' AND ref = ? AND CAST(value AS INTEGER) < ? AND status = 'pending'").run(
+        a.orderId, Number(a.filledTotal));
       const order = db.prepare('SELECT * FROM orders WHERE order_id = ?').get(Number(a.orderId)) as Record<string, string> | undefined;
       if (!order) return true;
       const total = BigInt(a.filledTotal);
@@ -242,12 +256,6 @@ function fold(r: Raw): boolean {
       const done = total === BigInt(order.accepted);
       db.prepare('UPDATE orders SET filled = ?, status = ?, closed_ts = ? WHERE order_id = ?').run(
         a.filledTotal, done ? 'filled' : order.status, done ? ts : null, Number(a.orderId));
-      const id = `fill:${a.orderId}:${a.filledTotal}`;
-      const loop = loopOf(id);
-      if (loop) {
-        db.prepare("UPDATE loops SET callback_tx = ?, callback_ts = ?, latency_sec = ?, status = 'complete' WHERE id = ?").run(
-          r.tx_hash, ts, ts - loop.origin_ts, id);
-      }
       const e = getExposure(a.market);
       decide(r, { market: a.market, orderId: Number(a.orderId), strategy: Number(order.strategy), type: 'fill', requested: order.accepted, accepted: a.filledTotal, snap: e });
       e.filled += delta;
@@ -380,11 +388,13 @@ async function fetchDeltaVault() {
 export async function run() {
   let lastReconcile = 0;
   for (;;) {
+    // One unreachable RPC must not freeze the others: fold whatever was read. fold() already
+    // waits for legs from a chain that is behind.
+    const reads = await Promise.allSettled([...SOURCES.map((s) => fetchChain(s.chain, s.contracts)), fetchDeltaVault()]);
+    for (const r of reads) {
+      if (r.status === 'rejected') console.error('chain read failed, retrying:', r.reason instanceof Error ? r.reason.message : r.reason);
+    }
     try {
-      await Promise.all([
-        ...SOURCES.map((s) => fetchChain(s.chain, s.contracts)),
-        fetchDeltaVault(),
-      ]);
       foldPending();
       if (Date.now() - lastReconcile > 30_000) {
         lastReconcile = Date.now();

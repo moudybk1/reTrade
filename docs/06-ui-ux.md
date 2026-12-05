@@ -17,7 +17,7 @@ The landing page lives at `/`. Primary top navigation has four tabs: Terminal (`
    - **Right Sticky Action Rail (`372px`)**:
      - Segmented mode switcher: **Place Order (Unichain)** | **Set Max Cap (Base)**.
      - Plain-English helper copy, unit-badged inputs (`USD` / `QTY`), quick presets (`25%`, `50%`, `100%`, `Test Trim`), color-coded **Pre-Trade Guard Verdict** preview card, live 3-hop `LoopStepper`, and owner `Pause/Resume` & `Enforce` controls.
-2. **Delta Neutral (`/delta`)** — Client-side Uniswap v4 delta-neutral simulator (LP delta curve, swap shock, illustrative rebalance trace). The delta contracts are not deployed, so its `DeltaRebalanced` feed is empty until `npm run deploy -- --with-delta`.
+2. **Delta Neutral (`/delta`)** — Uniswap v4 delta-neutral simulator with the vault's rules (LP delta curve, perp short opened at LP delta, swap shock resized only past the drift band, hedged vs unhedged P&L), plus the live `DeltaNeutralVault` position and its `DeltaRebalanced` feed on Unichain Sepolia.
 3. **Markets (`/markets`)** — Multi-market portfolio table comparing `BTC-PERP`, `ETH-PERP`, and `SOL-PERP` mark prices, caps, filled/open exposure, utilization bars, and live order counts. Clicking any row selects that market and opens the Terminal.
 4. **Reactive Proof (`/loop`)** — Cross-chain verification dashboard featuring median/p95/max path latency cards (`limit`, `fill`, `cancel`), interactive latency bar chart, filterable 3-hop transaction proof table, and copyable deployed contract addresses with block explorer links.
 

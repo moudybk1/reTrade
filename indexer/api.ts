@@ -70,7 +70,7 @@ function sentence(r: Row): string {
     case 'trimmed':
       return `${who} asked for ${r.requested}. Guard accepted ${r.accepted}.`;
     case 'rejected':
-      return `${who} asked for ${r.requested}. Guard rejected it: ${r.limit_at === '0' ? 'no limit set yet' : 'no room left'}.`;
+      return `${who} asked for ${r.requested}. Guard rejected it: ${r.limit_at === '0' ? 'no limit set yet' : r.remaining_before !== null && r.remaining_before !== '0' ? 'the guard is paused' : 'no room left'}.`;
     case 'released':
       if (r.release_reason === 1) return `${who} cancelled order #${r.order_id}. ${r.accepted} contracts freed.`;
       if (r.release_reason === 2) return `Limit dropped to ${r.limit_at}. Guard cancelled order #${r.order_id}. ${r.accepted} contracts freed.`;

@@ -9,61 +9,76 @@ const INTERVAL_MS: Record<string, number> = {
   '4h': 4 * 60 * 60_000,
   '1d': 24 * 60 * 60_000,
 };
+const TTL_MS = 10_000;
 
 type RawCandle = { t: number; o: string; h: string; l: string; c: string; v: string };
+type Payload = { coin: string; interval: string; candles: { t: number; o: number; h: number; l: number; c: number; v: number }[]; lastPrice: number; changePct: number };
+
+// At most 3 coins x 6 intervals = 18 keys. The request body carries Date.now(), so Next's
+// fetch cache would store a new entry per request; this map is the cache instead. The
+// promise is stored as soon as the fetch starts, so concurrent requests share one call.
+const cache = new Map<string, { at: number; p: Promise<Payload> }>();
+
+async function load(coin: string, interval: string): Promise<Payload> {
+  const endTime = Date.now();
+  const count = 200;
+  const startTime = endTime - count * INTERVAL_MS[interval];
+  const res = await fetch('https://api.hyperliquid.xyz/info', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ type: 'candleSnapshot', req: { coin, interval, startTime, endTime } }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) throw new Error(`Upstream status ${res.status}`);
+
+  const raw = (await res.json()) as RawCandle[];
+  const seen = new Set<number>();
+  const candles = (Array.isArray(raw) ? raw : [])
+    .map((r) => ({
+      t: Math.floor(Number(r.t) / 1000),
+      o: Number(r.o),
+      h: Number(r.h),
+      l: Number(r.l),
+      c: Number(r.c),
+      v: Number(r.v),
+    }))
+    .sort((a, b) => a.t - b.t)
+    .filter((c) => {
+      if (seen.has(c.t)) return false;
+      seen.add(c.t);
+      return true;
+    })
+    .slice(-count);
+
+  const first = candles[0]?.o ?? 0;
+  const last = candles[candles.length - 1]?.c ?? 0;
+  const changePct = first > 0 ? ((last - first) / first) * 100 : 0;
+  return { coin, interval, candles, lastPrice: last, changePct };
+}
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const coin = (searchParams.get('coin') ?? 'BTC').toUpperCase();
   const interval = searchParams.get('interval') ?? '15m';
 
-  if (!COINS.has(coin) || !INTERVAL_MS[interval]) {
+  if (!COINS.has(coin) || !Object.hasOwn(INTERVAL_MS, interval)) {
     return NextResponse.json({ error: 'Invalid coin or interval' }, { status: 400 });
   }
 
-  const endTime = Date.now();
-  const count = 200;
-  const startTime = endTime - count * INTERVAL_MS[interval];
+  const key = `${coin}:${interval}`;
+  let entry = cache.get(key);
+  if (!entry || Date.now() - entry.at >= TTL_MS) {
+    const fresh = { at: Date.now(), p: load(coin, interval) };
+    fresh.p.catch(() => {
+      if (cache.get(key) === fresh) cache.delete(key);
+    });
+    cache.set(key, fresh);
+    entry = fresh;
+  }
 
   try {
-    const res = await fetch('https://api.hyperliquid.xyz/info', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ type: 'candleSnapshot', req: { coin, interval, startTime, endTime } }),
-      next: { revalidate: 10 },
-    });
-
-    if (!res.ok) {
-      return NextResponse.json({ error: `Upstream status ${res.status}` }, { status: 502 });
-    }
-
-    const raw = (await res.json()) as RawCandle[];
-    const seen = new Set<number>();
-    const candles = (Array.isArray(raw) ? raw : [])
-      .map((r) => ({
-        t: Math.floor(Number(r.t) / 1000),
-        o: Number(r.o),
-        h: Number(r.h),
-        l: Number(r.l),
-        c: Number(r.c),
-        v: Number(r.v),
-      }))
-      .sort((a, b) => a.t - b.t)
-      .filter((c) => {
-        if (seen.has(c.t)) return false;
-        seen.add(c.t);
-        return true;
-      })
-      .slice(-count);
-
-    const first = candles[0]?.o ?? 0;
-    const last = candles[candles.length - 1]?.c ?? 0;
-    const changePct = first > 0 ? ((last - first) / first) * 100 : 0;
-
-    return NextResponse.json(
-      { coin, interval, candles, lastPrice: last, changePct },
-      { headers: { 'Cache-Control': 'public, max-age=10' } },
-    );
+    return NextResponse.json(await entry.p, { headers: { 'Cache-Control': 'public, max-age=10' } });
   } catch (e) {
     return NextResponse.json(
       { error: e instanceof Error ? e.message : 'Failed to load candles' },

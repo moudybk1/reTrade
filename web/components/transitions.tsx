@@ -90,7 +90,9 @@ export function PageTransitions({ children }: { children: ReactNode }) {
     const reduce = reducedMotion();
     if (el) {
       gsap.killTweensOf(el);
-      gsap.set(el, { y: 0, opacity: 1, filter: 'none' });
+      // Clear, don't set: GSAP leaves `transform: translate(0, 0)` behind, which would make this
+      // wrapper the containing block of every position:fixed element inside the page.
+      gsap.set(el, { clearProps: 'transform,opacity,filter' });
       const blocks = el.querySelectorAll<HTMLElement>('[data-reveal]');
       const root = el.children.length === 1 ? el.children[0] : el;
       const targets = blocks.length > 0 ? blocks : root.children;

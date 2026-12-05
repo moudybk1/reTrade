@@ -101,14 +101,14 @@ export default function LimitPage() {
   if (next !== null && ready) {
     if (next === limit && status === 'applied') preview = { tone: 'neutral', text: 'Same as the current active limit.' };
     else if (next === 0n && open > 0n)
-      preview = { tone: 'warn', text: `Cancels all ${open} open contracts and rejects new orders. Filled (${filled}) is not sold.` };
+      preview = { tone: 'warn', text: `Cancels open bids newest first, up to 8 per callback (enforce() continues), and rejects new orders. Filled (${filled}) is not sold.` };
     else if (next === 0n) preview = { tone: 'warn', text: 'A cap of 0 rejects every strategy order.' };
     else if (next < filled && open > 0n)
-      preview = { tone: 'warn', text: `Below filled (${filled}). Cancels all ${open} open contracts and rejects new orders.` };
+      preview = { tone: 'warn', text: `Below filled (${filled}). Cancels open bids newest first, up to 8 per callback (enforce() continues); new orders rejected.` };
     else if (next < filled)
       preview = { tone: 'warn', text: `Below filled (${filled}). Guard never sells filled positions; new orders are rejected.` };
     else if (next < used)
-      preview = { tone: 'accent', text: `Auto-cancels up to ${used - next} open contracts on Unichain Sepolia (newest first).` };
+      preview = { tone: 'accent', text: `Reactive callback cancels newest bids to free ${used - next}+ contracts, up to 8 bids per callback (enforce() continues).` };
     else if (next < limit) preview = { tone: 'neutral', text: 'Reduces available room. No open orders need to be cancelled.' };
     else if (next > limit) preview = { tone: 'bid', text: `Adds +${next - limit} contracts of shared room across all three strategies.` };
   }
