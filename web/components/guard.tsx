@@ -393,6 +393,16 @@ export function Empty({
   );
 }
 
+// `next dev` is development, `next build` is production. The `npm run indexer` hint only helps someone
+// running the repo; a visitor of the deployed site gets a plain status line instead.
+const DEV = process.env.NODE_ENV !== 'production';
+const PROD_DOWN = 'The history service is not responding right now and retries on its own. Live onchain reads and trading still work.';
+
+/** Body of an empty state when the indexer API is unreachable: the setup hint in dev, a status line in production. */
+export function IndexerDown({ dev, prod = PROD_DOWN }: { dev: ReactNode; prod?: ReactNode }) {
+  return <>{DEV ? dev : prod}</>;
+}
+
 export function ApiDown({ retry }: { retry: () => void }) {
   return (
     <div
@@ -402,8 +412,15 @@ export function ApiDown({ retry }: { retry: () => void }) {
       <div className="flex items-center gap-2">
         <WarningCircle size={15} className="shrink-0 text-ask-fg" aria-hidden />
         <span>
-          <strong className="font-bold text-fg">Indexer offline:</strong> Historical tables require{' '}
-          <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-fg">npm run indexer</code>. Live onchain RPC reads &amp; trading remain active.
+          <strong className="font-bold text-fg">History unavailable:</strong>{' '}
+          <IndexerDown
+            dev={
+              <>
+                Historical tables require{' '}
+                <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-fg">npm run indexer</code>. Live onchain RPC reads &amp; trading remain active.
+              </>
+            }
+          />
         </span>
       </div>
       <Button variant="ghost" size="xs" onClick={retry}>

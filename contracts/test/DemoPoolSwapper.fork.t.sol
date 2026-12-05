@@ -42,7 +42,10 @@ contract DemoPoolSwapperForkTest is Test {
         if (bytes(rpc).length == 0) return;
         vm.createSelectFork(rpc);
         forked = true;
-        PoolKey memory key = PoolKey({currency0: address(0), currency1: USDC, fee: 4242, tickSpacing: 42, hooks: address(0)});
+        // Not the live demo pool's key (fee 4242, see contracts/script/deploy.ts): that pool already exists on
+        // Unichain Sepolia, so initialize() would revert PoolAlreadyInitialized. A fork never broadcasts, so a
+        // fee of its own keeps this pool fresh on every run. Zero liquidity, so the fee changes no assertion.
+        PoolKey memory key = PoolKey({currency0: address(0), currency1: USDC, fee: 4243, tickSpacing: 42, hooks: address(0)});
         swapper = new DemoPoolSwapper(IPoolManagerV4(POOL_MANAGER), key, _sqrt(1500));
     }
 

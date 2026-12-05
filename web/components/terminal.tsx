@@ -39,6 +39,7 @@ import {
   DecisionTag,
   Empty,
   ExposureBar,
+  IndexerDown,
   LimitStatus,
   LoopStepper,
   Num,
@@ -57,6 +58,7 @@ import {
   LASNA,
   LOCAL,
   OPERATOR,
+  PLACE_BID_GAS,
   STRATEGY_ID,
   TRADER,
   UNICHAIN,
@@ -558,6 +560,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
             functionName: 'placeBid',
             args: [market.id, STRATEGY_ID[strategy], price!, qty!],
             chainId: UNICHAIN,
+            gas: PLACE_BID_GAS,
           }),
         ),
     };
@@ -1062,14 +1065,14 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                   </div>
                 ) : down(liveOrders) ? (
                   <Empty
-                    title="Live order table requires the local indexer"
+                    title="Live order table unavailable"
                     action={
                       <Button variant="ghost" size="xs" onClick={() => liveOrders.refetch()}>
                         Retry Connection
                       </Button>
                     }
                   >
-                    Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to stream resting DemoVenue bids. Your onchain Shared Exposure Guard above remains live via RPC.
+                    <IndexerDown dev={<>Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to stream resting DemoVenue bids. Your onchain Shared Exposure Guard above remains live via RPC.</>} />
                   </Empty>
                 ) : liveList.length === 0 ? (
                   <Empty
@@ -1286,7 +1289,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       </Button>
                     }
                   >
-                    Run <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to inspect historical ExposureGuard math snapshots.
+                    <IndexerDown dev={<>Run <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to inspect historical ExposureGuard math snapshots.</>} />
                   </Empty>
                 ) : filteredDecisions.length === 0 ? (
                   <Empty title="No matching guard decisions">
@@ -1386,7 +1389,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       </Button>
                     }
                   >
-                    Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to view historical orders.
+                    <IndexerDown dev={<>Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to view historical orders.</>} />
                   </Empty>
                 ) : !allOrders.data || allOrders.data.items.length === 0 ? (
                   <Empty title={`No historical orders on ${market.symbol}`}>
@@ -1516,7 +1519,7 @@ export function TradingTerminal({ initialRail = 'trade' }: { initialRail?: RailM
                       </Button>
                     }
                   >
-                    Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to inspect Base Sepolia limit updates.
+                    <IndexerDown dev={<>Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to inspect Base Sepolia limit updates.</>} />
                   </Empty>
                 ) : !limitsApi.data || limitsApi.data.items.length === 0 ? (
                   <Empty title={`No cap updates recorded for ${market.symbol}`}>

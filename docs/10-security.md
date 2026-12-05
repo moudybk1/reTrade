@@ -22,6 +22,6 @@
 
 ## Web & API Security
 
-- Indexer REST API is strictly **read-only** with in-memory rate limiting (`180 req/min`) and parameterized SQLite queries.
+- Indexer REST API is strictly **read-only** with in-memory rate limiting (`600 req/min` per IP) and parameterized SQLite queries.
 - Next.js sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Content-Security-Policy: frame-ancestors 'none'`, and HSTS headers in [`web/next.config.ts`](../web/next.config.ts).
 - Private RPC API keys remain server-side only (`BASE_SEPOLIA_RPC`, `UNICHAIN_SEPOLIA_RPC`) and are never injected into the client bundle.

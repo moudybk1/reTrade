@@ -22,6 +22,11 @@ export const STRATEGY = { mm: 1, twap: 2, agentic: 3 } as const;
 export type Strategy = keyof typeof STRATEGY;
 export const STRATEGY_NAME: Record<number, Strategy> = { 1: 'mm', 2: 'twap', 3: 'agentic' };
 
+// Fixed gas for ExposureGuard.placeBid (max 341,865 in the Foundry gas report). An estimate taken while the
+// live-order list is empty undershoots once other bids land first, and those bids revert out of gas.
+// Unused gas is refunded, so the headroom costs nothing.
+export const PLACE_BID_GAS = 450_000n;
+
 export type ChainKey = 'base' | 'unichain' | 'lasna';
 type ChainInfo = { id: number; name: string; explorer: string; envVar: string; publicRpc: string; localPort: number };
 

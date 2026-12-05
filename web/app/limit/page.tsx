@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Lightning } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useAccount, useConnect, useReadContract, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi';
-import { ApiDown, Empty, ExposureBar, LimitStatus, LoopStepper, Num, TxLink, short, useToast } from '@/components/guard';
+import { ApiDown, Empty, ExposureBar, IndexerDown, LimitStatus, LoopStepper, Num, TxLink, short, useToast } from '@/components/guard';
 import { AssetBadge, useMarket } from '@/components/market';
 import { Button, ButtonLink, Field, INPUT, Notice, Panel, Skeleton, Tag, cx } from '@/components/ui';
 import { clock, useApi, useNow } from '@/lib/api';
@@ -351,14 +351,14 @@ export default function LimitPage() {
           </div>
         ) : history.isError ? (
           <Empty
-            title="Limit history requires the local indexer"
+            title="Limit history unavailable"
             action={
               <Button variant="ghost" size="xs" onClick={() => history.refetch()}>
                 Retry
               </Button>
             }
           >
-            Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to inspect historical cap changes.
+            <IndexerDown dev={<>Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to inspect historical cap changes.</>} />
           </Empty>
         ) : !history.data || history.data.items.length === 0 ? (
           <Empty title={`No cap updates published for ${market.symbol} yet`}>
