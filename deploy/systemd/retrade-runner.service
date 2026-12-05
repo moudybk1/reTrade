@@ -1,0 +1,22 @@
+[Unit]
+Description=reTrade demo bots (Market Maker, TWAP, Agentic) on BTC-PERP, low-cost settings
+After=network-online.target retrade-web.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/retrade
+Environment=PATH=/opt/node22/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+# Every venue cancel or fill runs a paid Reactive loop (~0.014 lREACT): tick once a minute, re-quote the
+# MM only after a 0.5% move, and keep a reserve for live demos. Bids themselves need no Reactive loop.
+Environment=RUNNER_TICK_MS=60000
+Environment=MM_REQUOTE_BPS=50
+Environment=MIN_REACTIVE_LREACT=0.15
+Environment=NANSEN_SIGNAL_URL=http://127.0.0.1:3400/api/nansen
+Environment=NANSEN_SIGNAL_MIN=60
+ExecStart=/opt/node22/bin/node --env-file-if-exists=.env runner/run.ts
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

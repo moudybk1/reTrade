@@ -1,20 +1,28 @@
 // Three strategies, one guard. Each strategy only knows submit() and cancel(); none of them
 // tracks the shared limit:
-//   market maker: keeps one resting bid, re-quoted every tick
+//   market maker: keeps one resting bid near the live Hyperliquid mid, re-quoted as the price moves
 //   TWAP:         works a total in slices, counting what the guard accepted, not what it asked
-//   Agentic:      reads cached Nansen Smart Money Hyperliquid Perps flow (when NANSEN_API_KEY
-//                 is set, 15-min disk cache to conserve credits) + live Hyperliquid mark price
+//   Agentic:      follows the web app's Nansen Smart Money signal (/api/nansen) + live mid
 //
-//   npx tsx --env-file-if-exists=.env runner/run.ts
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { MARKET_SYMBOL, ROOT, sleep } from '../shared/config.ts';
-import { cancel, exposure, submit } from './guard.ts';
+//   npm run runner
+//
+// Cost: placing a bid is a plain Unichain tx, but every venue cancel or fill also runs a paid Reactive
+// loop (about 0.014 lREACT). For a long-running demo (deploy/systemd/retrade-runner.service) set
+//   RUNNER_TICK_MS=60000        one tick a minute
+//   MM_REQUOTE_BPS=50           re-quote only after the mid moves 0.5% (default 0: every tick)
+//   MIN_REACTIVE_LREACT=0.15    below this Reactive balance the MM keeps its bid (default 0: off)
+import { MARKET_SYMBOL, deployments, sleep } from '../shared/config.ts';
+import { cancel, exposure, lasna, submit } from './guard.ts';
 
 const TICK_MS = Number(process.env.RUNNER_TICK_MS ?? 5000);
+const REQUOTE_BPS = Number(process.env.MM_REQUOTE_BPS ?? 0);
+const MIN_REACTIVE = BigInt(Math.round(Number(process.env.MIN_REACTIVE_LREACT ?? 0) * 1e18));
+const REACTIVE = deployments().contracts.reactive.address;
 const BASE_COIN = MARKET_SYMBOL.split('-')[0]; // BTC
-const NANSEN_KEY = process.env.NANSEN_API_KEY ?? '';
-const NANSEN_TTL_MS = Math.max(120, Number(process.env.NANSEN_CACHE_TTL_SEC ?? 900)) * 1000;
-const CACHE_PATH = `${ROOT}.nansen-cache.json`;
+// The web route holds the Nansen key and its 15-min cache, so bot and UI share one client and one
+// cache. Asked at most every NANSEN_SIGNAL_MIN minutes: the bot alone costs about 24 calls a day.
+const SIGNAL_URL = process.env.NANSEN_SIGNAL_URL ?? 'http://localhost:3000/api/nansen';
+const SIGNAL_MS = Number(process.env.NANSEN_SIGNAL_MIN ?? 60) * 60_000;
 
 let mid = 60_000;
 
@@ -34,63 +42,19 @@ async function refreshLiveMid() {
   }
 }
 
-type CachedSignal = { fetchedAt: number; trades: { side: 'Long' | 'Short'; action?: string; valueUsd: number }[] };
+type Bias = 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+let signal: { bias: Bias | null; at: number } = { bias: null, at: 0 };
 
-function isBullishFlow(side: 'Long' | 'Short', action = ''): boolean {
-  const a = action.toLowerCase();
-  const isReducing = a.includes('reduce') || a.includes('close');
-  return side === 'Long' ? !isReducing : isReducing;
-}
-
-async function readNansenBias(coin: string): Promise<'BULLISH' | 'BEARISH' | 'NEUTRAL' | null> {
-  if (!NANSEN_KEY) return null;
-  let cache: Record<string, CachedSignal> = {};
+async function readNansenBias(coin: string): Promise<Bias | null> {
+  if (signal.at && Date.now() - signal.at < SIGNAL_MS) return signal.bias;
   try {
-    if (existsSync(CACHE_PATH)) cache = JSON.parse(readFileSync(CACHE_PATH, 'utf8'));
+    const res = await fetch(`${SIGNAL_URL}?coin=${coin}`, { signal: AbortSignal.timeout(15_000) });
+    const body = (await res.json()) as { summary?: { bias?: Bias } };
+    signal = { bias: body.summary?.bias ?? null, at: Date.now() };
   } catch {
-    cache = {};
+    signal = { bias: null, at: Date.now() }; // no web app or no key: Agentic trades without a bias
   }
-
-  let entry = cache[coin];
-  if (!entry || Date.now() - entry.fetchedAt >= NANSEN_TTL_MS) {
-    try {
-      const res = await fetch('https://api.nansen.ai/api/v1/smart-money/perp-trades', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: NANSEN_KEY },
-        body: JSON.stringify({
-          only_new_positions: false,
-          filters: { token_symbol: coin, value_usd: { min: 2500 } },
-          pagination: { page: 1, per_page: 25 },
-          order_by: [{ field: 'block_timestamp', direction: 'DESC' }],
-        }),
-      });
-      if (res.ok) {
-        const raw = (await res.json()) as { data?: { side?: string; action?: string; value_usd?: number }[] };
-        entry = {
-          fetchedAt: Date.now(),
-          trades: (raw.data ?? []).map((r) => ({
-            side: String(r.side ?? '').toLowerCase().includes('short') ? 'Short' : 'Long',
-            action: String(r.action ?? ''),
-            valueUsd: Number(r.value_usd ?? 0),
-          })),
-        };
-        cache[coin] = entry;
-        writeFileSync(CACHE_PATH, JSON.stringify(cache));
-      }
-    } catch {
-      // fall back to stale cache if present
-    }
-  }
-  if (!entry || entry.trades.length === 0) return null;
-  let buyUsd = 0;
-  let sellUsd = 0;
-  for (const t of entry.trades) {
-    if (isBullishFlow(t.side, t.action)) buyUsd += t.valueUsd;
-    else sellUsd += t.valueUsd;
-  }
-  const tot = buyUsd + sellUsd;
-  const pct = tot > 0 ? (buyUsd / tot) * 100 : 50;
-  return pct >= 58 ? 'BULLISH' : pct <= 42 ? 'BEARISH' : 'NEUTRAL';
+  return signal.bias;
 }
 
 function report(name: string, r: Awaited<ReturnType<typeof submit>>) {
@@ -99,10 +63,20 @@ function report(name: string, r: Awaited<ReturnType<typeof submit>>) {
 }
 
 let mmOrder: bigint | null = null;
+let mmQuotedMid = 0;
 async function marketMaker() {
-  if (mmOrder !== null) await cancel(mmOrder);
+  if (mmOrder !== null) {
+    if ((Math.abs(mid - mmQuotedMid) / mmQuotedMid) * 10_000 < REQUOTE_BPS) return;
+    if (MIN_REACTIVE > 0n && (await lasna.getBalance({ address: REACTIVE })) < MIN_REACTIVE) {
+      console.log('MM       kept its bid: the Reactive balance is at the reserve and a re-quote costs a loop');
+      return;
+    }
+    // A guard enforce or a fill may already have closed it; either way, quote fresh.
+    await cancel(mmOrder).catch(() => {});
+  }
   const r = await submit('mm', BigInt(Math.round(mid * 0.999)), 5n);
   mmOrder = r.orderId;
+  mmQuotedMid = mid;
   report('MM', r);
 }
 
@@ -118,7 +92,7 @@ async function agentic(tick: number) {
   if (tick % 4 !== 3) return;
   const bias = await readNansenBias(BASE_COIN);
   if (bias === 'BEARISH') {
-    console.log(`Agentic  skipped bid — Nansen Smart Money bias on ${BASE_COIN} is BEARISH`);
+    console.log(`Agentic  skipped bid: Nansen Smart Money bias on ${BASE_COIN} is BEARISH`);
     return;
   }
   const qty = bias === 'BULLISH' ? 20n : 15n;

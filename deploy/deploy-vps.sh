@@ -17,9 +17,15 @@ echo "==> Building Next.js production bundle..."
 npm run build:web
 
 echo "==> Syncing systemd units and restarting services..."
-install -m 644 deploy/systemd/retrade-indexer.service deploy/systemd/retrade-web.service /etc/systemd/system/
+install -m 644 deploy/systemd/retrade-indexer.service deploy/systemd/retrade-web.service deploy/systemd/retrade-runner.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl restart retrade-indexer retrade-web
+# The demo bots sign bids, so they only run where the operator key is in .env.
+if grep -q '^OPERATOR_PRIVATE_KEY=.' .env; then
+  systemctl enable --quiet retrade-runner
+  systemctl restart retrade-runner
+  echo "Demo bots: $(systemctl is-active retrade-runner)"
+fi
 
 sleep 5
 echo -n "Indexer health: "; curl -s http://127.0.0.1:4400/api/v1/health || echo "not ready yet"

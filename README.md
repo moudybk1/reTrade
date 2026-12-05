@@ -99,7 +99,7 @@ Re-measure anytime with `npm run latency -- --path limit|fill|cancel --count 10`
 ## Web Terminal Features
 
 - **Landing page (`/`)** and **Unified Pro Trading Terminal (`/trade`)**: Flat Shared Exposure Guard command strip, TradingView candlestick & volume chart and live side-by-side L2 Market Depth (reference data: Hyperliquid mainnet, off-chain) with DemoVenue open-bid (Unichain Sepolia) and simulated LP range overlays, stepped Exposure History chart, 3-mode execution ticket (`Bot Order` (long only) · `Delta Hedge` (simulated perp short) · `Risk Cap`), and tabbed Open Orders / Order History / Guard Decisions / Cross-Chain Proofs / Cap History / **Smart Money (Nansen)**.
-- **Nansen Smart Money Signal Layer (`/api/nansen` + `runner/run.ts`)**: Server-side integration with `POST https://api.nansen.ai/api/v1/smart-money/perp-trades` restricted to `BTC`, `ETH`, and `SOL` with 15-minute disk+memory caching (`.nansen-cache.json`) and 60s refresh cooldown to minimize credit usage. Classifies true directional order flow (`Open/Add Long` + `Reduce/Close Short` = Buying pressure vs `Open/Add Short` + `Reduce/Close Long` = Selling pressure) and bridges signals directly to `Agentic AI` bids or `Base Sepolia` Risk Cap tightening.
+- **Nansen Smart Money Signal Layer (`/api/nansen` + `runner/run.ts`)**: Server-side integration with `POST https://api.nansen.ai/api/v1/smart-money/perp-trades` restricted to `BTC`, `ETH`, and `SOL` with 15-minute disk+memory caching (`.nansen-cache.json`) and 60s refresh cooldown to minimize credit usage. Classifies true directional order flow (`Open/Add Long` + `Reduce/Close Short` = Buying pressure vs `Open/Add Short` + `Reduce/Close Long` = Selling pressure) and bridges signals directly to `Agentic AI` bids or `Base Sepolia` Risk Cap tightening. The Agentic bot in `runner/run.ts` reads the same signal from `/api/nansen` (at most once an hour), so the bot and the UI share one key and one cache.
 - **Uniswap v4 Delta-Neutral Simulator (`/delta`)**: Client-side simulator with the vault's rules: concentrated liquidity delta curve across `[Pa, Pb]`, a perp short opened at LP delta, swap shock with a 3-hop rebalance trace that resizes the short only when drift crosses the band, hedged vs unhedged P&L (the residual is the gamma cost), live vault state on Unichain Sepolia, and unhedged drift cost comparison (`Reactive Omni ~2s` vs Keeper vs Bridge). The `DeltaRebalanced` feed (`/api/v1/delta/rebalances`) streams the vault's real hedge trades.
 - **Reactive Proof & Latency Explorer (`/loop`)**: Live 3-hop cross-chain transaction ledger (with verified testnet snapshot fallback when offline), interactive Risk Window Leakage benchmark, latency histogram, and verified contract addresses.
 - **Single-VPS Deployment Kit (`deploy/`)**: systemd units (`deploy/systemd/`), `Caddyfile` (auto-HTTPS), and `deploy-vps.sh`. See [Production Deployment](#production-deployment).
@@ -167,12 +167,13 @@ Prod runs on a single VPS, from a git clone in `/opt/retrade`: the landing page 
 cd /opt/retrade && git pull origin main && bash deploy/deploy-vps.sh
 ```
 
-The script installs dependencies, builds the web app, syncs the systemd units and restarts both services, then prints their health.
+The script installs dependencies, builds the web app, syncs the systemd units and restarts the services, then prints their health.
 
 | Piece | Where |
 | --- | --- |
 | Web (Next.js) | systemd `retrade-web`, `127.0.0.1:3400` |
 | Indexer API | systemd `retrade-indexer`, `127.0.0.1:4400` |
+| Demo bots | systemd `retrade-runner`, only when `OPERATOR_PRIVATE_KEY` is in `.env`: BTC-PERP, one tick a minute, MM re-quotes after a 0.5% move, keeps 0.15 lREACT for live demos |
 | Reverse proxy | Caddy, `/etc/caddy/Caddyfile` (copy in `deploy/Caddyfile`); `/api/v1/*` goes to the indexer, the rest to web |
 | Node.js | `/opt/node22/bin` (not on the default `PATH`) |
 | Secrets and public URLs | `/opt/retrade/.env`, never committed (`NEXT_PUBLIC_API_URL=/api/v1`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_URL`) |
