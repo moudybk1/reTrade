@@ -2,7 +2,7 @@
 
 ## Summary & Core Decisions
 
-**reTrade** enforces one shared long exposure cap across three automated trading strategies (**Market Maker**, **TWAP**, and **Agentic AI**) directly onchain via **Reactive Network**, with zero keepers and zero centralized servers in the enforcement path. Caps are published on **Base Sepolia**, enforced on **Unichain Sepolia**, and hold even when every offchain service is offline.
+**reTrade** enforces one shared long exposure cap across three automated trading strategies (**Market Maker**, **TWAP**, and **Agentic AI**) directly onchain via **Reactive Network**, with no keeper or central server in the enforcement path. Caps are published on **Base Sepolia**, enforced on **Unichain Sepolia**, and hold even when every offchain service is offline.
 
 | Decision | Final Choice |
 | --- | --- |

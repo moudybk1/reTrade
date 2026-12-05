@@ -29,5 +29,5 @@ Even when each strategy enforces its own local cap, combined exposure can breach
 1. **Cross-Chain Cap Governance**: Trader publishes `setLimit(market, maxLong)` on Base Sepolia, and Reactive relays `onLimitSet` to Unichain Sepolia.
 2. **Pre-Trade Guard Enforcement**: Operator or owner submits `placeBid(market, strategy, price, qty)` on Unichain Sepolia. The guard accepts it in full, trims it to the remaining room, or emits `Rejected`.
 3. **Automatic Cap Reduction**: Lowering the cap below `filled + open` triggers immediate newest-first cancellation of resting bids on `DemoVenue`.
-4. **Autonomous Fill & Cancel Accounting**: Venue fills and venue-side cancels update `ExposureGuard` via Reactive callbacks without trusting the trader or runner.
+4. **Fill & Cancel Accounting**: Venue fills and venue-side cancels update `ExposureGuard` via Reactive callbacks without trusting the trader or runner.
 5. **Emergency Controls**: Owner can `pause()` / `unpause()` new bids (while keeping callbacks and cancels live) and `withdraw()` unused callback gas balances.
