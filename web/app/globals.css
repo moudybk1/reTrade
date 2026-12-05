@@ -97,6 +97,12 @@
     text-rendering: optimizeLegibility;
   }
 
+  /* Entrance animations tilt sections in 3D before they reveal; clip keeps that from widening the page on phones. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: var(--font-sans);
     font-size: 13.5px;

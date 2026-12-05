@@ -330,6 +330,8 @@ export function LivePriceChart({
     const pal = readThemePalette();
     for (const line of orderLinesRef.current) cs.removePriceLine(line);
     orderLinesRef.current = [];
+    // On a phone-width chart the "TWAP #23 (5)" titles stack over the candles: keep only the price labels.
+    const titles = (hostRef.current?.clientWidth ?? 0) >= 560;
 
     for (const o of openOrders) {
       const price = Number(o.price);
@@ -341,7 +343,7 @@ export function LivePriceChart({
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: true,
-        title: `${STRATEGY_LABEL[o.strategy]} #${o.orderId} (${rem})`,
+        title: titles ? `${STRATEGY_LABEL[o.strategy]} #${o.orderId} (${rem})` : '',
       });
       orderLinesRef.current.push(line);
     }
@@ -375,7 +377,7 @@ export function LivePriceChart({
   const up = changePct >= 0;
 
   const controls = (
-    <div className="flex items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       <div role="tablist" aria-label="Chart timeframe" className="flex items-center gap-0.5 rounded-lg border border-line bg-void p-0.5">
         {INTERVALS.map((iv) => (
           <button
@@ -419,9 +421,11 @@ export function LivePriceChart({
   const canvasBody = (
     <div className="relative" style={{ height }}>
       <div ref={hostRef} className="h-full w-full" />
-      <span className="pointer-events-none absolute top-2 left-2.5 z-10 rounded-md border border-line-subtle bg-canvas/85 px-1.5 py-0.5 text-[10px] text-fg-3">
+      <span className="pointer-events-none absolute top-2 left-2.5 z-10 max-w-[calc(100%-96px)] rounded-md border border-line-subtle bg-canvas/85 px-1.5 py-0.5 text-[10px] text-fg-3">
         Reference price: Hyperliquid (offchain)
-        {openOrders.length > 0 ? ' · dashed lines: DemoVenue bids (Unichain Sepolia)' : ''}
+        {openOrders.length > 0 ? (
+          <span className="hidden sm:inline"> · dashed lines: DemoVenue bids (Unichain Sepolia)</span>
+        ) : null}
       </span>
       {q.isLoading ? (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-canvas/85 p-4">
@@ -483,7 +487,7 @@ export function LivePriceChart({
           {q.data ? (
             <span className={cx('num text-[12px] font-bold', up ? 'text-bid-fg' : 'text-ask-fg')}>
               {up ? '+' : ''}
-              {changePct.toFixed(2)}%
+              {changePct.toFixed(2)}%<span className="ml-1 font-medium opacity-70">24h</span>
             </span>
           ) : null}
         </div>
@@ -933,8 +937,9 @@ export function DeltaProfileChart({
   const fmtAxisDelta = (v: number) => (v >= 10 ? v.toFixed(1) : v >= 1 ? v.toFixed(2) : v.toFixed(3));
 
   return (
-    <div className="w-full overflow-hidden">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-[220px] w-full select-none" role="img" aria-label="Uniswap v4 LP Spot Delta vs Reactive Perp Hedge Curve">
+    <div className="w-full overflow-x-auto sm:overflow-hidden">
+      {/* Below sm the curve keeps a readable width and scrolls sideways instead of shrinking its labels. */}
+      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full min-w-[480px] select-none sm:h-[220px] sm:min-w-0" role="img" aria-label="Uniswap v4 LP Spot Delta vs Reactive Perp Hedge Curve">
         <defs>
           <linearGradient id="deltaSpotFill" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--bid)" stopOpacity="0.22" />

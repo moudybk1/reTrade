@@ -32,6 +32,8 @@ export const guardAbi = parseAbi([
   'function books(bytes32 market) view returns (uint256 limit, uint256 limitNonce, uint256 filled, uint256 open)',
   'function remaining(bytes32 market) view returns (uint256)',
   'function reservations(uint256 orderId) view returns (bytes32 market, uint8 strategy, uint256 reserved, uint256 filledSeen, bool live)',
+  'function orderCount(bytes32 market) view returns (uint256)',
+  'function orderIdAt(bytes32 market, uint256 index) view returns (uint256)',
   'event Reserved(bytes32 indexed market, uint8 indexed strategy, uint256 indexed orderId, uint256 requested, uint256 accepted, uint256 remainingAfter, uint256 timestamp)',
   'event Rejected(bytes32 indexed market, uint8 indexed strategy, uint256 requested, uint256 limit, uint256 filled, uint256 open, uint256 timestamp)',
   'event LimitApplied(bytes32 indexed market, uint256 maxLong, uint256 nonce, uint256 originTimestamp, uint256 timestamp)',
