@@ -1,6 +1,6 @@
 // Reads events from the three chains into raw_logs, then folds them into the derived
 // tables (docs/09-database.md, "Event-to-table mapping"). Only this file writes to the database.
-import { decodeEventLog, pad, toHex } from 'viem';
+import { InvalidParamsRpcError, decodeEventLog, pad, toHex } from 'viem';
 import type { Abi } from 'viem';
 import { deltaVaultAbi, guardAbi, reactiveAbi, registryAbi, venueAbi } from '../shared/abi.ts';
 import { CHAINS, MARKETS, publicClient, sleep } from '../shared/config.ts';
@@ -36,6 +36,23 @@ type Raw = {
 
 // ---------------------------------------------------------------- fetch
 
+/**
+ * Public RPCs sit behind load balancers: getBlockNumber can be answered by a node one block ahead of
+ * the node that then answers getLogs, which rejects the range as "block range extends beyond current
+ * head block". Give that node a moment to catch up and ask again. Any other error still fails the read.
+ */
+async function untilCaughtUp<T>(read: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read();
+    } catch (e) {
+      const lagging = e instanceof InvalidParamsRpcError && /beyond current head/i.test(e.details ?? '');
+      if (!lagging || attempt === 5) throw e;
+      await sleep(250 * attempt);
+    }
+  }
+}
+
 async function fetchChain(chain: ChainKey, contracts: ContractName[]) {
   const client = publicClient(chain);
   const head = await client.getBlockNumber();
@@ -54,7 +71,7 @@ async function fetchChain(chain: ChainKey, contracts: ContractName[]) {
     }
 
     const pageLogs = await Promise.all(
-      pages.map(({ from, to }) => client.getLogs({ address: addresses, fromBlock: from, toBlock: to })),
+      pages.map(({ from, to }) => untilCaughtUp(() => client.getLogs({ address: addresses, fromBlock: from, toBlock: to }))),
     );
     const logs = pageLogs.flat();
     const lastTo = pages[pages.length - 1].to;
@@ -338,7 +355,11 @@ async function reconcile() {
   balances.reactive = (await publicClient('lasna').getBalance({ address: d.contracts.reactive.address })).toString();
 }
 
-let deltaLastBlock = d.delta?.vault ? BigInt(d.delta.vault.deployBlock - 1) : 0n;
+// Saved in meta, keyed by vault, so a restart resumes where it stopped. Rescanning from the vault's
+// deploy block on every restart was a burst of hundreds of getLogs calls that public RPCs answer with 429.
+const DELTA_CURSOR = `deltaLastBlock:${d.delta?.vault?.address.toLowerCase()}`;
+const savedDelta = db.prepare('SELECT value FROM meta WHERE key = ?').get(DELTA_CURSOR) as { value: string } | undefined;
+let deltaLastBlock = savedDelta ? BigInt(savedDelta.value) : d.delta?.vault ? BigInt(d.delta.vault.deployBlock - 1) : 0n;
 
 async function fetchDeltaVault() {
   const dv = d.delta?.vault;
@@ -349,7 +370,7 @@ async function fetchDeltaVault() {
 
   for (let from = deltaLastBlock + 1n; from <= head; from += CHUNK) {
     const to = from + CHUNK - 1n > head ? head : from + CHUNK - 1n;
-    const logs = await client.getLogs({ address: dv.address, fromBlock: from, toBlock: to });
+    const logs = await untilCaughtUp(() => client.getLogs({ address: dv.address, fromBlock: from, toBlock: to }));
     if (logs.length > 0) {
       tx(() => {
         for (const log of logs) {
@@ -382,6 +403,7 @@ async function fetchDeltaVault() {
       });
     }
     deltaLastBlock = to;
+    db.prepare('INSERT OR REPLACE INTO meta VALUES (?, ?)').run(DELTA_CURSOR, String(to));
   }
 }
 
