@@ -10,9 +10,11 @@ import {
   Copy,
   Gauge,
   GitBranch,
+  List,
   SignOut,
   Wallet,
   Waves,
+  X,
 } from '@phosphor-icons/react';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
@@ -25,7 +27,6 @@ import type { Exposure, Health } from '@/lib/api';
 import { BASE, CHAIN, DEPLOYED, LOCAL, OPERATOR, REPO_URL, SITE_URL, TRADER, UNICHAIN, appHref, wagmi } from '@/lib/config';
 import { LimitStatus, Num, ToastProvider, short, useToast } from './guard';
 import { InstrumentSelector, MarketProvider, useMarket, useOnChainMarkets } from './market';
-import { gsap } from 'gsap';
 import { Field } from './three/field';
 import { PageTransitions } from './transitions';
 import { BrandWordmark, Button, ButtonLink, Notice, Tag, cx } from './ui';
@@ -68,7 +69,7 @@ function ShellInner({ children }: { children: ReactNode }) {
   const isTerminal = path === '/trade';
 
   return (
-    <div className={cx('relative flex min-h-dvh flex-col', !isLanding && 'pb-16 lg:pb-0')}>
+    <div className="relative flex min-h-dvh flex-col">
       <Field />
       <div className="field-vignette" aria-hidden />
       <Header landing={isLanding} />
@@ -93,24 +94,25 @@ function ShellInner({ children }: { children: ReactNode }) {
         </PageTransitions>
       </main>
       <Footer fullBleed={isTerminal} />
-      {isLanding ? null : <MobileNav />}
     </div>
   );
 }
 
-/** Floating glass bar · wordmark · page nav with a GSAP-sliding indicator · chain status · wallet. */
+/**
+ * App header: a full-width bar pinned to the top, 56px tall (MarketInstrumentBar sticks right under it).
+ * Wordmark · page links (desktop) · chain status · wallet · menu toggle (below lg).
+ */
 function Header({ landing }: { landing: boolean }) {
   if (landing) return <LandingHeader />;
   return (
-    <header className="sticky top-0 z-30 px-2 pt-2 sm:px-3 sm:pt-3">
-      <div className="glass-bar mx-auto flex h-[58px] w-full max-w-[1640px] items-center justify-between gap-3 rounded-2xl px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-5">
-          <BrandWordmark href={SITE_URL + '/'} height={24} />
-          <PrimaryNav />
-        </div>
-        <div className="flex items-center gap-2">
+    <header className="sticky top-0 z-30 h-14 border-b border-line bg-void/90 font-button backdrop-blur-xl">
+      <div className="mx-auto flex h-full w-full max-w-[1640px] items-center gap-8 px-3 sm:px-4">
+        <BrandWordmark href={SITE_URL + '/'} height={24} />
+        <PrimaryNav />
+        <div className="ml-auto flex items-center gap-2">
           {DEPLOYED ? <NetworkPill /> : null}
           <WalletButton />
+          <MobileMenu />
         </div>
       </div>
     </header>
@@ -154,39 +156,83 @@ function isActive(href: string, path: string): boolean {
   return path === href;
 }
 
+/** Desktop page links. Active page = bright label + mint underline sitting on the header's bottom border. */
 function PrimaryNav() {
   const path = usePathname();
-
-  function hover(e: React.MouseEvent<HTMLAnchorElement>, enter: boolean) {
-    const icon = e.currentTarget.querySelector('svg');
-    if (!icon || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    gsap.to(icon, { rotate: enter ? -12 : 0, scale: enter ? 1.18 : 1, duration: 0.35, ease: 'back.out(3)' });
-  }
-
   return (
-    // Active tab = bright label + filled mint icon, no box or indicator.
-    <nav aria-label="Primary" className="relative hidden items-center gap-0.5 xl:flex">
+    <nav aria-label="Primary" className="hidden h-full items-stretch lg:flex">
       {NAV.map((n) => {
         const on = isActive(n.href, path);
-        const Icon = n.icon;
         return (
           <Link
             key={n.href}
             href={n.href}
             aria-current={on ? 'page' : undefined}
-            onMouseEnter={(e) => hover(e, true)}
-            onMouseLeave={(e) => hover(e, false)}
             className={cx(
-              'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors duration-300',
-              on ? 'text-fg' : 'text-fg-3 hover:text-fg-2',
+              'relative inline-flex items-center px-3 text-[13.5px] font-medium transition-colors duration-200',
+              on
+                ? 'text-fg after:absolute after:inset-x-3 after:-bottom-px after:h-0.5 after:bg-accent'
+                : 'text-fg-3 hover:text-fg',
             )}
           >
-            <Icon size={14} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : ''} aria-hidden />
             {n.label}
           </Link>
         );
       })}
     </nav>
+  );
+}
+
+/** Below lg: a menu toggle in the header that drops the page list down under the bar. */
+function MobileMenu() {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  return (
+    <div className="lg:hidden">
+      <button
+        type="button"
+        aria-label={open ? 'Close menu' : 'Open menu'}
+        aria-expanded={open}
+        aria-controls="app-menu"
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex size-9 items-center justify-center rounded-lg text-fg-2 transition-colors hover:bg-raised hover:text-fg"
+      >
+        {open ? <X size={18} aria-hidden /> : <List size={18} aria-hidden />}
+      </button>
+      {open ? (
+        <nav id="app-menu" aria-label="Primary" className="absolute inset-x-0 top-full border-b border-line bg-void">
+          <div className="mx-auto flex max-w-[1640px] flex-col gap-0.5 px-3 py-2 sm:px-4">
+            {NAV.map((n) => {
+              const on = isActive(n.href, path);
+              const Icon = n.icon;
+              return (
+                <Link
+                  key={n.href}
+                  href={n.href}
+                  aria-current={on ? 'page' : undefined}
+                  onClick={() => setOpen(false)}
+                  className={cx(
+                    'flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors',
+                    on ? 'bg-raised text-fg' : 'text-fg-2 hover:bg-raised/60 hover:text-fg',
+                  )}
+                >
+                  <Icon size={17} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : 'text-fg-3'} aria-hidden />
+                  {n.label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      ) : null}
+    </div>
   );
 }
 
@@ -309,36 +355,6 @@ function TickerStat({
       <span className="text-[10px] font-bold tracking-wider text-fg-3 uppercase">{label}</span>
       <Num value={value} className={cx('mt-0.5 text-[13px] font-bold', c)} />
     </div>
-  );
-}
-
-function MobileNav() {
-  const path = usePathname();
-  return (
-    <nav
-      aria-label="Mobile"
-      className="glass-bar fixed inset-x-2 bottom-2 z-40 flex overflow-x-auto rounded-2xl xl:hidden"
-    >
-      {NAV.map((n) => {
-        const on = isActive(n.href, path);
-        const Icon = n.icon;
-        return (
-          <Link
-            key={n.href}
-            href={n.href}
-            aria-current={on ? 'page' : undefined}
-            className={cx(
-              'relative flex min-w-[68px] flex-1 flex-col items-center justify-center gap-0.5 py-2.5 text-[10.5px] font-medium transition-colors',
-              on ? 'text-accent' : 'text-fg-3',
-            )}
-          >
-            {on ? <span className="absolute top-0 h-0.5 w-8 rounded-full bg-accent shadow-[0_0_12px_var(--accent)]" aria-hidden /> : null}
-            <Icon size={18} weight={on ? 'duotone' : 'regular'} aria-hidden />
-            {n.label}
-          </Link>
-        );
-      })}
-    </nav>
   );
 }
 
