@@ -19,6 +19,7 @@
     "indexer": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning indexer/main.ts",
     "build:web": "cd web && npm run build",
     "web": "cd web && npm run dev",
+    "nansen:key": "bash deploy/nansen-key.sh",
     "typecheck": "tsc --noEmit && cd web && npx tsc --noEmit"
   },
   "dependencies": {
