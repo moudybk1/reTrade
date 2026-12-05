@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Be_Vietnam_Pro, Figtree, Newsreader } from 'next/font/google';
+import { Be_Vietnam_Pro, Figtree, Public_Sans } from 'next/font/google';
 import localFont from 'next/font/local';
 import { Shell } from '@/components/shell';
 import './globals.css';
@@ -30,10 +30,9 @@ const mono = Be_Vietnam_Pro({
   preload: false,
 });
 
-// Newsreader for buttons and CTA links (variable weight; opsz keeps 11 to 14px labels crisp).
-const button = Newsreader({
+// Public Sans for buttons and CTA links (variable weight, picked by the user).
+const button = Public_Sans({
   subsets: ['latin'],
-  axes: ['opsz'],
   variable: '--font-button-face',
   display: 'swap',
 });
