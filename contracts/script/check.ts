@@ -44,7 +44,14 @@ console.log('\n2. RPC endpoints & chain IDs');
 const clients: Partial<Record<ChainKey, ReturnType<typeof publicClient>>> = {};
 for (const key of ['base', 'unichain', 'lasna'] as ChainKey[]) {
   const c = CHAINS[key];
-  const url = rpcUrl(key);
+  // Host only: provider RPC URLs carry the API key in the path or query.
+  const url = (() => {
+    try {
+      return new URL(rpcUrl(key)).host;
+    } catch {
+      return 'invalid URL';
+    }
+  })();
   const client = publicClient(key);
   try {
     const [chainId, block] = await Promise.all([client.getChainId(), client.getBlockNumber()]);

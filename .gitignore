@@ -13,3 +13,6 @@ LOOP.local.md
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# Written by `next dev` when it detects an AI coding agent; regenerated per machine, not project docs.
+web/AGENTS.md
