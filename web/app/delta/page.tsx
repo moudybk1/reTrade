@@ -14,7 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatUnits } from 'viem';
-import { useReadContract } from 'wagmi';
+import { useReadContract, useReadContracts } from 'wagmi';
 import { DeltaProfileChart } from '@/components/charts';
 import { CopyButton, Num, TxLink, short, useToast } from '@/components/guard';
 import { AssetBadge, useMarket } from '@/components/market';
@@ -22,6 +22,7 @@ import { Tag, Button, cx } from '@/components/ui';
 import { clock, useApi } from '@/lib/api';
 import type { DeltaRebalanceRow, Page } from '@/lib/api';
 import { ADDRESS, BASE, MARKETS, UNICHAIN, UNISWAP_V4, deltaVaultAbi, explorer } from '@/lib/config';
+import type { MarketSymbol } from '@/lib/config';
 import { buildDeltaCurve, estimateLatencyDriftUsd } from '@/lib/delta';
 import { LATENCY_BENCHMARKS } from '@/lib/verified-loops';
 
@@ -123,6 +124,43 @@ export default function DeltaNeutralPage() {
     query: { enabled: Boolean(ADDRESS.deltaVault), refetchInterval: 3000 },
   });
   const vault = vaultPosition.data?.active ? vaultPosition.data : null;
+
+  // The vault only holds positions on the markets set up with `npm run delta:configure` (ETH-PERP on testnet).
+  // Opened on another market without ?market=, the page shows the live vault instead, and hands the
+  // terminal its market back on the way out unless a market was picked here.
+  const positions = useReadContracts({
+    contracts: MARKETS.map(
+      (m) =>
+        ({
+          address: ADDRESS.deltaVault,
+          abi: deltaVaultAbi,
+          functionName: 'positionOf',
+          args: [m.id],
+          chainId: UNICHAIN,
+        }) as const,
+    ),
+    query: { enabled: Boolean(ADDRESS.deltaVault) },
+  });
+  const activeAt = (i: number) => Boolean(positions.data?.[i]?.result?.active);
+  const liveVaultMarket = MARKETS.find((_, i) => activeAt(i))?.symbol as MarketSymbol | undefined;
+  const autoSwitch = useRef<{ from: MarketSymbol; to: MarketSymbol } | null>(null);
+  const current = useRef(market.symbol);
+  current.current = market.symbol;
+  useEffect(() => {
+    if (!liveVaultMarket || autoSwitch.current) return;
+    if (activeAt(MARKETS.findIndex((m) => m.symbol === market.symbol))) return;
+    if (new URLSearchParams(window.location.search).has('market')) return;
+    autoSwitch.current = { from: market.symbol, to: liveVaultMarket };
+    setMarket(liveVaultMarket);
+    // Runs once, when the vault positions first load.
+  }, [liveVaultMarket]);
+  useEffect(
+    () => () => {
+      const s = autoSwitch.current;
+      if (s && current.current === s.to) setMarket(s.from);
+    },
+    [setMarket],
+  );
 
   // `||`: the candles route reports lastPrice 0 when the upstream feed is empty.
   const liveMark = ticker.data?.lastPrice || Number(market.defaultPrice);
@@ -288,7 +326,7 @@ export default function DeltaNeutralPage() {
 
         <div className="flex flex-col gap-1 px-4 py-3.5">
           <span className="label">Net Portfolio Delta</span>
-          <div className="flex items-baseline gap-2">
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <Num
               value={`${liveNetDelta >= 0 ? '+' : '−'}${fmtQty(Math.abs(liveNetDelta))}`}
               className={cx('text-[20px] font-bold', netState.tone === 'warn' ? 'text-ask-fg' : 'text-bid-fg')}
@@ -859,9 +897,22 @@ export default function DeltaNeutralPage() {
                 </p>
               ) : (
                 <p className="text-fg-3">
-                  {ADDRESS.deltaVault
-                    ? `Deployed; no LP position configured for ${market.symbol} yet (configurePool).`
-                    : 'Not deployed on this network: the numbers above are the simulator. Deploy with npm run deploy -- --with-delta and Reactive resizes the short on every Uniswap v4 swap.'}
+                  {!ADDRESS.deltaVault ? (
+                    'Not deployed on this network: the numbers above are the simulator. Deploy with npm run deploy -- --with-delta and Reactive resizes the short on every Uniswap v4 swap.'
+                  ) : liveVaultMarket ? (
+                    <>
+                      No LP position on {market.symbol}: the numbers above are the simulator.{' '}
+                      <button
+                        type="button"
+                        onClick={() => setMarket(liveVaultMarket)}
+                        className="font-bold text-accent hover:underline"
+                      >
+                        See the live vault on {liveVaultMarket} →
+                      </button>
+                    </>
+                  ) : (
+                    `Deployed; no LP position configured for ${market.symbol} yet (configurePool).`
+                  )}
                 </p>
               )}
             </div>

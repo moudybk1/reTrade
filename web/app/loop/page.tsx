@@ -442,7 +442,7 @@ export default function LoopPage() {
                 {effectiveLoops.map((l) => (
                   <tr key={l.id} className="transition-colors hover:bg-raised/50">
                     <td className="num px-4 py-3 text-fg-3 sm:px-5">{clock(l.origin.timestamp)}</td>
-                    <td className="px-4 py-3 text-[12px] font-bold text-fg">{l.market ?? 'n/a'}</td>
+                    <td className="px-4 py-3 text-[12px] font-bold whitespace-nowrap text-fg">{l.market ?? 'n/a'}</td>
                     <td className="px-4 py-3">
                       <Tag tone={l.kind === 'limit' ? 'accent' : l.kind === 'fill' ? 'bid' : 'neutral'}>{l.kind}</Tag>
                     </td>

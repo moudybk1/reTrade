@@ -51,10 +51,38 @@ async function load(coin: string, interval: string): Promise<Payload> {
     })
     .slice(-count);
 
-  const first = candles[0]?.o ?? 0;
   const last = candles[candles.length - 1]?.c ?? 0;
-  const changePct = first > 0 ? ((last - first) / first) * 100 : 0;
+  // 24 h change against Hyperliquid's own prevDayPx, the same number its UI shows. If that call fails,
+  // fall back to the first candle in the window.
+  const prev = (await prevDay().catch(() => undefined))?.[coin] || candles[0]?.o || 0;
+  const changePct = prev > 0 ? ((last - prev) / prev) * 100 : 0;
   return { coin, interval, candles, lastPrice: last, changePct };
+}
+
+// One upstream call for all coins, shared by every interval, refreshed at most once a minute.
+let prevDayCache: { at: number; p: Promise<Record<string, number>> } | null = null;
+function prevDay(): Promise<Record<string, number>> {
+  if (prevDayCache && Date.now() - prevDayCache.at < 60_000) return prevDayCache.p;
+  const p = fetch('https://api.hyperliquid.xyz/info', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ type: 'metaAndAssetCtxs' }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
+  })
+    .then((res) => {
+      if (!res.ok) throw new Error(`Upstream status ${res.status}`);
+      return res.json() as Promise<[{ universe: { name: string }[] }, { prevDayPx: string }[]]>;
+    })
+    .then(([meta, ctxs]) =>
+      Object.fromEntries(meta.universe.map((a, i) => [a.name, Number(ctxs[i]?.prevDayPx)]).filter(([n]) => COINS.has(n as string))),
+    );
+  const entry = { at: Date.now(), p };
+  p.catch(() => {
+    if (prevDayCache === entry) prevDayCache = null;
+  });
+  prevDayCache = entry;
+  return p;
 }
 
 export async function GET(req: Request) {

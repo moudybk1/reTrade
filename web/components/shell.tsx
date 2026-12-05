@@ -292,7 +292,7 @@ function MarketInstrumentBar() {
                 )}
               >
                 {up ? '+' : ''}
-                {changePct.toFixed(2)}%
+                {changePct.toFixed(2)}%<span className="ml-1 font-medium opacity-70">24h</span>
               </span>
             ) : null}
           </div>
@@ -554,7 +554,7 @@ function Footer({ fullBleed }: { fullBleed: boolean }) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="font-display text-[13px] font-bold text-fg">reTrade</span>
           <span aria-hidden>·</span>
-          <span>Dua arus, satu batas · Cross Chain Exposure Guard</span>
+          <span>Two flows, one limit · Cross Chain Exposure Guard</span>
           <span className="hidden rounded border border-line bg-void px-1.5 py-0.5 text-[10px] font-bold text-fg-3 sm:inline">
             Testnet Pilot · Unaudited
           </span>

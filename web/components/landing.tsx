@@ -70,7 +70,7 @@ export function LandingPage() {
   const [simVerdict, setSimVerdict] = useState<SimLog>({
     id: 0,
     tone: 'bid',
-    text: 'Try clicking a bot below or dragging Max Cap down to see onchain auto trim & auto cancel live.',
+    text: 'Click a bot above or drag Max Cap down to see onchain auto trim & auto cancel live.',
   });
 
   const simOpen = simOrders.reduce((acc, o) => acc + o.qty, 0);
@@ -282,7 +282,7 @@ export function LandingPage() {
                     <label htmlFor="landing-cap-slider" className="text-[12px] font-bold text-fg">
                       1. Drag Shared Max Cap <span className="font-normal text-fg-3">(Base Sepolia)</span>
                     </label>
-                    <span className="num rounded-md bg-cap-line/12 px-2 py-0.5 text-[12.5px] font-bold text-ask-fg">
+                    <span className="num shrink-0 whitespace-nowrap rounded-md bg-cap-line/12 px-2 py-0.5 text-[12.5px] font-bold text-ask-fg">
                       Cap: {simCap} qty
                     </span>
                   </div>
@@ -551,7 +551,7 @@ export function LandingPage() {
                         )}
                       >
                         {up ? '+' : ''}
-                        {tk.changePct.toFixed(2)}%
+                        {tk.changePct.toFixed(2)}%<span className="ml-1 font-medium opacity-70">24h</span>
                       </span>
                     ) : null}
                   </div>

@@ -177,7 +177,7 @@ The script installs dependencies, builds the web app, syncs the systemd units, r
 | --- | --- |
 | Web (Next.js) | systemd `retrade-web`, `127.0.0.1:3400` |
 | Indexer API | systemd `retrade-indexer`, `127.0.0.1:4400` |
-| Demo bots | systemd `retrade-runner`, only when `OPERATOR_PRIVATE_KEY` is in `.env`: BTC-PERP, one tick a minute, the market maker re-quotes after a 0.5% move, 0.15 lREACT kept for live demos |
+| Demo bots | systemd `retrade-runner`, only when `OPERATOR_PRIVATE_KEY` is in `.env`: BTC-PERP, one tick a minute, the market maker re-quotes and TWAP re-prices slices the price fell through after a 0.5% move, 0.15 lREACT kept for live demos |
 | Reverse proxy | Caddy, `/etc/caddy/Caddyfile` (copy in `deploy/Caddyfile`). `/api/v1/*` goes to the indexer, the rest to the web app |
 | Node.js | `/opt/node22/bin` (not on the default `PATH`) |
 | Secrets and public URLs | `/opt/retrade/.env`, never committed |
