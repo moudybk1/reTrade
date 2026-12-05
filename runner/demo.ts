@@ -122,7 +122,7 @@ Step 7 ends with filled above the limit on purpose: Guard never sells filled siz
 ## Loops
 
 Origin event, reactive transaction, callback. Latency is the guard event timestamp minus the origin
-event timestamp, both on-chain, at one second resolution.
+event timestamp, both onchain, at one second resolution.
 
 | Step | Path | Origin tx | Reactive tx (Lasna) | Callback tx (Unichain Sepolia) | Latency | Wall clock |
 | --- | --- | --- | --- | --- | --- | --- |

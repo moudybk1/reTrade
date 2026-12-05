@@ -1,6 +1,6 @@
 # User Flows
 
-**reTrade** consolidates trading execution, cross-chain risk governance, and audit verification into one unified terminal (`/trade`; `/` is the landing page), supported by a Uniswap v4 delta-neutral simulator (`/delta`), a multi-market overview (`/markets`) and a Reactive proof ledger (`/loop`). `/limit` and `/history` are legacy aliases that highlight the Terminal and Reactive Proof tabs.
+**reTrade** puts trading, cross-chain risk governance and audit in one terminal (`/trade`, with the landing page at `/`). Next to it sit a Uniswap v4 delta neutral simulator (`/delta`), cap governance (`/limit`), the Reactive proof ledger (`/loop`) and the guard decision history (`/history`).
 
 ## Flow Overview
 
@@ -16,10 +16,10 @@
 ## Detailed Flows
 
 ### F1: Switch Perpetual Market
-- Click the asset selector (`BTC-PERP`, `ETH-PERP`, `SOL-PERP`) in the sticky Market Instrument Bar; its dropdown lists each market's max cap and room left.
+- Click the asset selector (`BTC-PERP`, `ETH-PERP`, `SOL-PERP`) in the sticky Market Instrument Bar. Its dropdown lists each market's max cap and room left.
 - The terminal updates the vector asset logo, live TradingView candlestick chart, live L2 market depth, live mark price (auto-filled into `Limit Price`), Shared Exposure Guard bar, open orders, and guard decisions for that market.
 
-### F2: Publish / Update Max Long Cap (Base Sepolia → Unichain Sepolia)
+### F2: Set the Max Long Cap (Base → Unichain)
 1. Click Step 1 (**Set Max Cap**) in the guide bar or switch the right rail to **Set Max Cap**.
 2. Enter a target cap, drag the slider, or pick a preset (`0`, `Filled`, `−20`, `+20`, `+50`).
 3. Review the impact notice (e.g., room added or excess open bids that will be auto-cancelled) and the dashed preview line on the Exposure Bar.

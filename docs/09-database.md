@@ -1,8 +1,8 @@
 # Database & Read Model
 
-The canonical source of truth for **reTrade** is on-chain contract storage. The SQLite database (`indexer/data.sqlite`) is a disposable read projection that can be deleted and rebuilt deterministically from chain logs at any time.
+The canonical source of truth for **reTrade** is onchain contract storage. Its SQLite database (`indexer/data.sqlite`) is a disposable read projection that can be deleted and rebuilt deterministically from chain logs at any time.
 
-## On-Chain Storage (Canonical Source of Truth)
+## Onchain Storage (Canonical Source of Truth)
 
 | Contract | Storage Slot | Fields |
 | --- | --- | --- |
@@ -27,7 +27,7 @@ Migrations run in order from `indexer/db.ts`, tracked with `PRAGMA user_version`
 8. **`orders`**: Full lifecycle of every `DemoVenue` order (`live`, `filled`, `released`) with `requested`, `accepted`, `filled`, and `release_reason`.
 9. **`decisions`**: Auditable feed of every `Reserved`, `Rejected`, `Released`, `FillApplied`, and `LimitApplied` event with pre-decision exposure snapshots (`limit_at`, `filled_at`, `open_at`, `remaining_before`).
 10. **`loops`**: Cross-chain 3-hop correlation table joining `origin_tx` → `reactive_tx` → `callback_tx` for `limit`, `fill`, and `cancel` paths.
-11. **`delta_rebalances`** (`002_delta_rebalances.sql`): Stores `DeltaRebalanced` events emitted by `DeltaNeutralVault` on Unichain Sepolia after Uniswap v4 `PoolManager.Swap` callbacks Columns: `id` (`tx_hash:log_index`, primary key), `market_id`, `pool_id`, `tick`, `spot_delta`, `prev_hedge`, `new_hedge` (strings), `origin_ts`, `applied_ts`, `latency_sec`, `tx_hash`; index on `applied_ts DESC`. Only filled when `deployments.json` has a `delta.vault` entry, which the current testnet deployment does not, so this table is empty in production.
+11. **`delta_rebalances`** (`002_delta_rebalances.sql`): Stores `DeltaRebalanced` events emitted by `DeltaNeutralVault` on Unichain Sepolia after Uniswap v4 `PoolManager.Swap` callbacks. Columns: `id` (`tx_hash:log_index`, primary key), `market_id`, `pool_id`, `tick`, `spot_delta`, `prev_hedge`, `new_hedge` (strings), `origin_ts`, `applied_ts`, `latency_sec`, `tx_hash`, with an index on `applied_ts DESC`. Filled only when `deployments.json` has a `delta.vault` entry, which the current testnet deployment has.
 
 ## Event-to-Table Mapping
 

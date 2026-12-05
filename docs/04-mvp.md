@@ -1,15 +1,15 @@
 # MVP & Acceptance Criteria
 
-The MVP proves that a cross-chain exposure cap is enforced strictly on-chain through Reactive Network with reproducible transaction hashes and measured callback latency.
+The MVP proves that a cross-chain exposure cap is enforced strictly onchain through Reactive Network with reproducible transaction hashes and measured callback latency.
 
 ## Scope by Priority
 
 | Priority | Deliverable | Purpose |
 | --- | --- | --- |
-| P0 (Core) | Four Solidity contracts (`LimitRegistry`, `DemoVenue`, `ExposureGuard`, `ExposureReactive`), Foundry test suite (`29/29`: 18 Guard + 11 DeltaNeutral), live 3-chain deployment | Proves autonomous Reactive enforcement without any keeper |
+| P0 (Core) | Four Solidity contracts (`LimitRegistry`, `DemoVenue`, `ExposureGuard`, `ExposureReactive`), Foundry test suite (31 tests: 18 guard, 11 delta neutral, 2 fork tests against the live PoolManager), live 3-chain deployment | Proves autonomous Reactive enforcement without any keeper |
 | P0 (Core) | `runner/demo.ts` + `LOOP.md` + `runner/latency.ts` | Generates verifiable 3-hop tx hashes and latency benchmarks (~2 s median) |
 | P1 (Product) | 3-strategy bot runner (`MM`, `TWAP`, `Agentic`), SQLite indexer + REST API | Demonstrates continuous multi-strategy shared cap enforcement |
-| P1 (Product) | Pro Perpetual Web Terminal (`Terminal`, `Delta Neutral`, `Reactive Proof`) with TradingView charts & live L2 depth | Makes the full cross-chain risk workflow interactive and intuitive |
+| P1 (Product) | Web trading terminal (`Terminal`, `Delta`, `Risk Cap`, `Proof`, `History`) with TradingView charts and live L2 depth | Lets a visitor run the whole cross-chain risk workflow in the browser |
 
 ## 9-Step Acceptance Scenario (`npm run demo`)
 
