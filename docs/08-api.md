@@ -49,17 +49,17 @@ Errors share one shape: `{ "error": { "code": string, "message": string } }`.
 
 | Endpoint | Query Params | Description |
 | --- | --- | --- |
-| `GET /health` | — | Indexer lag (`lagSec`), last synced block per chain, pending loops, and contract native balances |
-| `GET /config` | — | Chain metadata, deployed contract addresses, active markets, and trader address |
-| `GET /markets` | — | Live exposure summary (`limit`, `filled`, `open`, `remaining`, `limitStatus`, `liveOrders`) for all active markets |
-| `GET /markets/:market/exposure` | — | Detailed exposure book + per-strategy breakdown (`mm`, `twap`, `agentic`) + sync metadata |
+| `GET /health` | None | Indexer lag (`lagSec`), last synced block per chain, pending loops, and contract native balances |
+| `GET /config` | None | Chain metadata, deployed contract addresses, active markets, and trader address |
+| `GET /markets` | None | Live exposure summary (`limit`, `filled`, `open`, `remaining`, `limitStatus`, `liveOrders`) for all active markets |
+| `GET /markets/:market/exposure` | None | Detailed exposure book + per-strategy breakdown (`mm`, `twap`, `agentic`) + sync metadata |
 | `GET /markets/:market/limits` | `limit`, `cursor` | Paginated history of Base Sepolia `LimitSet` publications and Unichain callbacks |
 | `GET /markets/:market/orders` | `status` (`live\|filled\|released`), `strategy`, `limit`, `cursor` | Paginated order list for a market |
-| `GET /orders/:orderId` | — | Single order record plus its decision timeline |
+| `GET /orders/:orderId` | None | Single order record plus its decision timeline |
 | `GET /markets/:market/events` | `type`, `strategy`, `limit`, `cursor` | Paginated guard decisions (`reserved`, `trimmed`, `rejected`, `released`, `fill`, `limit`) with exposure snapshots |
 | `GET /loops` | `kind` (`limit\|fill\|cancel`), `status`, `market`, `limit`, `cursor` | 3-hop cross-chain Reactive proof ledger (`origin`, `reactive`, `callback`, `latencySec`) |
-| `GET /loops/:id` | — | Single 3-hop loop record |
-| `GET /stats/latency` | — | Aggregate `count`, `medianSec`, `p95Sec`, and `maxSec` per Reactive path |
+| `GET /loops/:id` | None | Single 3-hop loop record |
+| `GET /stats/latency` | None | Aggregate `count`, `medianSec`, `p95Sec`, and `maxSec` per Reactive path |
 | `GET /delta/rebalances` | `market`, `limit`, `cursor` | Paginated `DeltaRebalanced` callback events from `DeltaNeutralVault` (Uniswap v4 delta-neutral hedges) |
 
 ---
