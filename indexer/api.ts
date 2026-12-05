@@ -146,9 +146,10 @@ export const app = new Hono().basePath('/api/v1');
 
 app.use(cors({ origin: process.env.WEB_ORIGIN ?? 'http://localhost:3000', allowMethods: ['GET'] }));
 
-// 180 requests per minute per IP (enough for multiple open tabs polling every 5 s).
+// 600 requests per minute per IP. One open app tab polls about 30 times a minute, and visitors on a shared
+// network (one office or venue Wi-Fi) arrive from a single IP, so 180 ran out at about six tabs.
 const hits = new Map<string, { n: number; reset: number }>();
-const RATE = Number(process.env.RATE_LIMIT_PER_MIN ?? 180);
+const RATE = Number(process.env.RATE_LIMIT_PER_MIN ?? 600);
 app.use(async (c, next) => {
   const ip = c.req.header('x-forwarded-for')?.split(',')[0].trim() || (c.env as { incoming?: { socket?: { remoteAddress?: string } } }).incoming?.socket?.remoteAddress || 'local';
   const t = Date.now();

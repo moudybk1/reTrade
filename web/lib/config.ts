@@ -64,6 +64,11 @@ export const wagmi = createConfig({
   ssr: true,
 });
 
+// Fixed gas for ExposureGuard.placeBid (max 341,865 in the Foundry gas report). A wallet estimate taken while
+// the live-order list is empty undershoots if another bid lands first, and the bid reverts out of gas.
+// Unused gas is refunded. Mirrors PLACE_BID_GAS in shared/config.ts.
+export const PLACE_BID_GAS = 450_000n;
+
 export const registryAbi = parseAbi([
   'function setLimit(bytes32 market, uint256 maxLong)',
   'function limits(address trader, bytes32 market) view returns (uint256 maxLong, uint256 nonce, uint256 updatedAt)',

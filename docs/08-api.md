@@ -35,7 +35,7 @@ The first callback parameter (`reactive_`) is filled in by Reactive Network with
 
 ## 2. Indexer REST API (Read-Only, `http://localhost:4000/api/v1`)
 
-All numeric contract amounts are returned as base-10 strings; timestamps are Unix seconds. Rate limit: `180 req/min` per IP.
+All numeric contract amounts are returned as base-10 strings; timestamps are Unix seconds. Rate limit: `600 req/min` per IP.
 
 Errors share one shape: `{ "error": { "code": string, "message": string } }`.
 
@@ -43,7 +43,7 @@ Errors share one shape: `{ "error": { "code": string, "message": string } }`.
 | --- | --- | --- |
 | 400 | `invalid_parameter` | Bad market, order id, cursor, or query value |
 | 404 | `not_found` | Unknown endpoint or record |
-| 429 | `rate_limited` | More than 180 requests per minute from one IP |
+| 429 | `rate_limited` | More than 600 requests per minute from one IP |
 | 503 | `indexer_behind` | Indexer more than 60 s behind; the data is still returned under `stale` |
 | 500 | `internal_error` | Unexpected failure |
 

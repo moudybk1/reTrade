@@ -2,7 +2,7 @@
 
 import { ArrowLeft, X } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
-import { ApiDown, DecisionTag, Empty, ExposureBar, TxLink } from '@/components/guard';
+import { ApiDown, DecisionTag, Empty, ExposureBar, IndexerDown, TxLink } from '@/components/guard';
 import { useMarket } from '@/components/market';
 import { Button, ButtonLink, Panel, Skeleton, cx } from '@/components/ui';
 import { STRATEGY_LABEL, clock, useApi } from '@/lib/api';
@@ -99,14 +99,14 @@ export default function HistoryPage() {
             </div>
           ) : events.isError ? (
             <Empty
-              title="Decision ledger requires the local indexer"
+              title="Decision ledger unavailable"
               action={
                 <Button variant="ghost" size="xs" onClick={() => events.refetch()}>
                   Reconnect
                 </Button>
               }
             >
-              Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to inspect historical ExposureGuard events.
+              <IndexerDown dev={<>Start <code className="rounded bg-void px-1.5 py-0.5 font-mono text-accent">npm run indexer</code> to inspect historical ExposureGuard events.</>} />
             </Empty>
           ) : !events.data || events.data.items.length === 0 ? (
             <Empty

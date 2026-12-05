@@ -93,6 +93,9 @@ export type Page<T> = { items: T[]; nextCursor: string | null };
  * Polls one GET endpoint. Indexer data refreshes every 5 s; anything that must be exact is
  * read from chain instead.
  */
+/** 429 from the indexer's per-IP limiter: the API is up, this client is just early. */
+class RateLimited extends Error {}
+
 export function useApi<T>(path: string, intervalMs = 5000, enabled = true) {
   return useQuery<T>({
     queryKey: [path],
@@ -103,9 +106,14 @@ export function useApi<T>(path: string, intervalMs = 5000, enabled = true) {
       const body = await res.json();
       // 503 indexer_behind still carries the data under `stale`; the header pill says it is delayed.
       if (res.status === 503 && body.stale) return body.stale;
+      if (res.status === 429) throw new RateLimited(body?.error?.message ?? 'Too many requests');
       if (!res.ok) throw new Error(body?.error?.message ?? `Request failed (${res.status})`);
       return body;
     },
+    // A rate limit is not an outage: keep retrying through the 60 s window (the query stays loading,
+    // or keeps its last data) instead of flipping the page to "unavailable".
+    retry: (n, e) => (e instanceof RateLimited ? n < 7 : n < 1),
+    retryDelay: (n, e) => (e instanceof RateLimited ? 10_000 : Math.min(1000 * 2 ** n, 8000)),
   });
 }
 

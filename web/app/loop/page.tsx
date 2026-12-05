@@ -3,7 +3,7 @@
 import { ArrowRight, ArrowUpRight, Broadcast, GitBranch, Lightning, ShieldCheck, Waves } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 import { LatencyBarChart } from '@/components/charts';
-import { CopyButton, Empty, TxLink, short } from '@/components/guard';
+import { CopyButton, Empty, IndexerDown, TxLink, short } from '@/components/guard';
 import { useMarket } from '@/components/market';
 import { Button, ButtonLink, Panel, Skeleton, Tag, cx } from '@/components/ui';
 import { clock, useApi, useNow } from '@/lib/api';
@@ -119,9 +119,7 @@ export default function LoopPage() {
               {loopsSnap
                 ? 'Displaying real Base Sepolia → Reactive Lasna → Unichain Sepolia tx hashes.'
                 : 'Path latency stats are from the snapshot; the ledger below is live.'}{' '}
-              Run{' '}
-              <code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-fg">npm run indexer</code> for
-              live streaming.
+              <IndexerDown dev={<>Run{' '}<code className="rounded bg-raised px-1.5 py-0.5 font-mono text-[11px] text-fg">npm run indexer</code> for live streaming.</>} prod="Live data resumes on its own once the history service responds." />
             </span>
           </div>
           <Button variant="quiet" size="xs" onClick={() => { loops.refetch(); latency.refetch(); }}>

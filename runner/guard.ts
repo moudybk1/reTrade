@@ -3,7 +3,7 @@
 import { parseEventLogs } from 'viem';
 import type { Hex } from 'viem';
 import { guardAbi, reactiveAbi, registryAbi, venueAbi } from '../shared/abi.ts';
-import { MARKET_ID, STRATEGY, deployments, publicClient, sleep, walletClient } from '../shared/config.ts';
+import { MARKET_ID, PLACE_BID_GAS, STRATEGY, deployments, publicClient, sleep, walletClient } from '../shared/config.ts';
 import type { Strategy } from '../shared/config.ts';
 
 const d = deployments();
@@ -36,6 +36,7 @@ export async function submit(strategy: Strategy, price: bigint, qty: bigint): Pr
     abi: guardAbi,
     functionName: 'placeBid',
     args: [MARKET_ID, STRATEGY[strategy], price, qty],
+    gas: PLACE_BID_GAS,
   });
   const logs = parseEventLogs({ abi: guardAbi, logs: (await send('unichain', txHash)).logs });
   const reserved = logs.find((l) => l.eventName === 'Reserved');
