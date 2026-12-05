@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { labelFor } from './three/scenes';
 
 const BARS = 6;
-const ORDER = ['/', '/trade', '/delta', '/markets', '/limit', '/loop', '/history'];
+const ORDER = ['/', '/trade', '/delta', '/limit', '/loop', '/history'];
 
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

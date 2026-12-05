@@ -10,7 +10,7 @@
 
 export type Formation = { pos: Float32Array; pulse: Float32Array };
 
-export type ShapeId = 'globe' | 'terrain' | 'curve' | 'trio' | 'relay' | 'helix' | 'cap';
+export type ShapeId = 'globe' | 'terrain' | 'curve' | 'relay' | 'helix' | 'cap';
 
 type Rng = () => number;
 
@@ -122,29 +122,6 @@ function curve(count: number): Formation {
   });
 }
 
-/** Markets: three planets, one per perp book (BTC / ETH / SOL). */
-function trio(count: number): Formation {
-  const centers: [number, number, number][] = [
-    [-5.4, -0.6, 0],
-    [0, 1.1, -1.2],
-    [5.4, -0.6, 0],
-  ];
-  const radii = [2.1, 1.7, 1.45];
-  return build(count, 41, (i, r) => {
-    const b = i % 3;
-    const c = centers[b];
-    if (r() < 0.82) {
-      const [x, y, z] = spherePoint(r, radii[b], 0.04);
-      return { p: [x + c[0], y + c[1], z + c[2]], pulse: -1 };
-    }
-    const a = r() * Math.PI * 2;
-    const rr = radii[b] * 1.65 + gauss(r) * 0.05;
-    let p: [number, number, number] = [Math.cos(a) * rr, 0, Math.sin(a) * rr];
-    p = rotateX(p, 1.25 + b * 0.12);
-    return { p: [p[0] + c[0], p[1] + c[1], p[2] + c[2]], pulse: a / (Math.PI * 2) };
-  });
-}
-
 /** Proof: Base → Lasna → Unichain, three nodes joined by relay arcs. */
 function relay(count: number): Formation {
   const nodes: [number, number, number][] = [
@@ -210,7 +187,7 @@ function cap(count: number): Formation {
   });
 }
 
-const BUILDERS: Record<ShapeId, (count: number) => Formation> = { globe, terrain, curve, trio, relay, helix, cap };
+const BUILDERS: Record<ShapeId, (count: number) => Formation> = { globe, terrain, curve, relay, helix, cap };
 
 const cache = new Map<string, Formation>();
 

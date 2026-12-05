@@ -6,7 +6,7 @@
 
 | ID | Flow | Actor | Surface |
 | --- | --- | --- | --- |
-| F1 | Switch Perpetual Market | Trader | Top Market Instrument Bar or `/markets` |
+| F1 | Switch Perpetual Market | Trader | Market dropdown in the top Instrument Bar |
 | F2 | Publish / Update Max Long Cap | Trader (Base Sepolia) | Terminal Right Panel → **Set Max Cap** (or `/limit`) |
 | F3 | Place Bot Buy Order (Accept / Trim / Reject) | Operator / Owner (Unichain Sepolia) | Terminal Right Panel → **Place Order** |
 | F4 | Simulate Fill or Cancel on Live Bids | Trader / Taker (Unichain Sepolia) | Terminal Bottom Drawer → **Open Orders** |
@@ -16,7 +16,7 @@
 ## Detailed Flows
 
 ### F1 — Switch Perpetual Market
-- Click the asset selector (`BTC-PERP`, `ETH-PERP`, `SOL-PERP`) in the sticky Market Instrument Bar or click any row on `/markets`.
+- Click the asset selector (`BTC-PERP`, `ETH-PERP`, `SOL-PERP`) in the sticky Market Instrument Bar; its dropdown lists each market's max cap and room left.
 - The terminal updates the vector asset logo, live TradingView candlestick chart, live L2 market depth, live mark price (auto-filled into `Limit Price`), Shared Exposure Guard bar, open orders, and guard decisions for that market.
 
 ### F2 — Publish / Update Max Long Cap (Base Sepolia → Unichain Sepolia)
