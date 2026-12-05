@@ -156,7 +156,7 @@ function isActive(href: string, path: string): boolean {
   return path === href;
 }
 
-/** Desktop page links: icon + label. Active page = mint box with a filled mint icon. */
+/** Desktop page links: icon + label. Active page = mint label and filled mint icon, no box. */
 function PrimaryNav() {
   const path = usePathname();
   return (
@@ -171,10 +171,10 @@ function PrimaryNav() {
             aria-current={on ? 'page' : undefined}
             className={cx(
               'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13.5px] font-medium transition-colors duration-200',
-              on ? 'bg-accent/12 text-fg ring-1 ring-accent/30 ring-inset' : 'text-fg-3 hover:bg-raised/60 hover:text-fg',
+              on ? 'text-accent' : 'text-fg-3 hover:text-fg',
             )}
           >
-            <Icon size={15} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : ''} aria-hidden />
+            <Icon size={15} weight={on ? 'fill' : 'regular'} aria-hidden />
             {n.label}
           </Link>
         );
@@ -221,10 +221,10 @@ function MobileMenu() {
                   onClick={() => setOpen(false)}
                   className={cx(
                     'flex items-center gap-3 rounded-lg px-3 py-2.5 text-[14px] font-medium transition-colors',
-                    on ? 'bg-raised text-fg' : 'text-fg-2 hover:bg-raised/60 hover:text-fg',
+                    on ? 'text-accent' : 'text-fg-2 hover:text-fg',
                   )}
                 >
-                  <Icon size={17} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : 'text-fg-3'} aria-hidden />
+                  <Icon size={17} weight={on ? 'fill' : 'regular'} className={on ? '' : 'text-fg-3'} aria-hidden />
                   {n.label}
                 </Link>
               );
