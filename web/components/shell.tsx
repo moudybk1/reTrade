@@ -156,35 +156,6 @@ function isActive(href: string, path: string): boolean {
 
 function PrimaryNav() {
   const path = usePathname();
-  const nav = useRef<HTMLElement>(null);
-  const pill = useRef<HTMLSpanElement>(null);
-  const placed = useRef(false);
-
-  useEffect(() => {
-    function place(animate: boolean) {
-      const root = nav.current;
-      const ind = pill.current;
-      if (!root || !ind) return;
-      const on = root.querySelector<HTMLElement>('[aria-current="page"]');
-      if (!on) {
-        gsap.to(ind, { opacity: 0, duration: 0.25 });
-        return;
-      }
-      const x = on.offsetLeft;
-      const w = on.offsetWidth;
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!animate || reduce || !placed.current) {
-        gsap.set(ind, { x, width: w, opacity: 1 });
-      } else {
-        gsap.to(ind, { x, width: w, opacity: 1, duration: 0.7, ease: 'expo.out' });
-      }
-      placed.current = true;
-    }
-    place(true);
-    const onResize = () => place(false);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [path]);
 
   function hover(e: React.MouseEvent<HTMLAnchorElement>, enter: boolean) {
     const icon = e.currentTarget.querySelector('svg');
@@ -193,8 +164,8 @@ function PrimaryNav() {
   }
 
   return (
-    <nav ref={nav} aria-label="Primary" className="relative hidden items-center gap-0.5 xl:flex">
-      <span ref={pill} className="nav-pill" aria-hidden />
+    // Active tab = bright label + filled mint icon, no box or indicator.
+    <nav aria-label="Primary" className="relative hidden items-center gap-0.5 xl:flex">
       {NAV.map((n) => {
         const on = isActive(n.href, path);
         const Icon = n.icon;
@@ -206,8 +177,8 @@ function PrimaryNav() {
             onMouseEnter={(e) => hover(e, true)}
             onMouseLeave={(e) => hover(e, false)}
             className={cx(
-              'relative z-[1] inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors duration-300',
-              on ? 'text-fg' : 'text-fg-3 hover:text-fg',
+              'inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[12.5px] font-medium transition-colors duration-300',
+              on ? 'text-fg' : 'text-fg-3 hover:text-fg-2',
             )}
           >
             <Icon size={14} weight={on ? 'fill' : 'regular'} className={on ? 'text-accent' : ''} aria-hidden />

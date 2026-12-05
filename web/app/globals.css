@@ -335,19 +335,6 @@
   box-shadow: 0 20px 40px -24px rgb(0 0 0 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.05);
 }
 
-.nav-pill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 0;
-  opacity: 0;
-  border-radius: 12px;
-  background: linear-gradient(180deg, rgb(46 230 160 / 0.16), rgb(46 230 160 / 0.06));
-  box-shadow: inset 0 0 0 1px rgb(46 230 160 / 0.28), 0 0 24px -6px rgb(46 230 160 / 0.45);
-  pointer-events: none;
-}
-
 .curtain {
   position: fixed;
   inset: 0;
