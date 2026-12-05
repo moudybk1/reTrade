@@ -1,6 +1,6 @@
 # API Specification
 
-**reTrade** exposes three interfaces: on-chain smart contract ABIs (the sole write surface), the read-only Indexer REST API (`:4000/api/v1`), and Next.js live market-data proxy routes (`:3000/api/*`).
+**reTrade** exposes three interfaces: onchain smart contract ABIs (the sole write surface), the read-only Indexer REST API (`:4000/api/v1`), and Next.js live market-data proxy routes (`:3000/api/*`).
 
 ## 1. Smart Contract ABIs (Write Surface)
 
@@ -23,7 +23,7 @@
 | `withdraw(address payable to, uint256 amount)` | Owner | Withdraws unused callback gas balance |
 | `books(bytes32 market)` | View | Returns `(limit, limitNonce, filled, open)` |
 
-The first callback parameter (`reactive_`) is filled in by Reactive Network with the address of the sending reactive contract; `onlyCallbackSender` checks it equals `ExposureReactive`, and `onlyServiceProvider` checks `msg.sender` is the callback proxy. `originTimestamp` is the block timestamp of the origin event; the guard emits it with the callback's own timestamp so latency is measured on-chain (`callbackTimestamp - originTimestamp`).
+The first callback parameter (`reactive_`) is filled in by Reactive Network with the address of the sending reactive contract. `onlyCallbackSender` checks it equals `ExposureReactive`, and `onlyServiceProvider` checks `msg.sender` is the callback proxy. `originTimestamp` is the block timestamp of the origin event, and the guard emits it with the callback's own timestamp so latency is measured onchain (`callbackTimestamp - originTimestamp`).
 
 ### `DemoVenue` (Unichain Sepolia `1301`)
 | Signature | Access | Description |
@@ -35,7 +35,7 @@ The first callback parameter (`reactive_`) is filled in by Reactive Network with
 
 ## 2. Indexer REST API (Read-Only, `http://localhost:4000/api/v1`)
 
-All numeric contract amounts are returned as base-10 strings; timestamps are Unix seconds. Rate limit: `600 req/min` per IP.
+All numeric contract amounts are returned as base-10 strings, and timestamps are Unix seconds. Rate limit: `600 req/min` per IP.
 
 Errors share one shape: `{ "error": { "code": string, "message": string } }`.
 
@@ -44,7 +44,7 @@ Errors share one shape: `{ "error": { "code": string, "message": string } }`.
 | 400 | `invalid_parameter` | Bad market, order id, cursor, or query value |
 | 404 | `not_found` | Unknown endpoint or record |
 | 429 | `rate_limited` | More than 600 requests per minute from one IP |
-| 503 | `indexer_behind` | Indexer more than 60 s behind; the data is still returned under `stale` |
+| 503 | `indexer_behind` | Indexer more than 60 s behind. The data still comes back under `stale` |
 | 500 | `internal_error` | Unexpected failure |
 
 | Endpoint | Query Params | Description |
@@ -70,6 +70,6 @@ Errors share one shape: `{ "error": { "code": string, "message": string } }`.
 | --- | --- | --- |
 | `GET /api/candles` | `coin` (`BTC\|ETH\|SOL`), `interval` (`1m\|5m\|15m\|1h\|4h\|1d`) | Live OHLCV candlesticks, `lastPrice`, and `changePct` proxied from Hyperliquid `candleSnapshot` |
 | `GET /api/book` | `coin` (`BTC\|ETH\|SOL`) | Live top-10 L2 bids & asks with cumulative totals, `mid`, `spread`, and `spreadPct` proxied from Hyperliquid `l2Book` |
-| `GET /api/nansen` | `coin` (`BTC\|ETH\|SOL`, default `BTC`), `force=1` (manual refresh, at most once per 60 s) | Nansen Smart Money perp-trade flow on Hyperliquid for that coin: `summary` (buy/sell USD, net flow, trader counts), `recommendation`, `cached`, `fetchedAt`, `ttlSec`. Server-side `NANSEN_API_KEY`; cached on disk + memory for 15 min (`NANSEN_CACHE_TTL_SEC`, default `900`, minimum `120`). Without a key it returns `200 { configured: false }`; unsupported coin returns `400`, upstream failure `502`, both as `{ error: string }` |
+| `GET /api/nansen` | `coin` (`BTC\|ETH\|SOL`, default `BTC`), `force=1` (manual refresh, at most once per 60 s) | Nansen Smart Money perp-trade flow on Hyperliquid for that coin: `summary` (buy/sell USD, net flow, trader counts), `recommendation`, `cached`, `fetchedAt`, `ttlSec`. Uses the server-side `NANSEN_API_KEY`, cached on disk and in memory for 15 min (`NANSEN_CACHE_TTL_SEC`, default `900`, minimum `120`). Without a key it returns `200 { configured: false }`. An unsupported coin returns `400`, upstream failure `502`, both as `{ error: string }` |
 
-The market-data routes are a reference feed from Hyperliquid mainnet (off-chain). They are not the DemoVenue order book; the UI labels them as such.
+The market-data routes are a reference feed from Hyperliquid mainnet (offchain). They are not the DemoVenue order book, and the UI labels them as such.

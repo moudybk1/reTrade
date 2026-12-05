@@ -2,7 +2,7 @@
 
 ## Summary & Core Decisions
 
-**reTrade** enforces one shared long exposure cap across three automated trading strategies (**Market Maker**, **TWAP**, and **Agentic AI**) directly on-chain via **Reactive Network**, with zero keepers and zero centralized servers in the enforcement path. Caps are published on **Base Sepolia**, enforced on **Unichain Sepolia**, and hold even when every off-chain service is offline.
+**reTrade** enforces one shared long exposure cap across three automated trading strategies (**Market Maker**, **TWAP**, and **Agentic AI**) directly onchain via **Reactive Network**, with zero keepers and zero centralized servers in the enforcement path. Caps are published on **Base Sepolia**, enforced on **Unichain Sepolia**, and hold even when every offchain service is offline.
 
 | Decision | Final Choice |
 | --- | --- |
@@ -13,7 +13,7 @@
 | Invariant | `filled + open <= limit` per market across all strategies combined |
 | Hardening | Fail-closed when cap unset (`0`), O(1) live-order doubly-linked list, `pause`/`unpause`, `withdraw`, `nonReentrant`, zero-address checks |
 | Deployment order | 1. `LimitRegistry` (Base) → 2. `DemoVenue` (Unichain) → 3. Predict `ExposureReactive` Lasna address from nonce → 4. `ExposureGuard` (Unichain) → 5. `ExposureReactive` (Lasna) |
-| Off-chain stack | Node.js 22+ TypeScript (`viem`, `hono`, built-in `node:sqlite`), Next.js 16 + Wagmi + TanStack Query + TradingView `lightweight-charts` |
+| Offchain stack | Node.js 22+ TypeScript (`viem`, `hono`, built-in `node:sqlite`), Next.js 16 + Wagmi + TanStack Query + TradingView `lightweight-charts` |
 
 ## Contract Responsibilities
 

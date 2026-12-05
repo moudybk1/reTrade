@@ -30,13 +30,14 @@ Charts read `--chart-grid`, `--chart-crosshair` and `--chart-border` per theme.
 
 Loaded with `next/font` in [`web/app/layout.tsx`](../web/app/layout.tsx):
 
-- **Text (`--font-text`)**: `Inika` (local files in `web/app/fonts/`, 400/700). Body, labels, navigation, buttons, and tabular figures (`.num`, `font-variant-numeric: tabular-nums`). Medium/semibold weights render as the nearest available (400/700).
-- **Display (`--font-display`)**: `Figtree` (400 to 700). Headings (`h1` to `h3`), `.display`, and the page-transition title.
-- **Figures (`--font-figures`, `font-mono`)**: `Be Vietnam Pro` (400/500). Eyebrow labels, transaction hashes, wallet and contract addresses. It is proportional, not monospaced.
+- **Text (`--font-text`)**: `Inika` (local files in `web/app/fonts/`, 400/700). Body copy and labels. Medium and semibold weights render as the nearest available (400/700).
+- **Display (`--font-display`)**: `Figtree` (400 to 700). Headings (`h1` to `h3`), `.display`, the page-transition title, and live numbers (`.num`, `tabular-nums`, so prices keep their width).
+- **Buttons and navigation (`--font-button`)**: `Public Sans` (variable). `Button`, `ButtonLink`, the landing CTAs and the app header.
+- **Figures (`--font-figures`, `font-mono`)**: `Be Vietnam Pro` (400/500). Eyebrow labels, transaction hashes, wallet and contract addresses. It is a proportional face.
 
 ## Component Primitives
 
 - **Panels**: `panel` class: `bg-canvas`, `border-line`, `--shadow-panel`, on a `--void` page.
 - **Vector Asset Logos (`AssetBadge`)**: Inline SVGs in [`web/components/market.tsx`](../web/components/market.tsx) for Bitcoin (`#F7931A`), Ethereum (`#627EEA`), and Solana (`#9945FF → #14F195`), no external CDN.
-- **Data Visualization**: TradingView `lightweight-charts` v5, re-themed from the CSS tokens when the theme changes. Price and depth data are a Hyperliquid reference feed (off-chain) and are labelled as such; DemoVenue bids (Unichain Sepolia) are drawn on top.
+- **Data Visualization**: TradingView `lightweight-charts` v5, re-themed from the CSS tokens when the theme changes. Price and depth data are a Hyperliquid reference feed (offchain) and are labelled as such. DemoVenue bids (Unichain Sepolia) are drawn on top.
 - **Motion**: `flash-row`, `flash-num`, `rise`, `pulse-dot`, `flow-dash`, all under `prefers-reduced-motion: no-preference`.
