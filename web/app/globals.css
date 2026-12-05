@@ -328,14 +328,6 @@
     linear-gradient(to bottom, rgb(5 7 6 / 0) 70%, rgb(5 7 6 / 0.7));
 }
 
-.glass-bar {
-  border: 1px solid var(--line);
-  background: rgb(8 13 11 / 0.62);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
-  box-shadow: 0 20px 40px -24px rgb(0 0 0 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.05);
-}
-
 .curtain {
   position: fixed;
   inset: 0;
