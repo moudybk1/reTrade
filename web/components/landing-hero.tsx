@@ -74,7 +74,7 @@ export function LandingHero() {
             <Link
               ref={cta}
               href={appHref('/trade')}
-              className="glow-ring group inline-flex h-13 items-center gap-3 rounded-full bg-accent py-3 pr-2 pl-6 text-[14.5px] font-semibold text-accent-fg transition-[filter] hover:brightness-110"
+              className="glow-ring group inline-flex h-13 items-center gap-3 rounded-full bg-accent py-3 pr-2 pl-6 font-button text-[14.5px] font-semibold text-accent-fg transition-[filter] hover:brightness-110"
             >
               Launch Terminal
               <span className="inline-flex size-9 items-center justify-center rounded-full bg-black/15 transition-transform duration-500 group-hover:rotate-[-45deg]">
@@ -83,7 +83,7 @@ export function LandingHero() {
             </Link>
             <Link
               href={appHref('/loop')}
-              className="inline-flex h-13 items-center gap-2 rounded-full border border-line-2 bg-void/40 px-5 py-3 text-[14px] font-medium text-fg backdrop-blur-md transition-colors hover:border-accent/50"
+              className="inline-flex h-13 items-center gap-2 rounded-full border border-line-2 bg-void/40 px-5 py-3 font-button text-[14px] font-medium text-fg backdrop-blur-md transition-colors hover:border-accent/50"
             >
               See the 3 hop proof
               <ArrowUpRight size={15} className="text-accent" aria-hidden />
